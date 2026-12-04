@@ -13870,7 +13870,7 @@ ${description}
                             savingsBalance: balanceData.savings,
                             totalBalance: balanceData.hangout + balanceData.savings + balanceData.playstation,
                             thisMonthSpending: getMonthlySpending(),
-                            recentTransactions: getRecentTransactions(5)
+                            recentTransactions: history.slice(-5).map(t => ({ item: t.item || t.description || 'Unknown', amount: t.amount || 0, type: t.type || 'unknown', date: t.date || 'unknown' }))
                         };
 
                         const prompt = `You are a helpful financial assistant analyzing this user's weekly budget. Give a DETAILED, friendly overview (4-6 sentences) covering:

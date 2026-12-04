@@ -4852,20 +4852,6 @@
                 </div>
             </div>
 
-            <!-- Paper Mission - separate section, shown above regular Missions, no points awarded -->
-            <div class="section" id="paperMissionSection" style="display: none;">
-                <div class="section-title">📝 Paper Mission</div>
-                <p style="color: rgba(255,255,255,0.6); font-size: 14px; margin-bottom: 16px;">A one-off mission with a
-                    due date. Doesn't earn points — just a reminder/checklist item.</p>
-                <button class="action-btn mission-paper-btn" style="margin-bottom: 0;"
-                    onclick="openPaperMissionModal()">
-                    📝 Add Paper Mission
-                </button>
-                <button class="action-btn mission-paper-export-btn" onclick="printPaperMissions()">
-                    🖨️ Print / Export Checklist
-                </button>
-            </div>
-
             <div class="section" id="rewardsSection" style="display: none;">
                 <div class="section-title">⭐ Rewards</div>
                 <div id="rewardsBody"></div>
@@ -13096,9 +13082,13 @@ Use the conversation history provided to you to remember what's already been sai
         ];
         const REWARD_GROUPS = [['title', '🏷️ Titles'], ['theme', '🎨 Exclusive themes'], ['effect', '✨ Purchase effects'], ['sound', '🔊 Sounds']];
         let rewardsState = { owned: {}, equipped: {} };
+        let manualRewardPoints = 0; // Track manual points from Command Center
 
         function rewardItem(id) { return REWARD_ITEMS.find(i => i.id === id); }
-        function rewardEarnedTotal() { return (history || []).reduce((s, h) => s + (h && h.type === 'Purchase' && h.pts > 0 ? Number(h.pts) : 0), 0); }
+        function rewardEarnedTotal() { 
+            const fromPurchases = (history || []).reduce((s, h) => s + (h && h.pts > 0 ? Number(h.pts) : 0), 0);
+            return fromPurchases + manualRewardPoints;
+        }
         function rewardSpentTotal() { return Object.values(rewardsState.owned || {}).reduce((s, o) => s + (Number(o && o.cost) || 0), 0); }
         function rewardBalance() { return rewardEarnedTotal() - rewardSpentTotal(); }
         function rewardCacheKey() { return currentUser ? `mm_rewards_${currentUser.username}` : null; }
@@ -16185,14 +16175,15 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         async function cmdAddPoints(username, points) {
             try {
                 console.log(`Adding ${points} points to user: ${username}`);
-                const pointsRef = ref(database, `users/${username}/rewardPoints`);
-                const snapshot = await get(pointsRef);
-                const currentPoints = snapshot.exists() ? snapshot.val() : 0;
-                const newPoints = currentPoints + points;
-                console.log(`Current points: ${currentPoints}, New total: ${newPoints}`);
-                await set(pointsRef, newPoints);
-                console.log('Points updated successfully');
-                return `✅ Added ${points} points to ${username}. New total: ${newPoints}`;
+                
+                // Add manual points directly to Firebase without creating a transaction
+                const manualPointsRef = ref(database, `users/${username}/manualRewardPoints`);
+                const snapshot = await get(manualPointsRef);
+                const currentManualPoints = snapshot.exists() ? snapshot.val() : 0;
+                const newManualPoints = currentManualPoints + points;
+                await set(manualPointsRef, newManualPoints);
+
+                return `✅ ${points > 0 ? 'Added' : 'Removed'} ${Math.abs(points)} points for ${username}. Total manual points: ${newManualPoints}`;
             } catch (error) {
                 console.error('Error adding points:', error);
                 return `❌ Failed to add points: ${error.message}`;
@@ -16447,10 +16438,23 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
         async function cmdGetPoints(username) {
             try {
-                const pointsRef = ref(database, `users/${username}/rewardPoints`);
-                const snapshot = await get(pointsRef);
-                const points = snapshot.exists() ? snapshot.val() : 0;
-                return `✅ ${username} has ${points} points`;
+                const historyRef = ref(database, `users/${username}/history`);
+                const snapshot = await get(historyRef);
+                if (!snapshot.exists()) {
+                    return `❌ User ${username} not found or has no history`;
+                }
+
+                const history = snapshot.val();
+                // Calculate points from purchases
+                const fromPurchases = Object.values(history).reduce((s, h) => s + (h && h.pts > 0 ? Number(h.pts) : 0), 0);
+                
+                // Get manual points
+                const manualPointsRef = ref(database, `users/${username}/manualRewardPoints`);
+                const manualSnapshot = await get(manualPointsRef);
+                const manualPoints = manualSnapshot.exists() ? manualSnapshot.val() : 0;
+                
+                const totalEarned = fromPurchases + manualPoints;
+                return `✅ ${username} earned ${totalEarned} points (${fromPurchases} from purchases, ${manualPoints} manual)`;
             } catch (error) {
                 return `❌ Failed to get points: ${error.message}`;
             }

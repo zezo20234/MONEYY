@@ -4,6 +4,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <script>
+        // Fix viewport for desktop - don't treat it as mobile
+        if (window.innerWidth > 768) {
+            document.querySelector('meta[name="viewport"]').setAttribute('content', 'width=device-width, initial-scale=1.0');
+        }
+    </script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#1a1a2e">
@@ -63,6 +69,7 @@
             --accent-2: #00d9f5;
             --accent-3: #667eea;
             --accent-4: #764ba2;
+            --glass-blur: 12px;
         }
 
         body {
@@ -71,8 +78,14 @@
             color: white;
             overflow-x: hidden;
             position: relative;
-            transform: translateZ(0); /* GPU acceleration */
-            -webkit-transform: translateZ(0);
+        }
+
+        /* Prevent excessive height on desktop */
+        @media (min-width: 769px) {
+            body {
+                height: auto;
+                min-height: 100vh;
+            }
         }
 
         body::before {
@@ -94,18 +107,24 @@
             max-width: 100%;
             margin: 0 auto;
             padding: 16px;
-            padding-bottom: 100px;
+            padding-bottom: 90px;
             position: relative;
             z-index: 1;
             min-height: 100vh;
+        }
+
+        @media (min-width: 769px) {
+            .app-container {
+                padding-bottom: 120px;
+            }
         }
 
         .header {
             text-align: center;
             padding: 24px 20px;
             background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(var(--glass-blur));
+            -webkit-backdrop-filter: blur(var(--glass-blur));
             border-radius: 24px;
             margin-bottom: 20px;
             border: 1px solid rgba(255, 255, 255, 0.1);
@@ -218,7 +237,11 @@
         }
 
         /* Weekly budget card + week picker */
-        .week-budget-card { background: linear-gradient(135deg, rgba(0,245,212,0.12), rgba(102,126,234,0.16)); border: 1px solid rgba(0,245,212,0.25); }
+        .week-budget-card {
+            background: linear-gradient(135deg, rgba(0,245,212,0.12), rgba(102,126,234,0.16));
+            border: 1px solid rgba(0,245,212,0.25);
+            display: block !important;
+        }
         .wb-row { margin-top: 12px; }
         .wb-row-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; }
         .wb-row-top small { font-weight: 500; color: rgba(255,255,255,0.55); font-size: 12px; }
@@ -251,8 +274,8 @@
 
         .balance-card {
             background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(var(--glass-blur));
+            -webkit-backdrop-filter: blur(var(--glass-blur));
             border-radius: 24px;
             padding: 24px;
             border: 1px solid rgba(255, 255, 255, 0.1);
@@ -262,6 +285,7 @@
             overflow: hidden;
             will-change: transform;
             contain: layout;
+            margin-bottom: 20px;
         }
 
         .balance-card::before {
@@ -330,14 +354,14 @@
         .action-buttons {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 16px;
-            margin-bottom: 20px;
+            gap: 20px;
+            margin-bottom: 24px;
         }
 
         .action-btn {
             background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(var(--glass-blur));
+            -webkit-backdrop-filter: blur(var(--glass-blur));
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 24px;
             padding: 24px 20px;
@@ -396,11 +420,11 @@
 
         .section {
             background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(var(--glass-blur));
+            -webkit-backdrop-filter: blur(var(--glass-blur));
             border-radius: 24px;
             padding: 24px;
-            margin-bottom: 24px;
+            margin-bottom: 28px;
             border: 1px solid rgba(255, 255, 255, 0.1);
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
         }
@@ -435,8 +459,8 @@
 
         .history-item.liquid-glass {
             background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
-            backdrop-filter: blur(15px);
-            -webkit-backdrop-filter: blur(15px);
+            backdrop-filter: blur(calc(var(--glass-blur) * 1.25));
+            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.25));
             border: 1px solid rgba(255, 255, 255, 0.15);
             border-radius: 16px;
             padding: 16px;
@@ -557,7 +581,7 @@
             width: 100%;
             height: 100%;
             background: rgba(0, 0, 0, 0.85);
-            backdrop-filter: blur(12px);
+            backdrop-filter: blur(var(--glass-blur));
             z-index: 1000;
             justify-content: center;
             align-items: center;
@@ -582,8 +606,8 @@
 
         .modal-content {
             background: rgba(10, 10, 10, 0.95);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
+            backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
+            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
             border-radius: 24px;
             padding: 24px;
             width: 100%;
@@ -649,7 +673,7 @@
         .amount-option-btn {
             padding: 24px 20px;
             background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(10px);
+            backdrop-filter: blur(calc(var(--glass-blur) * 0.83));
             border: 2px solid rgba(255, 255, 255, 0.15);
             border-radius: 16px;
             color: white;
@@ -686,7 +710,7 @@
             width: 100%;
             padding: 18px;
             background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
+            backdrop-filter: blur(var(--glass-blur));
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 16px;
             color: white;
@@ -709,7 +733,7 @@
             width: 100%;
             padding: 16px;
             background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
+            backdrop-filter: blur(var(--glass-blur));
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 16px;
             color: white;
@@ -785,7 +809,7 @@
 
         .modal-btn.cancel {
             background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
+            backdrop-filter: blur(var(--glass-blur));
             color: white;
             border: 1px solid rgba(255, 255, 255, 0.1);
         }
@@ -1530,8 +1554,8 @@
 
         .goal-card {
             background: rgba(255, 255, 255, 0.07);
-            backdrop-filter: blur(20px) saturate(180%);
-            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            backdrop-filter: blur(calc(var(--glass-blur) * 1.67)) saturate(180%);
+            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.67)) saturate(180%);
             border-radius: 16px;
             padding: 18px;
             border: 1px solid rgba(255, 255, 255, 0.12);
@@ -1603,7 +1627,7 @@
         .tag-chip { display: inline-block; margin-top: 5px; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 20px;
             color: var(--accent-1, #00f5d4); border: 1px solid rgba(0,245,212,0.35); background: rgba(0,245,212,0.08); }
         .recap-overlay { position: fixed; inset: 0; z-index: 10050; display: none; align-items: flex-start; justify-content: center; padding: 18px;
-            background: rgba(0,0,0,0.78); backdrop-filter: blur(6px); overflow-y: auto; }
+            background: rgba(0,0,0,0.78); backdrop-filter: blur(calc(var(--glass-blur) * 0.5)); overflow-y: auto; }
         .recap-overlay.active { display: flex; }
         .recap-card { width: 100%; max-width: 380px; margin: auto; border-radius: 26px; padding: 24px 20px 20px; color: #fff;
             background: linear-gradient(160deg, #0f2a3d 0%, #1a1a2e 55%, #2a1a4a 100%); border: 1px solid rgba(0,245,212,0.35);
@@ -1688,8 +1712,8 @@
             position: fixed;
             inset: 0;
             background: rgba(0, 0, 0, 0.65);
-            backdrop-filter: blur(6px);
-            -webkit-backdrop-filter: blur(6px);
+            backdrop-filter: blur(calc(var(--glass-blur) * 0.5));
+            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 0.5));
             z-index: 3000;
             align-items: center;
             justify-content: center;
@@ -1852,7 +1876,7 @@
         .tab {
             padding: 18px 32px;
             background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
+            backdrop-filter: blur(var(--glass-blur));
             border: 2px solid rgba(255, 255, 255, 0.1);
             border-radius: 25px;
             color: white;
@@ -1898,23 +1922,25 @@
         /* Horizontal scrollable navigation bar - Liquid Glass */
         .bottom-nav {
             position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
+            bottom: 12px;
+            left: 12px;
+            right: 12px;
             background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
-            backdrop-filter: blur(25px) saturate(180%);
-            -webkit-backdrop-filter: blur(25px) saturate(180%);
-            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(calc(var(--glass-blur) * 2)) saturate(180%);
+            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 2)) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 32px;
             z-index: 1000;
-            padding-bottom: env(safe-area-inset-bottom);
-            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.3);
+            padding: 6px 14px calc(6px + env(safe-area-inset-bottom));
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            display: block !important;
         }
 
         .bottom-nav-items {
             display: flex;
             overflow-x: auto;
             overflow-y: hidden;
-            padding: 16px 20px;
+            padding: 8px 16px;
             gap: 12px;
             scrollbar-width: none;
             -ms-overflow-style: none;
@@ -1928,10 +1954,10 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 6px;
+            gap: 4px;
             color: rgba(255, 255, 255, 0.6);
             text-decoration: none;
-            padding: 12px 20px;
+            padding: 8px 16px;
             border-radius: 20px;
             transition: all 0.3s ease;
             cursor: pointer;
@@ -1962,18 +1988,61 @@
         }
 
         .bottom-nav-icon {
-            font-size: 24px;
+            font-size: 20px;
         }
 
         .bottom-nav-label {
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 600;
+        }
+
+        /* Responsive tab layout based on device width */
+        @media (max-width: 374px) {
+            /* Very small phones - tighter spacing, hide labels to fit more tabs */
+            .bottom-nav-item {
+                padding: 8px 12px;
+                min-width: 60px;
+                gap: 2px;
+            }
+            .bottom-nav-label {
+                display: none;
+            }
+            .bottom-nav-icon {
+                font-size: 22px;
+            }
+        }
+
+        @media (min-width: 375px) and (max-width: 428px) {
+            /* Small to medium phones - slightly tighter */
+            .bottom-nav-item {
+                padding: 8px 14px;
+                min-width: 70px;
+            }
+        }
+
+        @media (min-width: 429px) and (max-width: 768px) {
+            /* Large phones/tablets - more tabs visible */
+            .bottom-nav-item {
+                padding: 8px 16px;
+                min-width: 75px;
+            }
+        }
+
+        @media (min-width: 769px) {
+            /* Desktop - show all tabs without scroll */
+            .bottom-nav-items {
+                overflow-x: visible;
+                justify-content: center;
+            }
+            .bottom-nav-item {
+                min-width: 90px;
+            }
         }
 
         /* AI Chat Styles */
         .ai-chat-container {
             background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(20px) saturate(180%);
+            backdrop-filter: blur(calc(var(--glass-blur) * 1.67)) saturate(180%);
             border-radius: 20px;
             border: 1px solid rgba(255, 255, 255, 0.1);
             padding: 20px;
@@ -2186,8 +2255,8 @@
             left: 50%;
             transform: translate(-50%, 0);
             background: rgba(22, 22, 28, 0.92);
-            backdrop-filter: blur(24px) saturate(180%);
-            -webkit-backdrop-filter: blur(24px) saturate(180%);
+            backdrop-filter: blur(calc(var(--glass-blur) * 2)) saturate(180%);
+            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 2)) saturate(180%);
             border: 1px solid rgba(255, 107, 107, 0.45);
             border-radius: 18px;
             padding: 16px 18px;
@@ -2309,6 +2378,10 @@
             display: block;
         }
 
+        .bottom-nav {
+            display: block !important;
+        }
+
         .user-info {
             display: flex;
             justify-content: space-between;
@@ -2316,7 +2389,7 @@
             margin-bottom: 20px;
             padding: 15px;
             background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(20px) saturate(180%);
+            backdrop-filter: blur(calc(var(--glass-blur) * 1.67)) saturate(180%);
             border-radius: 16px;
             border: 1px solid rgba(255, 255, 255, 0.12);
         }
@@ -2439,8 +2512,8 @@
             left: 50%;
             right: auto;
             background: rgba(0, 245, 212, 0.96);
-            backdrop-filter: blur(16px) saturate(160%);
-            -webkit-backdrop-filter: blur(16px) saturate(160%);
+            backdrop-filter: blur(calc(var(--glass-blur) * 1.33)) saturate(160%);
+            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.33)) saturate(160%);
             color: var(--bg-color, #0a0a0a);
             padding: 14px 20px;
             border-radius: 16px;
@@ -2747,7 +2820,7 @@
         .mode-option-btn {
             padding: 14px 10px;
             background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(10px);
+            backdrop-filter: blur(calc(var(--glass-blur) * 0.83));
             border: 2px solid rgba(255, 255, 255, 0.15);
             border-radius: 14px;
             color: white;
@@ -2778,8 +2851,8 @@
 
         .points-card {
             background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(25px) saturate(180%);
-            -webkit-backdrop-filter: blur(25px) saturate(180%);
+            backdrop-filter: blur(calc(var(--glass-blur) * 2.08)) saturate(180%);
+            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 2.08)) saturate(180%);
             border-radius: 20px;
             padding: 20px;
             margin-bottom: 16px;
@@ -2939,7 +3012,7 @@
 
         .mission-card {
             background: rgba(255, 255, 255, 0.06);
-            backdrop-filter: blur(20px);
+            backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
             border: 1px solid rgba(255, 255, 255, 0.12);
             border-radius: 16px;
             padding: 14px 16px;
@@ -3110,7 +3183,7 @@
         .daily-score-card,
         .weekly-score-card {
             background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
+            backdrop-filter: blur(var(--glass-blur));
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 16px;
             padding: 20px;
@@ -3201,8 +3274,8 @@
         /* Category Pills for Log Purchase Tab - Liquid Glass Pill Style */
         .category-pill {
             background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
+            backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
+            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
             border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 50px;
             padding: 16px 24px;
@@ -3309,7 +3382,7 @@
 
         .amount-grid-btn {
             background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
+            backdrop-filter: blur(var(--glass-blur));
             border: 2px solid rgba(255, 255, 255, 0.1);
             border-radius: 12px;
             padding: 14px 6px;
@@ -3364,8 +3437,8 @@
 
         .filter-chip {
             background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
+            backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
+            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
             border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 50px;
             padding: 12px 24px;
@@ -3442,7 +3515,7 @@
         /* Live Summary Bar */
         .live-summary-bar {
             background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
+            backdrop-filter: blur(var(--glass-blur));
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 16px;
             padding: 16px 20px;
@@ -3528,7 +3601,7 @@
             z-index: 9999;
             flex-direction: column;
             align-items: stretch;
-            justify-content: flex-end;
+            justify-content: center;
             background: #030308;
             overflow: hidden;
             padding: calc(12px + var(--sat)) max(16px, var(--sar)) calc(16px + var(--sab)) max(16px, var(--sal));
@@ -3670,8 +3743,8 @@
             border-radius: 28px;
             border: 1px solid rgba(255, 255, 255, 0.1);
             background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 100%);
-            backdrop-filter: blur(28px) saturate(160%);
-            -webkit-backdrop-filter: blur(28px) saturate(160%);
+            backdrop-filter: blur(calc(var(--glass-blur) * 2.33)) saturate(160%);
+            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 2.33)) saturate(160%);
             box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255,255,255,0.12);
             touch-action: pan-y;
             transition: border-color 0.5s ease, box-shadow 0.5s ease;
@@ -3686,6 +3759,7 @@
         .update-slide {
             flex: 0 0 100%;
             min-height: min(460px, 60vh);
+            max-height: 70vh;
             padding: 36px 24px 40px;
             display: flex;
             flex-direction: column;
@@ -4195,6 +4269,66 @@
 
         #paperMissionPrintArea {
             display: none;
+        }
+
+        /* Desktop/Tablet adjustments for screens wider than 768px */
+        @media (min-width: 769px) {
+            body {
+                overflow-x: hidden;
+                min-height: 100vh;
+            }
+
+            .app-container {
+                max-width: 600px;
+                margin: 0 auto;
+                padding: 20px;
+                padding-bottom: 120px;
+                min-height: auto;
+            }
+
+            /* Keep bottom nav floating pill, centered over the 600px column */
+            .bottom-nav {
+                left: 0;
+                right: 0;
+                bottom: 12px;
+                width: 100%;
+                max-width: 600px;
+                margin: 0 auto;
+                border-radius: 32px;
+            }
+
+            /* Fix update overlay height on desktop */
+            .update-overlay {
+                padding: 40px;
+                max-height: 100vh;
+                overflow-y: auto;
+            }
+
+            .update-slide {
+                min-height: 400px;
+                max-height: 60vh;
+                padding: 40px 32px;
+            }
+
+            .update-carousel-wrap {
+                max-width: 500px;
+            }
+
+            .update-footer {
+                max-width: 500px;
+            }
+
+            /* Fix modal positioning on desktop */
+            .modal {
+                align-items: center;
+                justify-content: center;
+                padding: 40px;
+            }
+
+            .modal-content {
+                max-width: 500px;
+                max-height: 85vh;
+            }
         }
 
         @media print {
@@ -5618,6 +5752,19 @@
 
                 <button type="button" class="modal-btn cancel" style="width:100%; margin-top:12px; padding:12px; font-size:14px;"
                     onclick="resetThemeToDefault()">↺ Reset to Default Colors</button>
+
+                <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1);">
+                    <label class="form-label">🪟 Glass Clarity</label>
+                    <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:12px;">Adjust how blurry the glass effect is. Lower = more transparent, Higher = more matte.</small>
+                    <input type="range" id="glassBlurSlider" class="slider" min="0" max="30" value="12" step="1"
+                        style="width:100%;"
+                        oninput="updateGlassBlur(this.value)">
+                    <div style="display:flex; justify-content:space-between; margin-top:8px; font-size:12px; color:rgba(255,255,255,0.5);">
+                        <span>Clear</span>
+                        <span id="glassBlurValue">12px</span>
+                        <span>Matte</span>
+                    </div>
+                </div>
             </div>
 
             <div class="form-group">
@@ -5653,30 +5800,28 @@
                 <small id="settingsSplitNote" style="color: rgba(255,255,255,0.5); display:block; margin-top:6px;"></small>
             </div>
 
-            <!-- AI Settings (Groq or Google AI Studio / Gemini — user's own key) -->
+            <!-- AI Settings (Groq and Gemini — both keys supported) -->
             <div class="form-group" id="apiKeySettingsSection"
                 style="border-top: 1px solid rgba(255,255,255,0.12); padding-top: 16px;">
                 <label class="form-label">🔑 AI Settings</label>
-                <label style="font-size: 12px; color: rgba(255,255,255,0.6);">AI Provider</label>
-                <select class="form-select" id="aiProviderSelect" onchange="setAIProvider(this.value)" style="margin-bottom: 10px;">
-                    <option value="groq">Groq</option>
-                    <option value="gemini">Google AI Studio (Gemini)</option>
-                </select>
-                <div id="apiKeySettingsStatus"
-                    style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 12px;">⚠️ No API key set — AI
-                    features are off</div>
-                <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                    <button type="button" class="modal-btn confirm"
-                        style="flex:1; min-width:120px; padding:14px 16px; font-size:15px;"
-                        onclick="openApiKeyModal()">Manage API Key</button>
-                    <button type="button" class="modal-btn cancel" id="apiKeyRemoveBtn"
-                        style="flex:1; min-width:120px; padding:14px 16px; font-size:15px; display:none;"
-                        onclick="removeActiveProviderApiKey()">Remove Key</button>
+                <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:12px;">Add both keys — app tries Groq first, falls back to Gemini if Groq fails.</small>
+
+                <div style="margin-bottom: 16px;">
+                    <label style="font-size: 13px; color: rgba(255,255,255,0.7); display:block; margin-bottom:6px;">Groq API Key</label>
+                    <input type="password" class="form-input" id="settingsGroqKeyInput" placeholder="gsk_..." oninput="saveGroqApiKeyInline(this.value)">
+                    <div id="groqKeyStatus" style="font-size: 12px; color: rgba(255,255,255,0.5); margin-top:4px;">Not set</div>
                 </div>
-                <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Powers the AI chat
-                    assistant. Each provider uses <strong>your own</strong> API key — nothing is bundled into this
-                    file, and nothing shares your usage with anyone else, so you get your own account's rate
-                    limit instead of sharing one. Saved only on this device.</small>
+
+                <div style="margin-bottom: 16px;">
+                    <label style="font-size: 13px; color: rgba(255,255,255,0.7); display:block; margin-bottom:6px;">Gemini API Key</label>
+                    <input type="password" class="form-input" id="settingsGeminiKeyInput" placeholder="AIza..." oninput="saveGeminiApiKeyInline(this.value)">
+                    <div id="geminiKeyStatus" style="font-size: 12px; color: rgba(255,255,255,0.5); margin-top:4px;">Not set</div>
+                </div>
+
+                <div id="apiKeySettingsStatus"
+                    style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 12px;">⚠️ No API keys set — AI features are off</div>
+
+                <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Each provider uses <strong>your own</strong> API key — nothing is bundled into this file. Saved only on this device.</small>
 
                 <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08);">
                     <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
@@ -5938,31 +6083,7 @@
 
 
 
-    <!-- AI API Key Modal (Groq or Gemini, whichever is selected as the provider) -->
-    <div class="modal" id="apiKeyModal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <div class="modal-title" id="apiKeyModalTitle">🔑 AI API Key</div>
-                <button class="close-btn" onclick="closeModal('apiKeyModal')">&times;</button>
-            </div>
-            <p style="color: rgba(255,255,255,0.6); font-size: 14px; margin-bottom: 16px;">Your key is saved only on
-                this device's local storage — never written into this app's file — and powers the AI chat assistant.</p>
-            <div class="form-group">
-                <label class="form-label" id="apiKeyInputLabel">Groq API Key</label>
-                <input type="password" class="form-input" id="groqApiKeyInput" placeholder="gsk_...">
-                <label
-                    style="font-size:12px; color: rgba(255,255,255,0.6); display:flex; align-items:center; gap:6px; cursor:pointer; margin-top:8px;">
-                    <input type="checkbox" id="groqApiKeyShowToggle" onchange="toggleGroqKeyVisibility()"> Show key
-                </label>
-                <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;" id="apiKeyHelpText">Don't
-                    have one? Ask Zezo for one.</small>
-            </div>
-            <div class="modal-actions">
-                <button class="modal-btn cancel" onclick="closeModal('apiKeyModal')">Cancel</button>
-                <button class="modal-btn confirm" onclick="saveGroqApiKey()">Save Key</button>
-            </div>
-        </div>
-    </div>
+    <!-- AI API Key Modal (removed - keys now edited inline in Settings) -->
 
     <!-- Start New Month Modal (Zezo only) -->
     <div class="modal" id="startNewMonthModal">
@@ -6448,10 +6569,17 @@
         };
         window.resetThemeToDefault = function () {
             localStorage.removeItem(THEME_STORAGE);
+            localStorage.removeItem('glass_blur');
             applyTheme(DEFAULT_THEME);
             populateAppearanceInputs();
             renderThemePresets();
             showNotification('Appearance reset to default');
+        };
+        window.updateGlassBlur = function (value) {
+            const px = value + 'px';
+            document.documentElement.style.setProperty('--glass-blur', px);
+            document.getElementById('glassBlurValue').textContent = px;
+            localStorage.setItem('glass_blur', value);
         };
         function populateAppearanceInputs() {
             const theme = getSavedTheme();
@@ -6460,6 +6588,12 @@
                 const el = document.getElementById(map[k]);
                 if (el) el.value = theme[k];
             });
+            const glassBlur = localStorage.getItem('glass_blur') || '12';
+            const slider = document.getElementById('glassBlurSlider');
+            if (slider) {
+                slider.value = glassBlur;
+                document.getElementById('glassBlurValue').textContent = glassBlur + 'px';
+            }
         }
         // Renders the 10 preset swatch cards and highlights whichever one
         // matches the currently-applied theme (if any).
@@ -6502,6 +6636,12 @@
         // things in sync in case that ran before documentElement was ready).
         applyTheme(getSavedTheme());
         renderThemePresets();
+
+        // Apply saved glass blur setting
+        const savedGlassBlur = localStorage.getItem('glass_blur');
+        if (savedGlassBlur) {
+            document.documentElement.style.setProperty('--glass-blur', savedGlassBlur + 'px');
+        }
 
         // ===== Saudi Riyal symbol (U+20C1) compatibility fallback =====
         // The official Saudi Riyal sign was only added to Unicode in version
@@ -6815,7 +6955,9 @@
 
         function renderWeekBudget() {
             const card = document.getElementById('weekBudgetCard');
-            if (!card || !currentUser) return;
+            if (!card) return;
+            card.style.display = 'block'; // Force it to show
+            if (!currentUser) return;
             const w = getWeekInfo();
             const b = getWeekBudget();
             document.getElementById('wbTitle').textContent = `Week ${w.week} budget`;
@@ -8755,43 +8897,55 @@
             return v.toLowerCase().startsWith('zezo ui') ? v : `Zezo UI ${v}`;
         }
         // Asks whichever AI provider this device uses (Groq or Gemini) and returns plain text.
-        // Same model logic as the rest of the app: reuse the model that already worked, otherwise try the
-        // list, and for Gemini ask Google which models exist now. Reports the most useful error, not just the last.
+        // Try Groq first, then fallback to Gemini. Reuse working model if available.
         async function callActiveAIText(prompt) {
-            const gemini = getAIProvider() === 'gemini';
-            const call = gemini ? callGemini : callGroq;
-            const remembered = gemini ? workingGeminiModel : workingGroqModel;
-            let candidates = [remembered, ...(gemini ? GEMINI_MODELS_TO_TRY : ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'])].filter(Boolean);
-            const tried = new Set();
-            let discovered = false, firstReal = null, last = null;
-            while (candidates.length) {
-                const m = candidates.shift();
-                if (tried.has(m)) continue;
-                tried.add(m);
-                for (let attempt = 0; attempt < 2; attempt++) {
-                    try {
-                        const text = await call(m, prompt);
-                        if (gemini) workingGeminiModel = m; else workingGroqModel = m;
-                        return text;
-                    } catch (e) {
-                        last = e;
-                        if (e.status !== 404 && !firstReal) firstReal = e; // 404 = retired model, not the real problem
-                        if (e.status === 401 || e.status === 403 || (gemini && e.status === 400)) throw e; // bad key
-                        if ((e.status === 429 || e.status === 503) && attempt === 0) { await new Promise((r) => setTimeout(r, 2500)); continue; }
-                        break;
+            const hasGroq = !!getGroqApiKey();
+            const hasGemini = !!getGeminiApiKey();
+
+            // Try Groq first
+            if (hasGroq) {
+                try {
+                    const groqModels = [workingGroqModel, 'openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'].filter(Boolean);
+                    for (const m of groqModels) {
+                        try {
+                            const text = await callGroq(m, prompt);
+                            workingGroqModel = m;
+                            return text;
+                        } catch (e) {
+                            if (e.status === 401 || e.status === 403) throw e; // bad key
+                            continue;
+                        }
                     }
-                }
-                if (gemini && !candidates.length && !discovered) {
-                    discovered = true;
-                    candidates = await discoverGeminiFlashModels();
+                } catch (e) {
+                    console.log("Groq failed for tag suggestion, trying Gemini...");
                 }
             }
-            throw firstReal || last || new Error('AI not reachable');
+
+            // Fallback to Gemini
+            if (hasGemini) {
+                try {
+                    const geminiModels = [workingGeminiModel, ...GEMINI_MODELS_TO_TRY].filter(Boolean);
+                    for (const m of geminiModels) {
+                        try {
+                            const text = await callGemini(m, prompt);
+                            workingGeminiModel = m;
+                            return text;
+                        } catch (e) {
+                            if (e.status === 401 || e.status === 403 || e.status === 400) throw e; // bad key
+                            continue;
+                        }
+                    }
+                } catch (e) {
+                    console.log("Gemini also failed");
+                }
+            }
+
+            throw new Error('AI not reachable - no API keys or all models failed');
         }
 
         window.makeAIDoUpdate = async function () {
             if (!currentUser || currentUser.username.toLowerCase() !== 'zezo') { showNotification('Only Zezo can do this', true); return; }
-            if (!getActiveApiKey()) { showNotification('Add an AI key in Settings first', true); return; }
+            if (!getGroqApiKey() && !getGeminiApiKey()) { showNotification('Add an AI key in Settings first', true); return; }
             const notes = (document.getElementById('aiUpdatePrompt').value || '').trim();
             if (!notes) { showNotification('Tell the AI what changed first', true); return; }
             const btn = document.getElementById('aiUpdateBtn');
@@ -9561,52 +9715,7 @@ Rules:
             if (getAIProvider() === 'gemini') clearGeminiApiKey(); else clearGroqApiKey();
         }
 
-        window.openApiKeyModal = function () {
-            const provider = getAIProvider();
-            const select = document.getElementById('aiProviderSelect');
-            if (select) select.value = provider;
 
-            const input = document.getElementById('groqApiKeyInput');
-            input.value = getActiveApiKey();
-            input.type = 'password';
-            document.getElementById('groqApiKeyShowToggle').checked = false;
-
-            const titleEl = document.getElementById('apiKeyModalTitle');
-            const labelEl = document.getElementById('apiKeyInputLabel');
-            const helpEl = document.getElementById('apiKeyHelpText');
-            if (provider === 'gemini') {
-                if (titleEl) titleEl.textContent = '🔑 Google AI Studio (Gemini) API Key';
-                if (labelEl) labelEl.textContent = 'Gemini API Key';
-                input.placeholder = 'AIza...';
-                if (helpEl) helpEl.innerHTML = 'Get a free key at <span style="color:#00f5d4;">aistudio.google.com/apikey</span> — it\'s your own key against your own quota.';
-            } else {
-                if (titleEl) titleEl.textContent = '🔑 Groq API Key';
-                if (labelEl) labelEl.textContent = 'Groq API Key';
-                input.placeholder = 'gsk_...';
-                if (helpEl) helpEl.textContent = "Don't have one? Ask Zezo for one.";
-            }
-
-            document.getElementById('apiKeyModal').classList.add('active');
-        };
-
-        window.toggleGroqKeyVisibility = function () {
-            const input = document.getElementById('groqApiKeyInput');
-            input.type = document.getElementById('groqApiKeyShowToggle').checked ? 'text' : 'password';
-        };
-
-        window.saveGroqApiKey = function () {
-            const val = document.getElementById('groqApiKeyInput').value.trim();
-            if (!val) {
-                showNotification('Enter a key, or use Remove Key in Settings to clear it', true);
-                return;
-            }
-            setActiveApiKey(val);
-            workingGroqModel = null; // force re-check against the new key next time AI is used
-            workingGeminiModel = null;
-            closeModal('apiKeyModal');
-            showNotification('API key saved on this device');
-            renderApiKeySettingsStatus();
-        };
 
         window.removeActiveProviderApiKey = function () {
             clearActiveApiKey();
@@ -9616,18 +9725,57 @@ Rules:
             renderApiKeySettingsStatus();
         };
 
+        // Inline save functions for both keys
+        window.saveGroqApiKeyInline = function (value) {
+            setGroqApiKey(value.trim());
+            workingGroqModel = null;
+            renderApiKeySettingsStatus();
+        };
+
+        window.saveGeminiApiKeyInline = function (value) {
+            setGeminiApiKey(value.trim());
+            workingGeminiModel = null;
+            renderApiKeySettingsStatus();
+        };
+
         function renderApiKeySettingsStatus() {
             const statusEl = document.getElementById('apiKeySettingsStatus');
-            const removeBtn = document.getElementById('apiKeyRemoveBtn');
-            const select = document.getElementById('aiProviderSelect');
-            if (select) select.value = getAIProvider();
+            const groqStatusEl = document.getElementById('groqKeyStatus');
+            const geminiStatusEl = document.getElementById('geminiKeyStatus');
+            const groqInput = document.getElementById('settingsGroqKeyInput');
+            const geminiInput = document.getElementById('settingsGeminiKeyInput');
+
+            if (groqInput) groqInput.value = getGroqApiKey();
+            if (geminiInput) geminiInput.value = getGeminiApiKey();
+
+            const hasGroq = !!getGroqApiKey();
+            const hasGemini = !!getGeminiApiKey();
+
+            if (groqStatusEl) {
+                groqStatusEl.textContent = hasGroq ? '✓ Set' : 'Not set';
+                groqStatusEl.style.color = hasGroq ? 'rgba(0,245,212,0.8)' : 'rgba(255,255,255,0.5)';
+            }
+
+            if (geminiStatusEl) {
+                geminiStatusEl.textContent = hasGemini ? '✓ Set' : 'Not set';
+                geminiStatusEl.style.color = hasGemini ? 'rgba(0,245,212,0.8)' : 'rgba(255,255,255,0.5)';
+            }
+
             if (!statusEl) return;
-            const hasKey = !!getActiveApiKey();
-            const providerName = getAIProvider() === 'gemini' ? 'Gemini' : 'Groq';
-            statusEl.textContent = hasKey
-                ? `🔑 ${providerName} API key is set on this device`
-                : `⚠️ No ${providerName} API key set — AI features are off`;
-            if (removeBtn) removeBtn.style.display = hasKey ? 'inline-block' : 'none';
+
+            if (hasGroq && hasGemini) {
+                statusEl.textContent = '🔑 Both API keys set — AI will try Groq first, fallback to Gemini';
+                statusEl.style.color = 'rgba(0,245,212,0.8)';
+            } else if (hasGroq) {
+                statusEl.textContent = '🔑 Groq API key set — AI ready';
+                statusEl.style.color = 'rgba(0,245,212,0.8)';
+            } else if (hasGemini) {
+                statusEl.textContent = '🔑 Gemini API key set — AI ready';
+                statusEl.style.color = 'rgba(0,245,212,0.8)';
+            } else {
+                statusEl.textContent = '⚠️ No API keys set — AI features are off';
+                statusEl.style.color = 'rgba(255,255,255,0.7)';
+            }
         }
         const GROQ_API_BASE = "https://api.groq.com/openai/v1";
         const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
@@ -10018,33 +10166,47 @@ Rules:
         window.generateAIResponse = async function (userMessage) {
             console.log("Generating AI response for:", userMessage);
 
-            const provider = getAIProvider();
+            const hasGroq = !!getGroqApiKey();
+            const hasGemini = !!getGeminiApiKey();
 
-            if (!getActiveApiKey()) {
-                const providerName = provider === 'gemini' ? 'Gemini' : 'Groq';
-                return `🔑 **No AI Key Set**\n\nYou don't have a ${providerName} API key set up. Add your own key in Settings → AI Settings (you can also switch providers there).`;
+            if (!hasGroq && !hasGemini) {
+                return `🔑 **No AI Key Set**\n\nYou don't have any API keys set up. Add your Groq or Gemini key in Settings → AI Settings.`;
             }
 
-            if (provider === 'gemini') {
-                if (!workingGeminiModel) {
-                    console.log("Gemini model not initialized, attempting initialization...");
-                    await initializeGeminiAI();
-                    if (!workingGeminiModel) {
-                        console.error("Failed to initialize Gemini model");
-                        const detail = window.lastGeminiError ? `\n\n**Details from Gemini:** ${window.lastGeminiError}` : "";
-                        return `❌ **AI Connection Failed**\n\nGemini could not be initialized.${detail}\n\nCommon causes:\n\n• Invalid or revoked API key\n• The key or project has hit its rate limit\n• Network connectivity problem\n\nCheck your key at https://aistudio.google.com/apikey`;
-                    }
-                }
-            } else {
+            // Try Groq first, then fallback to Gemini
+            let aiProvider = null;
+            let workingModel = null;
+
+            if (hasGroq) {
+                console.log("Trying Groq first...");
                 if (!workingGroqModel) {
-                    console.log("AI model not initialized, attempting initialization...");
                     await initializeGroqAI();
-                    if (!workingGroqModel) {
-                        console.error("Failed to initialize AI model");
-                        const detail = window.lastGroqError ? `\n\n**Details from Groq:** ${window.lastGroqError}` : "";
-                        return `❌ **AI Connection Failed**\n\nThe Groq AI could not be initialized.${detail}\n\nCommon causes:\n\n• Invalid or revoked API key\n• The key or project has hit its rate limit\n• Network connectivity problem\n\nCheck your key at https://console.groq.com/keys`;
-                    }
                 }
+                if (workingGroqModel) {
+                    aiProvider = 'groq';
+                    workingModel = workingGroqModel;
+                    console.log("Groq available, using it");
+                } else {
+                    console.log("Groq failed, will try Gemini as fallback");
+                }
+            }
+
+            // If Groq failed or not available, try Gemini
+            if (!workingModel && hasGemini) {
+                console.log("Trying Gemini as fallback...");
+                if (!workingGeminiModel) {
+                    await initializeGeminiAI();
+                }
+                if (workingGeminiModel) {
+                    aiProvider = 'gemini';
+                    workingModel = workingGeminiModel;
+                    console.log("Gemini available, using it");
+                }
+            }
+
+            if (!workingModel) {
+                const detail = (window.lastGroqError || window.lastGeminiError) ? `\n\n**Last error:** ${window.lastGroqError || window.lastGeminiError}` : "";
+                return `❌ **AI Connection Failed**\n\nNeither Groq nor Gemini could be initialized.${detail}\n\nCheck your API keys in Settings → AI Settings.`;
             }
 
             const context = getAIContext();
@@ -10132,7 +10294,7 @@ Use the conversation history provided to you to remember what's already been sai
             const messages = turns.length > 0 ? turns : [{ role: 'user', content: userMessage }];
 
             try {
-                if (provider === 'gemini') {
+                if (aiProvider === 'gemini') {
                     console.log(`Sending request to Gemini model: ${workingGeminiModel} with ${messages.length} turns of history...`);
                     const text = await callGemini(workingGeminiModel, messages, systemPrompt);
                     console.log("AI response received:", text);
@@ -10147,7 +10309,7 @@ Use the conversation history provided to you to remember what's already been sai
                 console.error("AI generation error:", error);
                 // If this specific model started failing mid-session, clear it so the
                 // next request re-runs initialization and can fall back to another model.
-                if (provider === 'gemini') workingGeminiModel = null; else workingGroqModel = null;
+                if (aiProvider === 'gemini') workingGeminiModel = null; else workingGroqModel = null;
                 return `❌ **AI Request Failed**\n\nError: ${error.message}\n\nThis could be due to:\n• API rate limits\n• Network issues\n• Invalid request format\n\nPlease try again in a moment.`;
             }
         }
@@ -10348,7 +10510,8 @@ Use the conversation history provided to you to remember what's already been sai
                 btn.onclick = async () => {
                     btn.disabled = true;
                     errorDiv.remove();
-                    if (getAIProvider() === 'gemini') workingGeminiModel = null; else workingGroqModel = null;
+                    workingGroqModel = null;
+                    workingGeminiModel = null;
                     if (!isOnline) {
                         addChatMessage("✕ Still offline — reconnect and tap Retry again.", 'assistant', false);
                         return;
@@ -10736,7 +10899,7 @@ Use the conversation history provided to you to remember what's already been sai
         // It's NOT written to localStorage, so it resets automatically the moment
         // the page is refreshed or the app is closed. While the app stays open,
         // each logged-in user still has their own separate memory, isolated by username.
-        const CHAT_HISTORY_MAX = 50;
+        const CHAT_HISTORY_MAX = 3; // Only remember current chat for faster responses
         let chatHistory = []; // [{ sender: 'user'|'assistant', content: string, ts: number }]
         const chatHistoryByUser = {}; // { username: [...messages] } — in-memory only, lost on refresh/close
 
@@ -14794,10 +14957,9 @@ If you genuinely cannot find any tasks on the page, respond with exactly: []`;
         window.runMissionScan = async function () {
             if (!scanImageDataUrl) return;
 
-            if (!getGroqApiKey()) {
+            if (!getGroqApiKey() && !getGeminiApiKey()) {
                 closeScanMissionsModal();
-                showNotification('Add your Groq API key in Settings first', true);
-                openApiKeyModal();
+                showNotification('Add your Groq or Gemini API key in Settings first', true);
                 return;
             }
 

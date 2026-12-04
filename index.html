@@ -13159,14 +13159,16 @@ Use the conversation history provided to you to remember what's already been sai
                         <li>Logging the same item + price twice in 24h only counts once</li>
                         <li>Delete a purchase and its point is taken back</li>
                     </ul>
-                </div>` : ''}
+                </div>` : ''}`;
+
             REWARD_GROUPS.forEach(([type, label]) => {
                 h += `<div class="rw-group-title">${label}</div><div class="rw-grid">`;
                 REWARD_ITEMS.filter(i => i.type === type).forEach(i => {
                     const has = !!owned[i.id];
                     const isEq = has && i.type !== 'theme' && eq[i.type] === i.id;
+                    const isCrimsonFree = i.id === 'th_crimson'; // Crimson Night is free
                     let btn;
-                    if (!has) btn = `<button class="rw-btn" ${isZezo || bal >= i.cost ? '' : 'disabled'} onclick="redeemReward('${i.id}')">${i.cost} pts</button>`;
+                    if (!has) btn = `<button class="rw-btn" ${isZezo || isCrimsonFree || bal >= i.cost ? '' : 'disabled'} onclick="redeemReward('${i.id}')">${isCrimsonFree ? 'FREE' : i.cost + ' pts'}</button>`;
                     else if (i.type === 'theme') btn = `<button class="rw-btn ghost" onclick="equipReward('${i.id}')">Apply</button>`;
                     else btn = `<button class="rw-btn ${isEq ? 'ghost' : ''}" onclick="equipReward('${i.id}')">${isEq ? 'Equipped ✓' : 'Equip'}</button>`;
                     const sw = i.colors ? `<div class="rw-swatch" style="background:linear-gradient(90deg,${i.colors.accent1},${i.colors.accent2},${i.colors.accent3},${i.colors.accent4})"></div>` : '';
@@ -13183,9 +13185,11 @@ Use the conversation history provided to you to remember what's already been sai
             if (!item || !currentUser) return;
             if ((rewardsState.owned || {})[id]) return;
             const isZezo = currentUser.username.toLowerCase() === 'zezo';
-            if (!isZezo && rewardBalance() < item.cost) { showNotification('Not enough points yet', true); return; }
-            if (!confirm(`Spend ${item.cost} points on "${item.name}"?`)) return;
-            const rec = { at: Date.now(), cost: item.cost };
+            const isCrimsonFree = id === 'th_crimson'; // Crimson Night is free for everyone
+            const effectiveCost = (isZezo || isCrimsonFree) ? 0 : item.cost;
+            if (!isZezo && !isCrimsonFree && rewardBalance() < item.cost) { showNotification('Not enough points yet', true); return; }
+            if (!confirm(`Spend ${effectiveCost} points on "${item.name}"?`)) return;
+            const rec = { at: Date.now(), cost: effectiveCost };
             rewardsState.owned = { ...(rewardsState.owned || {}), [id]: rec };
             rewardCacheSave();
             set(ref(database, `users/${currentUser.username}/rewards/owned/${id}`), rec).catch(() => { });
@@ -13225,6 +13229,13 @@ Use the conversation history provided to you to remember what's already been sai
                 if (!currentUser || currentUser.username !== username) return;
                 const v = snap.val() || {};
                 rewardsState = { owned: v.owned || {}, equipped: v.equipped || {} };
+
+                // Give Crimson Night for free to everyone
+                if (!rewardsState.owned['th_crimson']) {
+                    rewardsState.owned['th_crimson'] = { at: Date.now(), cost: 0 };
+                    set(ref(database, `users/${username}/rewards/owned/th_crimson`), { at: Date.now(), cost: 0 }).catch(() => { });
+                }
+
                 rewardCacheSave();
                 renderRewardHeader();
                 const sec = document.getElementById('rewardsSection');

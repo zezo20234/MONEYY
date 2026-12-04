@@ -6567,10 +6567,14 @@
         function getWeekBudget() {
             const e = getWeekEndInfo();
             const balance = Math.max(0, r2(Number(balances.hangout) || 0));
-            const perDay = balance / e.daysLeftMonth;
-            const left = r2(perDay * e.daysLeftWeek);
+            // Calculate weekly budget as 1/4 of the monthly hangout limit
+            const weeklyBudget = r2(userPreferences.hangoutLimit / 4);
             const spent = getWeekSpent().hangout;
-            return Object.assign({}, e, { balance, perDay: r2(perDay), left, spent, total: r2(left + spent) });
+            // Amount left to spend this week = weekly budget - spent this week
+            const left = r2(Math.max(0, weeklyBudget - spent));
+            // Calculate per-day rate based on remaining balance spread over days left in month
+            const perDay = r2(balance / e.daysLeftMonth);
+            return Object.assign({}, e, { balance, perDay, left, spent, total: r2(left + spent), weeklyBudget });
         }
 
         function renderWeekBudget() {
@@ -6580,12 +6584,13 @@
             const b = getWeekBudget();
             document.getElementById('wbTitle').textContent = `Week ${w.week} budget`;
             document.getElementById('wbSince').textContent = `Ends ${b.endLabel}`;
-            const pct = b.total > 0 ? Math.min(100, (b.spent / b.total) * 100) : (b.balance <= 0 ? 100 : 0);
+            // Use weeklyBudget for the percentage calculation
+            const pct = b.weeklyBudget > 0 ? Math.min(100, (b.spent / b.weeklyBudget) * 100) : (b.left <= 0 ? 100 : 0);
             const bar = document.getElementById('wbHangoutBar');
             bar.style.width = pct + '%';
-            bar.className = b.balance <= 0 ? 'over' : pct >= 80 ? 'warn' : '';
-            document.getElementById('wbHangoutText').textContent = b.balance <= 0 ? 'Nothing left' : `${b.left} ⃁ left`;
-            document.getElementById('wbHangoutSub').textContent = `${b.spent} ⃁ spent so far this week`;
+            bar.className = b.left <= 0 ? 'over' : pct >= 80 ? 'warn' : '';
+            document.getElementById('wbHangoutText').textContent = b.left <= 0 ? 'Nothing left' : `${b.left} ⃁ left`;
+            document.getElementById('wbHangoutSub').textContent = `${b.spent} ⃁ spent so far this week (of ${b.weeklyBudget} ⃁ weekly budget)`;
             document.getElementById('wbEnds').textContent = `📅 Week ${b.week} ends ${b.endLabel} · ${b.daysLeftWeek} ${b.daysLeftWeek === 1 ? 'day' : 'days'} left`;
             document.getElementById('wbNote').textContent = `Your ${b.balance} ⃁ Hangout money spread over ${b.daysLeftMonth} ${b.daysLeftMonth === 1 ? 'day' : 'days'} until the month ends on ${b.monthEndLabel} (about ${b.perDay} ⃁ a day).`
                 + (w.manual ? ' · Week set by Zezo' : '');
@@ -6636,7 +6641,7 @@
         window.openWeekAddModal = function () {
             if (!currentUser) { showNotification('Please login first', true); return; }
             document.getElementById('weekAddAmount').value = '';
-            document.getElementById('weekAddNote').textContent = "New money goes straight into Hangout, so your weekly budget goes up too (it is spread over the days left until the end of the month).";
+            document.getElementById('weekAddNote').textContent = "New money goes straight into Hangout, so your weekly budget goes up too (weekly budget is 1/4 of your monthly Hangout limit).";
             document.getElementById('weekAddModal').classList.add('active');
         };
         window.confirmWeekAdd = function () {

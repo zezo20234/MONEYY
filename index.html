@@ -69,7 +69,7 @@
             --accent-2: #00d9f5;
             --accent-3: #667eea;
             --accent-4: #764ba2;
-            --glass-blur: 12px;
+            --glass-blur: 1px;
         }
 
         body {
@@ -4661,6 +4661,10 @@
                         <span class="bottom-nav-icon">⭐</span>
                         <span class="bottom-nav-label">Rewards</span>
                     </div>
+                    <div class="bottom-nav-item" onclick="switchTab('bugReport')" id="nav-bugReport">
+                        <span class="bottom-nav-icon">🐛</span>
+                        <span class="bottom-nav-label">Bug Report</span>
+                    </div>
                     <div class="bottom-nav-item" onclick="switchTab('users')" id="nav-users"
                         style="display: none;">
                         <span class="bottom-nav-icon">👥</span>
@@ -5006,6 +5010,35 @@
             <div class="section" id="rewardsSection" style="display: none;">
                 <div class="section-title">⭐ Rewards</div>
                 <div id="rewardsBody"></div>
+            </div>
+
+            <div class="section" id="bugReportSection" style="display: none;">
+                <div class="section-title">🐛 Report a Bug</div>
+                <p style="color: rgba(255,255,255,0.6); font-size: 14px; margin-bottom: 20px;">
+                    Found something broken? Let Zezo know so he can fix it.
+                </p>
+                <div class="form-group">
+                    <label class="form-label">Bug Title</label>
+                    <input type="text" class="form-input" id="bugTitle" placeholder="e.g., Bottom nav not showing on desktop">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Description</label>
+                    <textarea class="form-input" id="bugDescription" rows="5" placeholder="Describe what happened, what you expected, and any steps to reproduce..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Severity</label>
+                    <select class="form-select" id="bugSeverity">
+                        <option value="low">Low - Minor annoyance</option>
+                        <option value="medium" selected>Medium - Affects functionality</option>
+                        <option value="high">High - Critical issue</option>
+                    </select>
+                </div>
+                <button class="modal-btn confirm" style="width: 100%; margin-top: 10px;" onclick="submitBugReport()">📤 Send Report to Zezo</button>
+                <div id="bugReportOutput" style="margin-top: 20px; display: none;">
+                    <label class="form-label">Your Report (Copy this and send to Zezo):</label>
+                    <textarea class="form-input" id="bugReportText" rows="8" readonly style="background: rgba(0,0,0,0.3);"></textarea>
+                    <button class="modal-btn cancel" style="width: 100%; margin-top: 10px;" onclick="copyBugReport()">📋 Copy to Clipboard</button>
+                </div>
             </div>
 
             <div class="section" id="goalsSection" style="display: none;">
@@ -5756,12 +5789,12 @@
                 <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1);">
                     <label class="form-label">🪟 Glass Clarity</label>
                     <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:12px;">Adjust how blurry the glass effect is. Lower = more transparent, Higher = more matte.</small>
-                    <input type="range" id="glassBlurSlider" class="slider" min="0" max="30" value="12" step="1"
+                    <input type="range" id="glassBlurSlider" class="slider" min="0" max="30" value="1" step="1"
                         style="width:100%;"
                         oninput="updateGlassBlur(this.value)">
                     <div style="display:flex; justify-content:space-between; margin-top:8px; font-size:12px; color:rgba(255,255,255,0.5);">
                         <span>Clear</span>
-                        <span id="glassBlurValue">12px</span>
+                        <span id="glassBlurValue">1px</span>
                         <span>Matte</span>
                     </div>
                 </div>
@@ -6588,7 +6621,7 @@
                 const el = document.getElementById(map[k]);
                 if (el) el.value = theme[k];
             });
-            const glassBlur = localStorage.getItem('glass_blur') || '12';
+            const glassBlur = localStorage.getItem('glass_blur') || '1';
             const slider = document.getElementById('glassBlurSlider');
             if (slider) {
                 slider.value = glassBlur;
@@ -6639,9 +6672,7 @@
 
         // Apply saved glass blur setting
         const savedGlassBlur = localStorage.getItem('glass_blur');
-        if (savedGlassBlur) {
-            document.documentElement.style.setProperty('--glass-blur', savedGlassBlur + 'px');
-        }
+        document.documentElement.style.setProperty('--glass-blur', (savedGlassBlur || '1') + 'px');
 
         // ===== Saudi Riyal symbol (U+20C1) compatibility fallback =====
         // The official Saudi Riyal sign was only added to Unicode in version
@@ -13511,6 +13542,13 @@ Use the conversation history provided to you to remember what's already been sai
             if (goalsSectionEl) goalsSectionEl.style.display = tab === 'goals' ? 'block' : 'none';
             const rewardsSectionEl = document.getElementById('rewardsSection');
             if (rewardsSectionEl) rewardsSectionEl.style.display = tab === 'rewards' ? 'block' : 'none';
+            const bugReportSectionEl = document.getElementById('bugReportSection');
+            if (bugReportSectionEl) {
+                bugReportSectionEl.style.display = tab === 'bugReport' ? 'block' : 'none';
+                if (tab !== 'bugReport') {
+                    document.getElementById('bugReportOutput').style.display = 'none';
+                }
+            }
             if (tab === 'rewards') renderRewards();
             if (tab === 'goals') renderGoalsTab();
 
@@ -13529,6 +13567,50 @@ Use the conversation history provided to you to remember what's already been sai
                 renderMissionPoints();
                 updateNotifPermissionButton();
             }
+        };
+
+        // Bug Report functions
+        window.submitBugReport = function () {
+            const title = document.getElementById('bugTitle').value.trim();
+            const description = document.getElementById('bugDescription').value.trim();
+            const severity = document.getElementById('bugSeverity').value;
+
+            if (!title || !description) {
+                showNotification('Please fill in both title and description', true);
+                return;
+            }
+
+            const now = new Date();
+            const timestamp = now.toISOString();
+            const user = currentUser ? currentUser.username : 'Unknown';
+
+            const report = `🐛 BUG REPORT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Title: ${title}
+Severity: ${severity.toUpperCase()}
+Reported by: ${user}
+Date: ${timestamp}
+
+Description:
+${description}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
+
+            document.getElementById('bugReportText').value = report;
+            document.getElementById('bugReportOutput').style.display = 'block';
+            showNotification('Report generated! Copy and send to Zezo');
+
+            // Clear form
+            document.getElementById('bugTitle').value = '';
+            document.getElementById('bugDescription').value = '';
+        };
+
+        window.copyBugReport = function () {
+            const text = document.getElementById('bugReportText');
+            text.select();
+            document.execCommand('copy');
+            showNotification('Copied to clipboard!');
         };
 
         // Show the Users nav tab only for Zezo

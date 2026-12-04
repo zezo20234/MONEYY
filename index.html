@@ -351,6 +351,31 @@
             font-weight: 600;
         }
 
+        .ai-weekly-card {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.15), rgba(0, 245, 212, 0.15));
+            border: 1px solid rgba(102, 126, 234, 0.3);
+        }
+
+        .card-refresh-btn {
+            background: none;
+            border: none;
+            color: rgba(255,255,255,0.6);
+            cursor: pointer;
+            font-size: 18px;
+            padding: 4px;
+            transition: all 0.2s ease;
+        }
+
+        .card-refresh-btn:hover {
+            color: var(--accent-1, #00f5d4);
+            transform: rotate(180deg);
+        }
+
+        .card-refresh-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
         .action-buttons {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
@@ -1931,7 +1956,7 @@
             border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 32px;
             z-index: 1000;
-            padding: 6px 14px calc(6px + env(safe-area-inset-bottom));
+            padding: 1px 8px calc(1px + env(safe-area-inset-bottom));
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
             display: block !important;
         }
@@ -1940,8 +1965,8 @@
             display: flex;
             overflow-x: auto;
             overflow-y: hidden;
-            padding: 8px 16px;
-            gap: 12px;
+            padding: 1px 8px;
+            gap: 6px;
             scrollbar-width: none;
             -ms-overflow-style: none;
         }
@@ -1954,15 +1979,15 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 4px;
+            gap: 0;
             color: rgba(255, 255, 255, 0.6);
             text-decoration: none;
-            padding: 8px 16px;
+            padding: 3px 8px;
             border-radius: 20px;
             transition: all 0.3s ease;
             cursor: pointer;
             white-space: nowrap;
-            min-width: 80px;
+            min-width: 60px;
             position: relative;
             flex-shrink: 0;
         }
@@ -1988,11 +2013,11 @@
         }
 
         .bottom-nav-icon {
-            font-size: 20px;
+            font-size: 18px;
         }
 
         .bottom-nav-label {
-            font-size: 11px;
+            font-size: 10px;
             font-weight: 600;
         }
 
@@ -4724,6 +4749,19 @@
                     <div class="wb-ends" id="wbEnds"></div>
                     <div class="wb-note" id="wbNote"></div>
                     <button type="button" style="margin-top:12px; width:100%; padding:11px; background: rgba(0,245,212,0.18); border: 1px solid rgba(0,245,212,0.45); border-radius: 10px; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;" onclick="openWeekAddModal()">➕ Money from parents (this week's Hangout)</button>
+                </div>
+
+                <!-- Weekly AI Overview -->
+                <div class="balance-card ai-weekly-card" id="aiWeeklyCard">
+                    <div class="card-header">
+                        <div class="card-title">🤖 Weekly AI Overview</div>
+                        <button class="card-refresh-btn" onclick="generateWeeklyAIOverview()" id="aiWeeklyRefreshBtn" style="background: none; border: none; color: rgba(255,255,255,0.6); cursor: pointer; font-size: 18px; padding: 4px;">🔄</button>
+                    </div>
+                    <div id="aiWeeklyContent" style="color: rgba(255,255,255,0.8); font-size: 14px; line-height: 1.6;">
+                        <div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">
+                            Tap refresh to get your weekly budget insights
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Budget Progress Card -->
@@ -13611,6 +13649,80 @@ ${description}
             text.select();
             document.execCommand('copy');
             showNotification('Copied to clipboard!');
+        };
+
+        // Weekly AI Overview
+        window.generateWeeklyAIOverview = async function () {
+            const contentEl = document.getElementById('aiWeeklyContent');
+            const refreshBtn = document.getElementById('aiWeeklyRefreshBtn');
+
+            if (!getGroqApiKey() && !getGeminiApiKey()) {
+                contentEl.innerHTML = 'Add an AI key in Settings to use this feature.';
+                return;
+            }
+
+            contentEl.innerHTML = '<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">🤖 AI is analyzing your week...</div>';
+            refreshBtn.disabled = true;
+            refreshBtn.style.opacity = '0.5';
+
+            try {
+                const weekInfo = getWeekInfo();
+                const balances = getBalances();
+                const context = {
+                    weekNumber: weekInfo.week,
+                    daysLeftWeek: weekInfo.daysLeftWeek,
+                    weekEndLabel: weekInfo.endLabel,
+                    hangoutBalance: balances.hangout,
+                    hangoutLimit: userPreferences.hangoutLimit,
+                    hangoutSpent: weekInfo.spent,
+                    hangoutLeft: weekInfo.left,
+                    weeklyBudget: weekInfo.weeklyBudget,
+                    savingsBalance: balances.savings,
+                    totalBalance: balances.hangout + balances.savings,
+                    thisMonthSpending: getMonthSpending(),
+                    recentTransactions: getRecentTransactions(5)
+                };
+
+                const prompt = `You are a helpful financial assistant for a personal money app. Analyze this user's weekly budget situation and give a short, friendly overview (3-4 sentences max).
+
+Weekly Data:
+- Week ${context.weekNumber} of the month
+- ${context.daysLeftWeek} days left in this week (ends ${context.weekEndLabel})
+- Hangout balance: ${context.hangoutBalance} ⃁
+- Hangout limit: ${context.hangoutLimit} ⃁
+- Spent this week: ${context.hangoutSpent} ⃁
+- Left to spend this week: ${context.hangoutLeft} ⃁
+- Weekly budget: ${context.weeklyBudget} ⃁
+- Savings: ${context.savingsBalance} ⃁
+- Total balance: ${context.totalBalance} ⃁
+- This month spent: ${context.thisMonthSpending} ⃁
+
+Recent transactions: ${JSON.stringify(context.recentTransactions)}
+
+Your response should:
+1. Tell them if they're on track or overspending this week
+2. Mention next week's budget outlook
+3. Give 1-2 helpful tips (spending suggestions, saving ideas, etc.)
+4. Be encouraging but honest
+5. Keep it under 100 words total
+
+No markdown, no bullet points - just a friendly paragraph.`;
+
+                let response;
+                if (getGroqApiKey()) {
+                    response = await callGroq(workingGroqModel || 'llama-3.3-70b-versatile', [{ role: 'user', content: prompt }]);
+                } else {
+                    response = await callGemini(workingGeminiModel || 'gemini-3.6-flash', [{ role: 'user', content: prompt }]);
+                }
+
+                contentEl.innerHTML = response;
+            } catch (error) {
+                contentEl.innerHTML = 'Failed to generate overview. Try again later.';
+                console.error('AI overview error:', error);
+            } finally {
+                refreshBtn.disabled = false;
+                refreshBtn.style.opacity = '1';
+            }
         };
 
         // Show the Users nav tab only for Zezo

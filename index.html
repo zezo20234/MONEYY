@@ -13085,10 +13085,7 @@ Use the conversation history provided to you to remember what's already been sai
         let manualRewardPoints = 0; // Track manual points from Command Center
 
         function rewardItem(id) { return REWARD_ITEMS.find(i => i.id === id); }
-        function rewardEarnedTotal() { 
-            const fromPurchases = (history || []).reduce((s, h) => s + (h && h.pts > 0 ? Number(h.pts) : 0), 0);
-            return fromPurchases + manualRewardPoints;
-        }
+        function rewardEarnedTotal() { return (history || []).reduce((s, h) => s + (h && h.pts > 0 ? Number(h.pts) : 0), 0); }
         function rewardSpentTotal() { return Object.values(rewardsState.owned || {}).reduce((s, o) => s + (Number(o && o.cost) || 0), 0); }
         function rewardBalance() { return rewardEarnedTotal() - rewardSpentTotal(); }
         function rewardCacheKey() { return currentUser ? `mm_rewards_${currentUser.username}` : null; }
@@ -16176,14 +16173,19 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             try {
                 console.log(`Adding ${points} points to user: ${username}`);
                 
-                // Add manual points directly to Firebase without creating a transaction
-                const manualPointsRef = ref(database, `users/${username}/manualRewardPoints`);
-                const snapshot = await get(manualPointsRef);
-                const currentManualPoints = snapshot.exists() ? snapshot.val() : 0;
-                const newManualPoints = currentManualPoints + points;
-                await set(manualPointsRef, newManualPoints);
+                // Add points to history (Rewards system reads from history)
+                const historyRef = ref(database, `users/${username}/history`);
+                await push(historyRef, {
+                    type: 'Manual Points',
+                    amount: 0,  // No money involved
+                    category: 'none',
+                    notes: `Admin command: ${points > 0 ? 'Added' : 'Removed'} ${Math.abs(points)} points`,
+                    emoji: '⭐',
+                    pts: points,  // This is what Rewards counts
+                    date: new Date().toISOString()
+                });
 
-                return `✅ ${points > 0 ? 'Added' : 'Removed'} ${Math.abs(points)} points for ${username}. Total manual points: ${newManualPoints}`;
+                return `✅ ${points > 0 ? 'Added' : 'Removed'} ${Math.abs(points)} points for ${username}`;
             } catch (error) {
                 console.error('Error adding points:', error);
                 return `❌ Failed to add points: ${error.message}`;

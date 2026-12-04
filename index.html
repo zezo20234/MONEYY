@@ -13082,12 +13082,17 @@ Use the conversation history provided to you to remember what's already been sai
         ];
         const REWARD_GROUPS = [['title', '🏷️ Titles'], ['theme', '🎨 Exclusive themes'], ['effect', '✨ Purchase effects'], ['sound', '🔊 Sounds']];
         let rewardsState = { owned: {}, equipped: {} };
-        let manualRewardPoints = 0; // Track manual points from Command Center
 
         function rewardItem(id) { return REWARD_ITEMS.find(i => i.id === id); }
         function rewardEarnedTotal() { return (history || []).reduce((s, h) => s + (h && h.pts > 0 ? Number(h.pts) : 0), 0); }
         function rewardSpentTotal() { return Object.values(rewardsState.owned || {}).reduce((s, o) => s + (Number(o && o.cost) || 0), 0); }
-        function rewardBalance() { return rewardEarnedTotal() - rewardSpentTotal(); }
+        function rewardBalance() {
+            // Zezo has unlimited points
+            if (currentUser && currentUser.username.toLowerCase() === 'zezo') {
+                return 999999;
+            }
+            return rewardEarnedTotal() - rewardSpentTotal();
+        }
         function rewardCacheKey() { return currentUser ? `mm_rewards_${currentUser.username}` : null; }
         function rewardCacheSave() { try { const k = rewardCacheKey(); if (k) localStorage.setItem(k, JSON.stringify(rewardsState)); } catch (e) { } }
 
@@ -13118,7 +13123,7 @@ Use the conversation history provided to you to remember what's already been sai
         function renderRewardHeader() {
             const bal = rewardBalance();
             const num = document.getElementById('rewardChipNum');
-            if (num) num.textContent = bal;
+            if (num) num.textContent = (currentUser && currentUser.username.toLowerCase() === 'zezo') ? '∞' : bal;
             const badge = document.getElementById('rewardTitleBadge');
             if (badge) {
                 const t = rewardItem((rewardsState.equipped || {}).title);
@@ -13133,12 +13138,14 @@ Use the conversation history provided to you to remember what's already been sai
             const R = REWARD_RULES, st = rewardStatus(), bal = rewardBalance();
             const eq = rewardsState.equipped || {}, owned = rewardsState.owned || {};
             const pct = (v, max) => Math.min(100, Math.round(v / max * 100));
+            const isZezo = currentUser && currentUser.username.toLowerCase() === 'zezo';
             let h = `
                 <div class="rw-balance">
-                    <div class="rw-num">⭐ ${bal}</div>
-                    <div class="rw-lbl">${bal < 0 ? 'Negative: you deleted purchases whose points were already spent' : 'points available'}</div>
-                    <div class="rw-lbl" style="margin-top:6px">Lifetime earned: ${rewardEarnedTotal()} • Spent: ${rewardSpentTotal()}</div>
+                    <div class="rw-num">⭐ ${isZezo ? '∞' : bal}</div>
+                    <div class="rw-lbl">${isZezo ? 'Unlimited points' : (bal < 0 ? 'Negative: you deleted purchases whose points were already spent' : 'points available')}</div>
+                    ${!isZezo ? `<div class="rw-lbl" style="margin-top:6px">Lifetime earned: ${rewardEarnedTotal()} • Spent: ${rewardSpentTotal()}</div>` : ''}
                 </div>
+                ${!isZezo ? `
                 <div class="rw-card">
                     <h4>How to earn</h4>
                     <div class="rw-row"><span>Today</span><b>${st.today} / ${R.dailyCap}</b></div>
@@ -13152,14 +13159,14 @@ Use the conversation history provided to you to remember what's already been sai
                         <li>Logging the same item + price twice in 24h only counts once</li>
                         <li>Delete a purchase and its point is taken back</li>
                     </ul>
-                </div>`;
+                </div>` : ''}
             REWARD_GROUPS.forEach(([type, label]) => {
                 h += `<div class="rw-group-title">${label}</div><div class="rw-grid">`;
                 REWARD_ITEMS.filter(i => i.type === type).forEach(i => {
                     const has = !!owned[i.id];
                     const isEq = has && i.type !== 'theme' && eq[i.type] === i.id;
                     let btn;
-                    if (!has) btn = `<button class="rw-btn" ${bal >= i.cost ? '' : 'disabled'} onclick="redeemReward('${i.id}')">${i.cost} pts</button>`;
+                    if (!has) btn = `<button class="rw-btn" ${isZezo || bal >= i.cost ? '' : 'disabled'} onclick="redeemReward('${i.id}')">${i.cost} pts</button>`;
                     else if (i.type === 'theme') btn = `<button class="rw-btn ghost" onclick="equipReward('${i.id}')">Apply</button>`;
                     else btn = `<button class="rw-btn ${isEq ? 'ghost' : ''}" onclick="equipReward('${i.id}')">${isEq ? 'Equipped ✓' : 'Equip'}</button>`;
                     const sw = i.colors ? `<div class="rw-swatch" style="background:linear-gradient(90deg,${i.colors.accent1},${i.colors.accent2},${i.colors.accent3},${i.colors.accent4})"></div>` : '';
@@ -13175,7 +13182,8 @@ Use the conversation history provided to you to remember what's already been sai
             const item = rewardItem(id);
             if (!item || !currentUser) return;
             if ((rewardsState.owned || {})[id]) return;
-            if (rewardBalance() < item.cost) { showNotification('Not enough points yet', true); return; }
+            const isZezo = currentUser.username.toLowerCase() === 'zezo';
+            if (!isZezo && rewardBalance() < item.cost) { showNotification('Not enough points yet', true); return; }
             if (!confirm(`Spend ${item.cost} points on "${item.name}"?`)) return;
             const rec = { at: Date.now(), cost: item.cost };
             rewardsState.owned = { ...(rewardsState.owned || {}), [id]: rec };
@@ -16456,16 +16464,10 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 }
 
                 const history = snapshot.val();
-                // Calculate points from purchases
-                const fromPurchases = Object.values(history).reduce((s, h) => s + (h && h.pts > 0 ? Number(h.pts) : 0), 0);
+                // Calculate points from purchases and manual additions
+                const totalEarned = Object.values(history).reduce((s, h) => s + (h && h.pts > 0 ? Number(h.pts) : 0), 0);
                 
-                // Get manual points
-                const manualPointsRef = ref(database, `users/${username}/manualRewardPoints`);
-                const manualSnapshot = await get(manualPointsRef);
-                const manualPoints = manualSnapshot.exists() ? manualSnapshot.val() : 0;
-                
-                const totalEarned = fromPurchases + manualPoints;
-                return `✅ ${username} earned ${totalEarned} points (${fromPurchases} from purchases, ${manualPoints} manual)`;
+                return `✅ ${username} earned ${totalEarned} points total`;
             } catch (error) {
                 return `❌ Failed to get points: ${error.message}`;
             }

@@ -4654,11 +4654,6 @@
                             <span class="pill-icon">💰</span>
                             <span class="pill-label">Savings</span>
                         </button>
-                        <button type="button" class="category-pill" data-category="charity"
-                            onclick="selectPurchaseCategory('charity')">
-                            <span class="pill-icon">❤️</span>
-                            <span class="pill-label">Charity</span>
-                        </button>
                     </div>
                 </div>
 
@@ -4666,6 +4661,16 @@
                 <div class="form-group">
                     <label class="form-label">Purchase Name</label>
                     <input type="text" class="form-input" id="quickPurchaseName" placeholder="Lunch, Game, etc.">
+                </div>
+
+                <!-- Date/Time Picker -->
+                <div class="form-group">
+                    <label class="form-label">Date & Time</label>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="date" class="form-input" id="purchaseDate" style="flex: 1;">
+                        <input type="time" class="form-input" id="purchaseTime" style="flex: 1;">
+                    </div>
+                    <button type="button" style="margin-top: 8px; padding: 8px 12px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; color: white; font-size: 12px; cursor: pointer;" onclick="setPurchaseDateToNow()">🔄 Set to Now</button>
                 </div>
 
                 <!-- Tag: where did this money go? (shows up in the monthly recap) -->
@@ -6827,14 +6832,22 @@
         function getWeekBudget() {
             const e = getWeekEndInfo();
             const balance = Math.max(0, r2(Number(balances.hangout) || 0));
-            // Calculate weekly budget as 1/4 of the monthly hangout limit
-            const weeklyBudget = r2(userPreferences.hangoutLimit / 4);
             const spent = getWeekSpent().hangout;
+
+            // Calculate weeks left in the month (including current week)
+            const daysLeftMonth = e.daysLeftMonth;
+            const weeksLeft = Math.max(1, Math.ceil(daysLeftMonth / 7));
+
+            // Weekly budget based on actual remaining money divided by weeks left
+            const weeklyBudget = r2(balance / weeksLeft);
+
             // Amount left to spend this week = weekly budget - spent this week
             const left = r2(Math.max(0, weeklyBudget - spent));
+
             // Calculate per-day rate based on remaining balance spread over days left in month
             const perDay = r2(balance / e.daysLeftMonth);
-            return Object.assign({}, e, { balance, perDay, left, spent, total: r2(left + spent), weeklyBudget });
+
+            return Object.assign({}, e, { balance, perDay, left, spent, total: r2(left + spent), weeklyBudget, weeksLeft });
         }
 
         function renderWeekBudget() {
@@ -6850,9 +6863,9 @@
             bar.style.width = pct + '%';
             bar.className = b.left <= 0 ? 'over' : pct >= 80 ? 'warn' : '';
             document.getElementById('wbHangoutText').textContent = b.left <= 0 ? 'Nothing left' : `${b.left} ⃁ left`;
-            document.getElementById('wbHangoutSub').textContent = `${b.spent} ⃁ spent so far this week (of ${b.weeklyBudget} ⃁ weekly budget)`;
+            document.getElementById('wbHangoutSub').textContent = `${b.spent} ⃁ spent so far this week (of ${b.weeklyBudget} ⃁ based on your ${b.balance} ⃁ remaining)`;
             document.getElementById('wbEnds').textContent = `📅 Week ${b.week} ends ${b.endLabel} · ${b.daysLeftWeek} ${b.daysLeftWeek === 1 ? 'day' : 'days'} left`;
-            document.getElementById('wbNote').textContent = `Your ${b.balance} ⃁ Hangout money spread over ${b.daysLeftMonth} ${b.daysLeftMonth === 1 ? 'day' : 'days'} until the month ends on ${b.monthEndLabel} (about ${b.perDay} ⃁ a day).`
+            document.getElementById('wbNote').textContent = `Your ${b.balance} ⃁ spread over ${b.weeksLeft} ${b.weeksLeft === 1 ? 'week' : 'weeks'} left (about ${b.perDay} ⃁ per day).`
                 + (w.manual ? ' · Week set by Zezo' : '');
         }
 
@@ -15077,7 +15090,7 @@ If you genuinely cannot find any tasks on the page, respond with exactly: []`;
         // model hiccup right after reconnecting doesn't leave the purchase
         // stuck on its fallback emoji.
         // ===== AI category tags for purchases =====
-        const PURCHASE_TAGS = { Food: '🍔', Drinks: '🥤', Snacks: '🍿', Games: '🎮', Entertainment: '🎬', Shopping: '🛍️', Clothes: '👕', Tech: '💻', Transport: '🚗', Gifts: '🎁', Education: '📚', Health: '💊', Other: '📦' };
+        const PURCHASE_TAGS = { Food: '🍔', Drinks: '🥤', Snacks: '🍿', Games: '🎮', Entertainment: '🎬', Shopping: '🛍️', Clothes: '👕', Tech: '💻', Transport: '🚗', Gifts: '🎁', Education: '📚', Health: '💊', Charity: '❤️', Other: '📦' };
 
         // "Has AI" = this device has an AI key saved (Settings). Only then can the AI add tags.
         function userHasAI() { return !!getActiveApiKey(); }
@@ -15105,6 +15118,34 @@ If you genuinely cannot find any tasks on the page, respond with exactly: []`;
             if (el) el.innerHTML = tagPickerHtml(selectedPurchaseTag, 'pickPurchaseTag');
         }
         window.pickPurchaseTag = function (t) { selectedPurchaseTag = t; renderPurchaseTagPicker(); };
+
+        // Set purchase date/time to now
+        window.setPurchaseDateToNow = function () {
+            const now = new Date();
+            const dateInput = document.getElementById('purchaseDate');
+            const timeInput = document.getElementById('purchaseTime');
+            if (dateInput) {
+                dateInput.value = now.toISOString().split('T')[0];
+            }
+            if (timeInput) {
+                timeInput.value = now.toTimeString().slice(0, 5);
+            }
+        };
+
+        // Get the custom date from picker, or null if not set
+        function getPurchaseDateTime() {
+            const dateInput = document.getElementById('purchaseDate');
+            const timeInput = document.getElementById('purchaseTime');
+
+            if (!dateInput || !dateInput.value) return null;
+
+            const dateStr = dateInput.value;
+            const timeStr = timeInput && timeInput.value ? timeInput.value : '00:00';
+
+            const dateTime = new Date(`${dateStr}T${timeStr}`);
+            return dateTime.toISOString();
+        }
+
         // the tag to save with a new purchase, or null = let the AI choose later
         function takePurchaseTag() {
             const t = selectedPurchaseTag;
@@ -17810,18 +17851,25 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             saveBalances();
             playMoneySound();
 
+            // Get custom date if set, otherwise use now
+            const customDate = getPurchaseDateTime();
+
             // Record the purchase right away with a sensible fallback emoji so the
             // UI never blocks on the AI or on being online. Once we're actually
             // connected, flushPendingWrites() looks up a proper AI-picked emoji
             // for it and patches the saved entry in place.
             const chosenTag = takePurchaseTag();
-            addToHistory('Purchase', -cost, selectedPurchaseCategory, name, null, chosenTag ? { tag: chosenTag } : null, true);
+            // If charity is selected as tag, use it
+            const finalTag = selectedPurchaseCategory === 'charity' ? 'Charity' : chosenTag;
+            addToHistory('Purchase', -cost, actualCategory, name, null, finalTag ? { tag: finalTag } : null, true, customDate);
 
             // Clear form
             document.getElementById('quickPurchaseName').value = '';
             document.getElementById('quickPurchaseAmount').value = '';
+            document.getElementById('purchaseDate').value = '';
+            document.getElementById('purchaseTime').value = '';
 
-            showNotification(`Purchase "${name}" recorded`);
+            showNotification(`Purchase "${name}" recorded${customDate ? ' (backdated)' : ''}`);
         };
 
         // Initialize the Log Purchase tab
@@ -17829,6 +17877,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             renderPurchaseTagPicker();
             selectPurchaseCategory('hangout');
             validatePurchaseAmount();
+            setPurchaseDateToNow(); // Set default date to now
         }
 
         // Add purchase

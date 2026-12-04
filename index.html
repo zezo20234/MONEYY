@@ -4510,11 +4510,6 @@
                         <span class="bottom-nav-icon">⭐</span>
                         <span class="bottom-nav-label">Rewards</span>
                     </div>
-                    <div class="bottom-nav-item" onclick="switchTab('missions')" id="nav-missions"
-                        style="display: none;">
-                        <span class="bottom-nav-icon">🎯</span>
-                        <span class="bottom-nav-label">Missions</span>
-                    </div>
                     <div class="bottom-nav-item" onclick="switchTab('users')" id="nav-users"
                         style="display: none;">
                         <span class="bottom-nav-icon">👥</span>
@@ -4922,60 +4917,6 @@
                     <div id="monthlyReportContent">
                         <!-- Monthly report will be populated here -->
                     </div>
-                </div>
-            </div>
-
-            <div class="section" id="missionsSection" style="display: none;">
-                <div class="section-title">🎯 Missions</div>
-
-                <!-- Daily Score Card -->
-                <div class="daily-score-card">
-                    <div class="score-title">Today's Score</div>
-                    <div class="score-value" id="dailyScoreValue">0</div>
-                    <div class="score-bar">
-                        <div class="score-fill" id="dailyScoreFill" style="width: 0%;"></div>
-                    </div>
-                    <div class="score-text" id="dailyScoreText">0 / 10</div>
-                </div>
-
-                <div class="points-card">
-                    <div class="points-value" id="missionPointsValue">0</div>
-                    <div class="points-label">Total Points • 10 pts per completed mission</div>
-                    <div class="mission-rank-badge" id="missionRankBadge">🥉 Rookie</div>
-                    <div class="mission-prestige-badge" id="missionPrestigeBadge" style="display:none;">✨ Prestige 0
-                    </div>
-                    <div class="mission-rank-progress-track">
-                        <div class="mission-rank-progress-fill" id="missionRankProgressFill" style="width: 0%;"></div>
-                    </div>
-                    <div class="mission-rank-progress-text" id="missionRankProgressText">0 / 100 pts to next rank</div>
-                    <button class="mission-rebirth-btn" id="missionRebirthBtn" style="display:none;"
-                        onclick="openRebirthModal()">🔁 Rebirth</button>
-                </div>
-
-                <div class="notif-settings-row">
-                    <button class="notif-permission-btn" id="notifPermissionBtn" onclick="requestMissionNotifications()"
-                        style="margin-bottom:0;">
-                        🔔 Enable mission reminders
-                    </button>
-                </div>
-                <div class="notif-settings-summary">Reminders are set per mission — tap ✏️ on a mission, or
-                    ➕ Add Mission, to choose alerts on/off, how many per day, and the time window.</div>
-
-                <button class="action-btn primary" style="width: 100%; margin-bottom: 12px;"
-                    onclick="openAddMissionModal()">
-                    ➕ Add Mission
-                </button>
-
-                <!-- Upcoming Missions -->
-                <div class="missions-section-title">📅 Upcoming Missions</div>
-                <div id="upcomingMissionsList">
-                    <div class="empty-missions">No upcoming missions</div>
-                </div>
-
-                <!-- Today's Missions -->
-                <div class="missions-section-title">🎯 Today's Missions</div>
-                <div id="todayMissionsList">
-                    <div class="empty-missions">No missions scheduled for today</div>
                 </div>
             </div>
 
@@ -13341,10 +13282,6 @@ Use the conversation history provided to you to remember what's already been sai
             document.getElementById('transactionsSection').style.display = tab === 'transactions' ? 'block' : 'none';
             document.getElementById('chartsSection').style.display = tab === 'charts' ? 'block' : 'none';
             document.getElementById('aiSection').style.display = tab === 'ai' ? 'block' : 'none';
-            const missionsSectionEl = document.getElementById('missionsSection');
-            if (missionsSectionEl) missionsSectionEl.style.display = tab === 'missions' ? 'block' : 'none';
-            const paperMissionSectionEl = document.getElementById('paperMissionSection');
-            if (paperMissionSectionEl) paperMissionSectionEl.style.display = tab === 'missions' ? 'block' : 'none';
             const usersSectionEl = document.getElementById('usersSection');
             if (usersSectionEl) usersSectionEl.style.display = tab === 'users' ? 'block' : 'none';
             const goalsSectionEl = document.getElementById('goalsSection');
@@ -13371,12 +13308,10 @@ Use the conversation history provided to you to remember what's already been sai
             }
         };
 
-        // Show the Missions nav tab and the allowance Saving-mode toggle only for Zezo
+        // Show the Users nav tab only for Zezo
         function applyZezoOnlyUI() {
             const isZezo = currentUser && currentUser.username.toLowerCase() === 'zezo';
-            const navMissions = document.getElementById('nav-missions');
             const navUsers = document.getElementById('nav-users');
-            if (navMissions) navMissions.style.display = isZezo ? 'flex' : 'none';
             if (navUsers) navUsers.style.display = isZezo ? 'flex' : 'none';
 
             // Monthly Cycle controls in Settings — Zezo only (everyone still sees
@@ -13395,12 +13330,8 @@ Use the conversation history provided to you to remember what's already been sai
             }
 
             if (!isZezo) {
-                // If the user is on the missions or users tab and switches accounts, bounce back home
-                const missionsSectionEl = document.getElementById('missionsSection');
+                // If the user is on the users tab and switches accounts, bounce back home
                 const usersSectionEl = document.getElementById('usersSection');
-                if (missionsSectionEl && missionsSectionEl.style.display === 'block') {
-                    switchTab('home');
-                }
                 if (usersSectionEl && usersSectionEl.style.display === 'block') {
                     switchTab('home');
                 }

@@ -429,6 +429,62 @@
             border-radius: 10px;
         }
 
+        .history-item.liquid-glass {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 12px;
+            box-shadow:
+                0 4px 15px rgba(0, 0, 0, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+        }
+
+        .history-item.liquid-glass:hover {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.05) 100%);
+            transform: translateY(-2px);
+            box-shadow:
+                0 8px 25px rgba(0, 0, 0, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.15);
+        }
+
+        .transaction-date-header {
+            font-size: 14px;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.6);
+            margin: 24px 0 12px 0;
+            padding-left: 4px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .history-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(0, 245, 212, 0.2) 0%, rgba(0, 217, 245, 0.15) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            margin-right: 14px;
+            flex-shrink: 0;
+        }
+
+        .history-details {
+            flex: 1;
+        }
+
+        .history-sub {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 4px;
+        }
+
         .history-info {
             flex: 1;
         }
@@ -3125,47 +3181,89 @@
             border-radius: 3px;
         }
 
-        /* Category Pills for Log Purchase Tab */
+        /* Category Pills for Log Purchase Tab - Liquid Glass Pill Style */
         .category-pill {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
-            border: 2px solid rgba(255, 255, 255, 0.1);
-            border-radius: 20px;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50px;
             padding: 16px 24px;
             color: white;
             font-size: 16px;
             font-weight: 700;
             cursor: pointer;
-            transition: all 0.3s ease;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             display: flex;
             align-items: center;
             gap: 8px;
             white-space: nowrap;
+            box-shadow:
+                0 4px 15px rgba(0, 0, 0, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .category-pill::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
         }
 
         .category-pill:hover {
-            background: rgba(255, 255, 255, 0.1);
-            transform: translateY(-2px);
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.08) 100%);
+            transform: translateY(-3px) scale(1.02);
+            box-shadow:
+                0 8px 25px rgba(0, 0, 0, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .category-pill:hover::before {
+            left: 100%;
         }
 
         .category-pill:active {
-            transform: scale(0.95);
+            transform: translateY(-1px) scale(0.98);
         }
 
         .category-pill.selected {
-            border-width: 2px;
+            border-width: 1px;
         }
 
         .category-pill[data-category="hangout"].selected {
-            background: linear-gradient(135deg, rgba(168, 85, 247, 0.3) 0%, rgba(139, 92, 246, 0.3) 100%);
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.4) 0%, rgba(139, 92, 246, 0.3) 100%);
             border-color: rgba(168, 85, 247, 0.6);
-            box-shadow: 0 0 20px rgba(168, 85, 247, 0.4);
+            box-shadow:
+                0 0 20px rgba(168, 85, 247, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.1);
         }
 
         .category-pill[data-category="savings"].selected {
-            background: linear-gradient(135deg, rgba(0, 245, 212, 0.3) 0%, rgba(0, 217, 245, 0.3) 100%);
+            background: linear-gradient(135deg, rgba(0, 245, 212, 0.4) 0%, rgba(0, 217, 245, 0.3) 100%);
             border-color: rgba(0, 245, 212, 0.6);
-            box-shadow: 0 0 20px rgba(0, 245, 212, 0.4);
+            box-shadow:
+                0 0 20px rgba(0, 245, 212, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+        }
+
+        .category-pill[data-category="charity"].selected {
+            background: linear-gradient(135deg, rgba(255, 107, 107, 0.4) 0%, rgba(255, 159, 67, 0.3) 100%);
+            border-color: rgba(255, 107, 107, 0.6);
+            box-shadow:
+                0 0 20px rgba(255, 107, 107, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.1);
         }
 
         .pill-icon {
@@ -3232,7 +3330,7 @@
         }
         }
 
-        /* Filter Chips for Transactions Tab */
+        /* Filter Chips for Transactions Tab - Liquid Glass Pill Style */
         .filter-chips {
             display: flex;
             gap: 12px;
@@ -3248,44 +3346,80 @@
         }
 
         .filter-chip {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
-            border: 2px solid rgba(255, 255, 255, 0.1);
-            border-radius: 20px;
-            padding: 12px 20px;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50px;
+            padding: 12px 24px;
             color: white;
             font-size: 14px;
             font-weight: 700;
             cursor: pointer;
-            transition: all 0.3s ease;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             white-space: nowrap;
+            box-shadow:
+                0 4px 15px rgba(0, 0, 0, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .filter-chip::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
         }
 
         .filter-chip:hover {
-            background: rgba(255, 255, 255, 0.1);
-            transform: translateY(-2px);
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.08) 100%);
+            transform: translateY(-3px) scale(1.02);
+            box-shadow:
+                0 8px 25px rgba(0, 0, 0, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .filter-chip:hover::before {
+            left: 100%;
         }
 
         .filter-chip:active {
-            transform: scale(0.95);
+            transform: translateY(-1px) scale(0.98);
         }
 
         .filter-chip.active {
-            background: linear-gradient(135deg, rgba(0, 245, 212, 0.3) 0%, rgba(0, 217, 245, 0.3) 100%);
-            border-color: rgba(0, 245, 212, 0.5);
-            box-shadow: 0 0 15px rgba(0, 245, 212, 0.3);
+            background: linear-gradient(135deg, rgba(0, 245, 212, 0.4) 0%, rgba(0, 217, 245, 0.3) 100%);
+            border-color: rgba(0, 245, 212, 0.6);
+            box-shadow:
+                0 0 20px rgba(0, 245, 212, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.1);
         }
 
         .filter-chip[data-filter="hangout"].active {
-            background: linear-gradient(135deg, rgba(168, 85, 247, 0.3) 0%, rgba(139, 92, 246, 0.3) 100%);
-            border-color: rgba(168, 85, 247, 0.5);
-            box-shadow: 0 0 15px rgba(168, 85, 247, 0.3);
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.4) 0%, rgba(139, 92, 246, 0.3) 100%);
+            border-color: rgba(168, 85, 247, 0.6);
+            box-shadow:
+                0 0 20px rgba(168, 85, 247, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.1);
         }
 
         .filter-chip[data-filter="savings"].active {
-            background: linear-gradient(135deg, rgba(0, 245, 212, 0.3) 0%, rgba(0, 217, 245, 0.3) 100%);
-            border-color: rgba(0, 245, 212, 0.5);
-            box-shadow: 0 0 15px rgba(0, 245, 212, 0.3);
+            background: linear-gradient(135deg, rgba(0, 245, 212, 0.4) 0%, rgba(0, 217, 245, 0.3) 100%);
+            border-color: rgba(0, 245, 212, 0.6);
+            box-shadow:
+                0 0 20px rgba(0, 245, 212, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3),
+                inset 0 -1px 0 rgba(255, 255, 255, 0.1);
         }
 
         /* Live Summary Bar */
@@ -4489,6 +4623,10 @@
                     <button class="action-btn" onclick="switchTab('logPurchase')">
                         🛒 Log Purchase
                     </button>
+                    <button class="action-btn" onclick="openSetExactMoneyModal()">
+                        💵 Set Exact Money
+                    </button>
+                    </button>
                     <button class="action-btn" onclick="openGoalsModal()">
                         🎯 Goals
                     </button>
@@ -4515,6 +4653,11 @@
                             onclick="selectPurchaseCategory('savings')">
                             <span class="pill-icon">💰</span>
                             <span class="pill-label">Savings</span>
+                        </button>
+                        <button type="button" class="category-pill" data-category="charity"
+                            onclick="selectPurchaseCategory('charity')">
+                            <span class="pill-icon">❤️</span>
+                            <span class="pill-label">Charity</span>
                         </button>
                     </div>
                 </div>
@@ -4569,20 +4712,61 @@
             <div class="section" id="transactionsSection" style="display: none;">
                 <div class="section-title">All Transactions</div>
 
-                <!-- Filter Chips -->
-                <div class="filter-chips">
-                    <button class="filter-chip active" data-filter="all" data-type="all"
-                        onclick="applyTransactionFilter('all', 'all')">All</button>
-                    <button class="filter-chip" data-filter="hangout" data-type="all"
-                        onclick="applyTransactionFilter('hangout', 'all')">Hangout</button>
-                    <button class="filter-chip" data-filter="savings" data-type="all"
-                        onclick="applyTransactionFilter('savings', 'all')">Savings</button>
-                    <button class="filter-chip" data-filter="all" data-type="purchase"
-                        onclick="applyTransactionFilter('all', 'purchase')">Purchases</button>
-                    <button class="filter-chip" data-filter="all" data-type="deposit"
-                        onclick="applyTransactionFilter('all', 'deposit')">Deposits</button>
-                    <button class="filter-chip" data-filter="all" data-type="transfer"
-                        onclick="applyTransactionFilter('all', 'transfer')">Transfers</button>
+                <!-- Filter Chips - Transaction Type -->
+                <div style="margin-bottom: 12px;">
+                    <label style="font-size: 12px; color: rgba(255,255,255,0.5); margin-bottom: 8px; display: block;">Transaction Type</label>
+                    <div class="filter-chips">
+                        <button class="filter-chip active" data-filter="all" data-type="all"
+                            onclick="applyTransactionFilter('all', 'all')">All</button>
+                        <button class="filter-chip" data-filter="hangout" data-type="all"
+                            onclick="applyTransactionFilter('hangout', 'all')">Hangout</button>
+                        <button class="filter-chip" data-filter="savings" data-type="all"
+                            onclick="applyTransactionFilter('savings', 'all')">Savings</button>
+                        <button class="filter-chip" data-filter="charity" data-type="all"
+                            onclick="applyTransactionFilter('charity', 'all')">Charity</button>
+                        <button class="filter-chip" data-filter="all" data-type="purchase"
+                            onclick="applyTransactionFilter('all', 'purchase')">Purchases</button>
+                        <button class="filter-chip" data-filter="all" data-type="deposit"
+                            onclick="applyTransactionFilter('all', 'deposit')">Deposits</button>
+                        <button class="filter-chip" data-filter="all" data-type="transfer"
+                            onclick="applyTransactionFilter('all', 'transfer')">Transfers</button>
+                    </div>
+                </div>
+
+                <!-- Filter Chips - Spending Category -->
+                <div style="margin-bottom: 12px;">
+                    <label style="font-size: 12px; color: rgba(255,255,255,0.5); margin-bottom: 8px; display: block;">Spending Category</label>
+                    <div class="filter-chips">
+                        <button class="filter-chip active" data-tag="all"
+                            onclick="applyTagFilter('all')">All</button>
+                        <button class="filter-chip" data-tag="Food"
+                            onclick="applyTagFilter('Food')">🍔 Food</button>
+                        <button class="filter-chip" data-tag="Snack"
+                            onclick="applyTagFilter('Snack')">🍿 Snack</button>
+                        <button class="filter-chip" data-tag="Transport"
+                            onclick="applyTagFilter('Transport')">🚗 Transport</button>
+                        <button class="filter-chip" data-tag="Shopping"
+                            onclick="applyTagFilter('Shopping')">🛍️ Shopping</button>
+                        <button class="filter-chip" data-tag="Entertainment"
+                            onclick="applyTagFilter('Entertainment')">🎮 Entertainment</button>
+                        <button class="filter-chip" data-tag="Other"
+                            onclick="applyTagFilter('Other')">📦 Other</button>
+                    </div>
+                </div>
+
+                <!-- Date Filter -->
+                <div style="margin-bottom: 20px;">
+                    <label style="font-size: 12px; color: rgba(255,255,255,0.5); margin-bottom: 8px; display: block;">Date Range</label>
+                    <div class="filter-chips">
+                        <button class="filter-chip active" data-date="all"
+                            onclick="applyDateFilter('all')">All Time</button>
+                        <button class="filter-chip" data-date="today"
+                            onclick="applyDateFilter('today')">Today</button>
+                        <button class="filter-chip" data-date="week"
+                            onclick="applyDateFilter('week')">This Week</button>
+                        <button class="filter-chip" data-date="month"
+                            onclick="applyDateFilter('month')">This Month</button>
+                    </div>
                 </div>
 
                 <!-- Live Summary Bar -->
@@ -4992,6 +5176,31 @@
                 <div class="modal-actions">
                     <button class="modal-btn cancel" onclick="closeModal('transferModal')">Cancel</button>
                     <button class="modal-btn confirm" onclick="transferMoney()">Transfer</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Set Exact Money Modal -->
+        <div class="modal" id="setExactMoneyModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="modal-title">💵 Set Exact Money</div>
+                    <button class="close-btn" onclick="closeModal('setExactMoneyModal')">&times;</button>
+                </div>
+                <div style="margin-bottom: 20px; padding: 15px; background: rgba(255,255,255,0.05); border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);">
+                    <div style="font-size: 13px; color: rgba(255,255,255,0.7); margin-bottom: 8px;">Current Total Balance:</div>
+                    <div id="currentTotalBalanceDisplay" style="font-size: 24px; font-weight: 700; color: var(--accent-1, #00f5d4);">0 ⃁</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">How much money do you actually have? (⃁)</label>
+                    <input type="number" class="form-input" id="exactMoneyAmount" step="any" inputmode="decimal" placeholder="Enter exact amount">
+                    <small style="color: rgba(255,255,255,0.5); display: block; margin-top: 8px;">
+                        If this doesn't match your current balance, the difference will be recorded as an "Other" transaction.
+                    </small>
+                </div>
+                <div class="modal-actions">
+                    <button class="modal-btn cancel" onclick="closeModal('setExactMoneyModal')">Cancel</button>
+                    <button class="modal-btn confirm" onclick="confirmSetExactMoney()">Set Balance</button>
                 </div>
             </div>
         </div>
@@ -9395,6 +9604,7 @@ Rules:
         }
         const GROQ_API_BASE = "https://api.groq.com/openai/v1";
         const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
+        const PROXY_API_BASE = "/api/ai-proxy"; // Vercel serverless function
 
         // Models to try, in order. Update this list if Groq renames/retires models —
         // check https://console.groq.com/docs/models
@@ -9413,6 +9623,28 @@ Rules:
         ];
 
         let workingGroqModel = null; // set once we find a model that actually responds
+        let useProxy = true; // try proxy first, fall back to user key if it fails
+
+        // Call the Vercel proxy (holds shared API key)
+        async function callProxy(provider, messages, model = null) {
+            const url = PROXY_API_BASE;
+
+            const res = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ provider, messages, model })
+            });
+
+            const data = await res.json().catch(() => null);
+
+            if (!res.ok) {
+                const proxyMessage = data?.error || res.statusText;
+                console.log("Proxy failed:", proxyMessage);
+                throw new Error(`Proxy error: ${proxyMessage}`);
+            }
+
+            return data.text || "";
+        }
 
         // Low-level call to the Groq REST API (OpenAI-compatible chat completions).
         // `input` can be a plain string (single-turn) or an array of
@@ -9420,8 +9652,6 @@ Rules:
         // or already an array of { role, content } OpenAI-style messages.
         // `systemInstruction` is optional text sent as the system message.
         async function callGroq(modelName, input, systemInstruction = null) {
-            const url = `${GROQ_API_BASE}/chat/completions`;
-
             let messages;
             if (typeof input === 'string') {
                 messages = [{ role: 'user', content: input }];
@@ -9436,6 +9666,24 @@ Rules:
             if (systemInstruction) {
                 messages = [{ role: 'system', content: systemInstruction }, ...messages];
             }
+
+            // Try proxy first (shared key)
+            if (useProxy) {
+                try {
+                    console.log("Trying Groq via proxy...");
+                    const text = await callProxy('groq', messages, modelName);
+                    if (text) {
+                        console.log("Proxy succeeded");
+                        return text;
+                    }
+                } catch (proxyError) {
+                    console.log("Proxy failed, falling back to user key:", proxyError.message);
+                    useProxy = false; // don't try proxy again for this session
+                }
+            }
+
+            // Fall back to user's own key
+            const url = `${GROQ_API_BASE}/chat/completions`;
 
             const res = await fetch(url, {
                 method: "POST",
@@ -9466,9 +9714,23 @@ Rules:
         // Initialize Groq AI: find the first model in our list that actually works
         window.initializeGroqAI = async function () {
             console.log("Attempting to initialize Groq AI via REST...");
+            useProxy = true; // try proxy first
 
+            // Try proxy first (no user key needed)
+            try {
+                console.log("Trying Groq via proxy first...");
+                await callProxy('groq', [{ role: 'user', content: 'Hello' }], 'llama-3.3-70b-versatile');
+                console.log("Proxy works for Groq!");
+                workingGroqModel = 'llama-3.3-70b-versatile';
+                return;
+            } catch (proxyError) {
+                console.log("Proxy not available, will try user key:", proxyError.message);
+                useProxy = false;
+            }
+
+            // Fall back to user's own key
             if (!getGroqApiKey()) {
-                console.error("No Groq API key set.");
+                console.error("No Groq API key set and proxy failed.");
                 return;
             }
 
@@ -9540,6 +9802,29 @@ Rules:
         // { role, content } (OpenAI-style, from our shared message building)
         // or { role, parts:[{text}] } (native Gemini shape).
         async function callGemini(modelName, input, systemInstruction = null) {
+            let messages;
+            if (typeof input === 'string') {
+                messages = [{ role: 'user', content: input }];
+            } else {
+                messages = input;
+            }
+
+            // Try proxy first (shared key)
+            if (useProxy) {
+                try {
+                    console.log("Trying Gemini via proxy...");
+                    const text = await callProxy('gemini', messages, modelName);
+                    if (text) {
+                        console.log("Proxy succeeded");
+                        return text;
+                    }
+                } catch (proxyError) {
+                    console.log("Proxy failed, falling back to user key:", proxyError.message);
+                    useProxy = false; // don't try proxy again for this session
+                }
+            }
+
+            // Fall back to user's own key
             const url = `${GEMINI_API_BASE}/models/${modelName}:generateContent?key=${encodeURIComponent(getGeminiApiKey())}`;
 
             let contents;
@@ -9590,9 +9875,23 @@ Rules:
         // Initialize Gemini AI: find the first model in our list that actually works
         window.initializeGeminiAI = async function () {
             console.log("Attempting to initialize Gemini AI via REST...");
+            useProxy = true; // try proxy first
 
+            // Try proxy first (no user key needed)
+            try {
+                console.log("Trying Gemini via proxy first...");
+                await callProxy('gemini', [{ role: 'user', content: 'Hello' }], 'gemini-1.5-flash');
+                console.log("Proxy works for Gemini!");
+                workingGeminiModel = 'gemini-1.5-flash';
+                return;
+            } catch (proxyError) {
+                console.log("Proxy not available, will try user key:", proxyError.message);
+                useProxy = false;
+            }
+
+            // Fall back to user's own key
             if (!getGeminiApiKey()) {
-                console.error("No Gemini API key set.");
+                console.error("No Gemini API key set and proxy failed.");
                 return;
             }
 
@@ -11449,6 +11748,8 @@ Use the conversation history provided to you to remember what's already been sai
         // Transaction filter state
         let currentFilterCategory = 'all';
         let currentFilterType = 'all';
+        let currentFilterTag = 'all';
+        let currentFilterDate = 'all';
 
         // Apply transaction filter
         window.applyTransactionFilter = function (category, type) {
@@ -11456,9 +11757,39 @@ Use the conversation history provided to you to remember what's already been sai
             currentFilterType = type;
 
             // Update filter chip UI
-            document.querySelectorAll('.filter-chip').forEach(chip => {
+            document.querySelectorAll('.filter-chip[data-filter]').forEach(chip => {
                 chip.classList.remove('active');
                 if (chip.dataset.filter === category && chip.dataset.type === type) {
+                    chip.classList.add('active');
+                }
+            });
+
+            updateTransactionsList();
+        };
+
+        // Apply tag filter
+        window.applyTagFilter = function (tag) {
+            currentFilterTag = tag;
+
+            // Update filter chip UI
+            document.querySelectorAll('.filter-chip[data-tag]').forEach(chip => {
+                chip.classList.remove('active');
+                if (chip.dataset.tag === tag) {
+                    chip.classList.add('active');
+                }
+            });
+
+            updateTransactionsList();
+        };
+
+        // Apply date filter
+        window.applyDateFilter = function (dateRange) {
+            currentFilterDate = dateRange;
+
+            // Update filter chip UI
+            document.querySelectorAll('.filter-chip[data-date]').forEach(chip => {
+                chip.classList.remove('active');
+                if (chip.dataset.date === dateRange) {
                     chip.classList.add('active');
                 }
             });
@@ -11491,6 +11822,35 @@ Use the conversation history provided to you to remember what's already been sai
                 items = items.filter(({ item }) => item.type === 'Transfer' || item.type === 'Auto Transfer');
             }
 
+            // Apply tag filter
+            if (currentFilterTag !== 'all') {
+                items = items.filter(({ item }) => {
+                    const tag = item.tags && item.tags.tag ? item.tags.tag : null;
+                    return tag === currentFilterTag;
+                });
+            }
+
+            // Apply date filter
+            if (currentFilterDate !== 'all') {
+                const now = new Date();
+                const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                const weekAgo = new Date(today);
+                weekAgo.setDate(weekAgo.getDate() - 7);
+                const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+                items = items.filter(({ item }) => {
+                    const itemDate = new Date(item.date);
+                    if (currentFilterDate === 'today') {
+                        return itemDate >= today;
+                    } else if (currentFilterDate === 'week') {
+                        return itemDate >= weekAgo;
+                    } else if (currentFilterDate === 'month') {
+                        return itemDate >= monthStart;
+                    }
+                    return true;
+                });
+            }
+
             // Apply search filter
             if (query) {
                 items = items.filter(({ item }) => {
@@ -11513,27 +11873,63 @@ Use the conversation history provided to you to remember what's already been sai
             updateLiveSummary(items);
 
             if (items.length === 0) {
-                list.innerHTML = `<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">${query || currentFilterCategory !== 'all' || currentFilterType !== 'all' ? 'No transactions match your filters' : 'No transactions yet'}</div>`;
+                list.innerHTML = `<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">${query || currentFilterCategory !== 'all' || currentFilterType !== 'all' || currentFilterTag !== 'all' || currentFilterDate !== 'all' ? 'No transactions match your filters' : 'No transactions yet'}</div>`;
                 return;
             }
 
-            list.innerHTML = items.map(({ item, index }) => `
-                <div class="history-item">
-                    <div class="history-info">
-                        <div class="history-type">${item.emoji ? item.emoji + ' ' : ''}${historyTypeLabel(item)}</div>
-                        <div class="history-date">${new Date(item.date).toLocaleDateString()} · ${new Date(item.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
-                        ${item.notes ? `<div style="font-size: 12px; color: rgba(255,255,255,0.5);">${item.notes}</div>` : ''}
-                        ${tagChipHtml(item)}
-                    </div>
-                    <div class="history-amount ${item.amount >= 0 ? 'positive' : 'negative'}">
-                        ${item.amount >= 0 ? '+' : ''}${item.amount} ⃁
-                    </div>
-                    <div class="history-actions">
-                        <button class="history-action-btn edit" onclick="openEditTransaction(${index})">✏️</button>
-                        <button class="history-action-btn delete" ${incomeUndoBlockReason(index) ? 'style="opacity:.35" title="Only the latest income can be undone"' : ''} onclick="openDeleteModal(${index})">🗑️</button>
-                    </div>
-                </div>
-            `).join('');
+            // Group transactions by date
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+
+            const grouped = {};
+            items.forEach(({ item, index }) => {
+                const date = new Date(item.date);
+                date.setHours(0, 0, 0, 0);
+
+                let dateLabel;
+                if (date.getTime() === today.getTime()) {
+                    dateLabel = 'Today';
+                } else if (date.getTime() === yesterday.getTime()) {
+                    dateLabel = 'Yesterday';
+                } else {
+                    dateLabel = date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+                }
+
+                if (!grouped[dateLabel]) {
+                    grouped[dateLabel] = [];
+                }
+                grouped[dateLabel].push({ item, index });
+            });
+
+            // Render grouped transactions
+            let html = '';
+            Object.keys(grouped).forEach(dateLabel => {
+                html += `<div class="transaction-date-header">${dateLabel}</div>`;
+                grouped[dateLabel].forEach(({ item, index }) => {
+                    html += `
+                        <div class="history-item liquid-glass">
+                            <div class="history-info">
+                                <div class="history-icon">${item.emoji || '💳'}</div>
+                                <div class="history-details">
+                                    <div class="history-type">${historyTypeLabel(item)}</div>
+                                    <div class="history-sub">${item.notes || item.category || 'Transaction'}</div>
+                                </div>
+                            </div>
+                            <div class="history-amount ${item.amount >= 0 ? 'positive' : 'negative'}">
+                                ${item.amount >= 0 ? '+' : ''}${item.amount} ⃁
+                            </div>
+                            <div class="history-actions">
+                                <button class="history-action-btn edit" onclick="openEditTransaction(${index})">✏️</button>
+                                <button class="history-action-btn delete" ${incomeUndoBlockReason(index) ? 'style="opacity:.35" title="Only the latest income can be undone"' : ''} onclick="openDeleteModal(${index})">🗑️</button>
+                            </div>
+                        </div>
+                    `;
+                });
+            });
+
+            list.innerHTML = html;
         }
 
         // Update live summary bar
@@ -15483,6 +15879,60 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             document.getElementById('transferModal').classList.add('active');
         };
 
+        window.openSetExactMoneyModal = function () {
+            if (!currentUser) {
+                showNotification('Please login first', true);
+                return;
+            }
+            const totalBalance = r2((balances.hangout || 0) + (balances.savings || 0) + (balances.playstation || 0));
+            document.getElementById('currentTotalBalanceDisplay').textContent = `${totalBalance} ⃁`;
+            document.getElementById('exactMoneyAmount').value = '';
+            document.getElementById('setExactMoneyModal').classList.add('active');
+        };
+
+        window.confirmSetExactMoney = function () {
+            if (!currentUser) {
+                showNotification('Please login first', true);
+                return;
+            }
+
+            const exactAmount = r2(parseFloat(document.getElementById('exactMoneyAmount').value));
+
+            if (isNaN(exactAmount) || exactAmount < 0) {
+                showNotification('Please enter a valid amount', true);
+                return;
+            }
+
+            const currentTotal = r2((balances.hangout || 0) + (balances.savings || 0) + (balances.playstation || 0));
+            const difference = r2(exactAmount - currentTotal);
+
+            if (difference === 0) {
+                showNotification('Balance is already correct!', true);
+                closeModal('setExactMoneyModal');
+                return;
+            }
+
+            // Record the difference as an "Other" transaction
+            const transactionType = difference > 0 ? 'Add Money' : 'Purchase';
+            const transactionAmount = Math.abs(difference);
+            const notes = difference > 0 ? 'Balance correction (added)' : 'Balance correction (deducted)';
+
+            // For positive difference, add to hangout
+            // For negative difference, deduct from hangout
+            if (difference > 0) {
+                balances.hangout += transactionAmount;
+            } else {
+                balances.hangout = Math.max(0, balances.hangout - transactionAmount);
+            }
+
+            saveBalances();
+            playMoneySound();
+            addToHistory(transactionType, difference > 0 ? transactionAmount : -transactionAmount, 'hangout', notes, '🔧', { tag: 'Other' });
+
+            closeModal('setExactMoneyModal');
+            showNotification(`Balance updated! ${difference > 0 ? '+' : ''}${difference} ⃁ recorded as Other`);
+        };
+
         window.openPurchaseModal = function () {
             if (!currentUser) {
                 showNotification('Please login first', true);
@@ -17007,7 +17457,15 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 }
             }
 
-            balances[selectedPurchaseCategory] -= cost;
+            // Charity purchases deduct from hangout balance
+            const actualCategory = selectedPurchaseCategory === 'charity' ? 'hangout' : selectedPurchaseCategory;
+
+            if (balances[actualCategory] < cost) {
+                showNotification(`Insufficient funds in ${actualCategory}`, true);
+                return;
+            }
+
+            balances[actualCategory] -= cost;
             saveBalances();
             playMoneySound();
 

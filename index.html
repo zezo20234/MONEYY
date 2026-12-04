@@ -1956,7 +1956,7 @@
             border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 32px;
             z-index: 1000;
-            padding: 4px 8px;
+            padding: 2px 4px;
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
             display: block !important;
         }
@@ -1965,8 +1965,8 @@
             display: flex;
             overflow-x: auto;
             overflow-y: hidden;
-            padding: 4px 8px;
-            gap: 4px;
+            padding: 2px 4px;
+            gap: 2px;
             scrollbar-width: none;
             -ms-overflow-style: none;
         }
@@ -1979,42 +1979,42 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 2px;
+            gap: 0;
             color: rgba(255, 255, 255, 0.6);
             text-decoration: none;
-            padding: 6px 8px;
+            padding: 3px 4px;
             border-radius: 20px;
             transition: all 0.3s ease;
             cursor: pointer;
             white-space: nowrap;
-            min-width: 50px;
+            min-width: 45px;
             position: relative;
             flex-shrink: 0;
         }
 
-        /* Desktop: thinner padding */
+        /* Desktop: thicker padding for better usability */
         @media (min-width: 769px) {
             .bottom-nav {
-                padding: 2px 4px;
+                padding: 8px 16px;
             }
 
             .bottom-nav-items {
-                padding: 2px 4px;
-                gap: 2px;
+                padding: 8px 16px;
+                gap: 8px;
             }
 
             .bottom-nav-item {
-                padding: 3px 4px;
-                min-width: 45px;
-                gap: 0;
+                padding: 10px 16px;
+                min-width: 70px;
+                gap: 4px;
             }
 
             .bottom-nav-icon {
-                font-size: 16px;
+                font-size: 20px;
             }
 
             .bottom-nav-label {
-                font-size: 9px;
+                font-size: 12px;
             }
         }
 
@@ -13811,59 +13811,81 @@ ${description}
         };
 
         // Weekly AI Overview
-        // Weekly AI Overview with auto-retry and daily caching
-        let weeklyAIOverviewCache = null;
+        // Weekly AI Overview - shows basic data immediately, then enhances with AI
         let weeklyAIOverviewDate = null;
-        let weeklyAIRetryCount = 0;
-        const MAX_WEEKLY_AI_RETRIES = 3;
 
-        window.generateWeeklyAIOverview = async function (forceRefresh = false) {
+        window.generateWeeklyAIOverview = function () {
             const contentEl = document.getElementById('aiWeeklyContent');
             const refreshBtn = document.getElementById('aiWeeklyRefreshBtn');
             const today = new Date().toDateString();
 
-            // Check cache - only regenerate if new day or forced
-            if (!forceRefresh && weeklyAIOverviewDate === today && weeklyAIOverviewCache) {
-                contentEl.innerHTML = weeklyAIOverviewCache;
+            // Check if balances exists (might not be loaded yet)
+            if (typeof balances === 'undefined' || !balances) {
+                contentEl.innerHTML = '⏳ Loading balance data...';
+                setTimeout(() => generateWeeklyAIOverview(), 1000);
                 return;
             }
 
-            if (!getGroqApiKey() && !getGeminiApiKey()) {
-                contentEl.innerHTML = 'Add an AI key in Settings to use this feature.';
+            // Get data using correct functions
+            const weekInfo = getWeekInfo();
+            const weekEnd = getWeekEndInfo();
+            const weekBudget = getWeekBudget();
+
+            const balanceData = {
+                hangout: balances.hangout || 0,
+                savings: balances.savings || 0,
+                playstation: balances.playstation || 0
+            };
+
+            const basicSummary = `📊 **Weekly Summary**<br><br>Week ${weekInfo.week}: ${weekEnd.daysLeftWeek} days left<br>Hangout: ${balanceData.hangout} ⃁ (Spent: ${weekBudget.spent} ⃁, Left: ${weekBudget.left} ⃁)<br>Savings: ${balanceData.savings} ⃁`;
+
+            // Show basic data immediately
+            contentEl.innerHTML = basicSummary;
+
+            // Try to enhance with AI asynchronously
+            const hasGroqKey = getGroqApiKey();
+            const hasGeminiKey = getGeminiApiKey();
+
+            if (!hasGroqKey && !hasGeminiKey) {
+                contentEl.innerHTML = `<div style="font-size: 11px; color: rgba(255,200,100,0.8); margin-bottom: 8px;">⚠️ No AI keys set - add them in Settings → AI Settings</div>` + basicSummary;
                 return;
             }
 
-            contentEl.innerHTML = '<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">🤖 AI is analyzing your week...</div>';
-            refreshBtn.disabled = true;
-            refreshBtn.style.opacity = '0.5';
+            console.log('Weekly overview AI check:', { hasGroqKey, hasGeminiKey });
 
-            try {
-                const weekInfo = getWeekInfo();
-                const balances = getBalances();
-                const context = {
-                    weekNumber: weekInfo.week,
-                    daysLeftWeek: weekInfo.daysLeftWeek,
-                    weekEndLabel: weekInfo.endLabel,
-                    hangoutBalance: balances.hangout,
-                    hangoutLimit: userPreferences.hangoutLimit,
-                    hangoutSpent: weekInfo.spent,
-                    hangoutLeft: weekInfo.left,
-                    weeklyBudget: weekInfo.weeklyBudget,
-                    savingsBalance: balances.savings,
-                    totalBalance: balances.hangout + balances.savings,
-                    thisMonthSpending: getMonthSpending(),
-                    recentTransactions: getRecentTransactions(5)
-                };
+            setTimeout(async () => {
+                try {
+                        refreshBtn.disabled = true;
+                        refreshBtn.style.opacity = '0.5';
 
-                const prompt = `You are a helpful financial assistant for a personal money app. Analyze this user's weekly budget situation and give a short, friendly overview (3-4 sentences max).
+                        const context = {
+                            weekNumber: weekInfo.week,
+                            daysLeftWeek: weekEnd.daysLeftWeek,
+                            weekEndLabel: weekEnd.endLabel,
+                            hangoutBalance: balanceData.hangout,
+                            hangoutLimit: userPreferences.hangoutLimit,
+                            hangoutSpent: weekBudget.spent,
+                            hangoutLeft: weekBudget.left,
+                            weeklyBudget: weekBudget.weeklyBudget,
+                            savingsBalance: balanceData.savings,
+                            totalBalance: balanceData.hangout + balanceData.savings + balanceData.playstation,
+                            thisMonthSpending: getMonthSpending(),
+                            recentTransactions: getRecentTransactions(5)
+                        };
 
-Weekly Data:
-- Week ${context.weekNumber} of the month
-- ${context.daysLeftWeek} days left in this week (ends ${context.weekEndLabel})
-- Hangout balance: ${context.hangoutBalance} ⃁
-- Hangout limit: ${context.hangoutLimit} ⃁
+                        const prompt = `You are a helpful financial assistant analyzing this user's weekly budget. Give a DETAILED, friendly overview (4-6 sentences) covering:
+
+1. Their weekly budget status (on track, overspending, or under budget)
+2. What they spent most on this week (look at recent transactions)
+3. Advice for the next few days (spending tips, saving ideas)
+4. Next week's outlook
+
+Data:
+- Week ${context.weekNumber} of month
+- ${context.daysLeftWeek} days left this week (ends ${context.weekEndLabel})
+- Hangout balance: ${context.hangoutBalance} ⃁ (limit: ${context.hangoutLimit} ⃁)
 - Spent this week: ${context.hangoutSpent} ⃁
-- Left to spend this week: ${context.hangoutLeft} ⃁
+- Left to spend: ${context.hangoutLeft} ⃁
 - Weekly budget: ${context.weeklyBudget} ⃁
 - Savings: ${context.savingsBalance} ⃁
 - Total balance: ${context.totalBalance} ⃁
@@ -13871,73 +13893,69 @@ Weekly Data:
 
 Recent transactions: ${JSON.stringify(context.recentTransactions)}
 
-Your response should:
-1. Tell them if they're on track or overspending this week
-2. Mention next week's budget outlook
-3. Give 1-2 helpful tips (spending suggestions, saving ideas, etc.)
-4. Be encouraging but honest
-5. Keep it under 100 words total
+Be specific, mention actual amounts and categories. Be encouraging but honest. No markdown, just a friendly paragraph.`;
 
-No markdown, no bullet points - just a friendly paragraph.`;
+                        let response = null;
+                        let lastError = null;
 
-                let response = null;
-                let lastError = null;
+                        // Try Groq first
+                        if (getGroqApiKey()) {
+                            try {
+                                console.log('Weekly overview: trying Groq...');
+                                if (!workingGroqModel) await initializeGroqAI();
+                                if (workingGroqModel) {
+                                    response = await callGroq(workingGroqModel, [{ role: 'user', content: prompt }]);
+                                    console.log('Weekly overview: Groq success');
+                                } else {
+                                    console.log('Weekly overview: Groq model not available');
+                                }
+                            } catch (e) {
+                                console.error('Groq weekly overview error:', e);
+                                lastError = e;
+                            }
+                        }
 
-                // Try Groq first
-                if (getGroqApiKey()) {
-                    try {
-                        response = await callGroq(workingGroqModel || 'llama-3.3-70b-versatile', [{ role: 'user', content: prompt }]);
-                        weeklyAIRetryCount = 0;
-                    } catch (groqError) {
-                        console.log('Groq failed for weekly overview, trying Gemini...', groqError);
-                        lastError = groqError;
+                        // Try Gemini if Groq failed
+                        if (!response && getGeminiApiKey()) {
+                            try {
+                                console.log('Weekly overview: trying Gemini...');
+                                if (!workingGeminiModel) await initializeGeminiAI();
+                                if (workingGeminiModel) {
+                                    response = await callGemini(workingGeminiModel, [{ role: 'user', content: prompt }]);
+                                    console.log('Weekly overview: Gemini success');
+                                } else {
+                                    console.log('Weekly overview: Gemini model not available');
+                                }
+                            } catch (e) {
+                                console.error('Gemini weekly overview error:', e);
+                                lastError = e;
+                            }
+                        }
+
+                        if (response) {
+                            // Add a small label to show this is AI-generated
+                            contentEl.innerHTML = `<div style="font-size: 11px; color: rgba(0,245,212,0.8); margin-bottom: 8px;">🤖 AI Analysis</div>` + response;
+                        } else {
+                            // Keep basic summary but show detailed error
+                            const errorDetails = lastError ? (lastError.message || lastError.toString()) : 'No AI provider available';
+                            contentEl.innerHTML = `<div style="font-size: 11px; color: rgba(255,100,100,0.8); margin-bottom: 8px;">⚠️ AI unavailable: ${errorDetails}</div>` + basicSummary;
+                        }
+                    } catch (error) {
+                        console.error('Weekly AI overview error:', error);
+                        const errorMsg = error.message || error.toString();
+                        contentEl.innerHTML = `<div style="font-size: 11px; color: rgba(255,100,100,0.8); margin-bottom: 8px;">⚠️ AI error: ${errorMsg}</div>` + basicSummary;
+                    } finally {
+                        refreshBtn.disabled = false;
+                        refreshBtn.style.opacity = '1';
                     }
-                }
-
-                // Try Gemini if Groq failed
-                if (!response && getGeminiApiKey()) {
-                    try {
-                        response = await callGemini(workingGeminiModel || 'gemini-3.6-flash', [{ role: 'user', content: prompt }]);
-                        weeklyAIRetryCount = 0;
-                    } catch (geminiError) {
-                        console.log('Gemini also failed for weekly overview', geminiError);
-                        lastError = geminiError;
-                    }
-                }
-
-                if (response) {
-                    weeklyAIOverviewCache = response;
-                    weeklyAIOverviewDate = today;
-                    contentEl.innerHTML = response;
-                } else {
-                    throw lastError || new Error('No AI provider available');
-                }
-
-            } catch (error) {
-                console.error('AI overview error:', error);
-                weeklyAIRetryCount++;
-
-                if (weeklyAIRetryCount < MAX_WEEKLY_AI_RETRIES) {
-                    // Auto-retry with exponential backoff
-                    const retryDelay = 2000 * weeklyAIRetryCount;
-                    contentEl.innerHTML = `<div style="text-align: center; color: rgba(255,200,100,0.8); padding: 20px;">⚠️ AI had trouble (attempt ${weeklyAIRetryCount}/${MAX_WEEKLY_AI_RETRIES}). Retrying in ${retryDelay / 1000}s...</div>`;
-                    setTimeout(() => {
-                        generateWeeklyAIOverview(true);
-                    }, retryDelay);
-                } else {
-                    weeklyAIRetryCount = 0;
-                    contentEl.innerHTML = 'Failed to generate overview after 3 attempts. Try again later.';
-                }
-            } finally {
-                refreshBtn.disabled = false;
-                refreshBtn.style.opacity = '1';
-            }
+                }, 500); // Small delay to not block UI
         };
 
         // Auto-generate on home tab load
         function autoGenerateWeeklyOverview() {
             const today = new Date().toDateString();
-            if (weeklyAIOverviewDate !== today || !weeklyAIOverviewCache) {
+            if (weeklyAIOverviewDate !== today) {
+                weeklyAIOverviewDate = today;
                 generateWeeklyAIOverview();
             }
         }

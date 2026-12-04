@@ -5101,6 +5101,52 @@
             </div>
         </div>
 
+        <!-- Command Center Modal -->
+        <div class="modal" id="commandCenterModal">
+            <div class="modal-content" style="max-width: 600px;">
+                <div class="modal-header">
+                    <div class="modal-title">🎮 Command Center</div>
+                    <button class="close-btn" onclick="closeModal('commandCenterModal')">&times;</button>
+                </div>
+
+                <div style="margin-bottom: 20px; padding: 15px; background: rgba(0, 245, 212, 0.1); border-radius: 12px; border: 1px solid rgba(0, 245, 212, 0.3);">
+                    <div style="font-size: 13px; color: rgba(255,255,255,0.7); margin-bottom: 8px;">Available Commands:</div>
+                    <div style="font-size: 12px; color: rgba(255,255,255,0.5); line-height: 1.6;">
+                        • "add 50 points to [username]"<br>
+                        • "set hangout for [username] to 100"<br>
+                        • "give [username] 30 allowance"<br>
+                        • "transfer 20 from hangout to savings for [username]"<br>
+                        • "reset week to 1"<br>
+                        • "set hangout limit to 150"<br>
+                        • "add goal [goal name] with target 500"<br>
+                        • "delete last transaction for [username]"
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Enter Command</label>
+                    <input type="text" class="form-input" id="commandInput"
+                        placeholder="e.g., add 50 points to zezo"
+                        onkeypress="if(event.key === 'Enter') executeCommand()">
+                </div>
+
+                <div class="modal-actions">
+                    <button class="modal-btn cancel" onclick="closeModal('commandCenterModal')">Cancel</button>
+                    <button class="modal-btn confirm" onclick="executeCommand()">⚡ Execute</button>
+                </div>
+
+                <div id="commandOutput" style="margin-top: 20px; padding: 15px; background: rgba(255,255,255,0.05); border-radius: 12px; display: none;">
+                    <div style="font-size: 13px; color: rgba(255,255,255,0.7); margin-bottom: 8px;">Output:</div>
+                    <div id="commandOutputText" style="font-size: 14px; color: white;"></div>
+                </div>
+
+                <div id="commandHistory" style="margin-top: 20px;">
+                    <div style="font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 8px;">Recent Commands:</div>
+                    <div id="commandHistoryList" style="font-size: 12px; color: rgba(255,255,255,0.4);"></div>
+                </div>
+            </div>
+        </div>
+
         <!-- Add Money Modal -->
         <div class="modal" id="addMoneyModal">
             <div class="modal-content">
@@ -5528,9 +5574,14 @@
                 <label class="form-label" style="color:#ff6b6b;">🛠️ Admin Panel (Zezo only)</label>
                 <small style="color: rgba(255,255,255,0.6); display:block; margin: 4px 0 10px;">Send Discord messages
                     to users, override reminders and see when the next one goes out.</small>
-                <button type="button" class="modal-btn confirm"
-                    style="width:100%; background: linear-gradient(135deg, #ff6b6b 0%, #ee5253 100%);"
-                    onclick="openAdminPanel()">Open Admin Panel</button>
+                <div style="display: flex; gap: 10px;">
+                    <button type="button" class="modal-btn confirm"
+                        style="flex:1; background: linear-gradient(135deg, #ff6b6b 0%, #ee5253 100%);"
+                        onclick="openAdminPanel()">Open Admin Panel</button>
+                    <button type="button" class="modal-btn confirm"
+                        style="flex:1; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"
+                        onclick="openCommandCenter()">🎮 Command Center</button>
+                </div>
             </div>
 
             <!-- Appearance section -->
@@ -15932,6 +15983,302 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             closeModal('setExactMoneyModal');
             showNotification(`Balance updated! ${difference > 0 ? '+' : ''}${difference} ⃁ recorded as Other`);
         };
+
+        // ===== Command Center =====
+        let commandHistory = [];
+
+        window.openCommandCenter = function () {
+            if (!isZezoUser()) {
+                showNotification('Only Zezo can access Command Center', true);
+                return;
+            }
+            document.getElementById('commandInput').value = '';
+            document.getElementById('commandOutput').style.display = 'none';
+            renderCommandHistory();
+            document.getElementById('commandCenterModal').classList.add('active');
+            document.getElementById('commandInput').focus();
+        };
+
+        window.executeCommand = async function () {
+            const input = document.getElementById('commandInput').value.trim();
+            if (!input) {
+                showNotification('Please enter a command', true);
+                return;
+            }
+
+            const outputDiv = document.getElementById('commandOutput');
+            const outputText = document.getElementById('commandOutputText');
+            outputDiv.style.display = 'block';
+            outputText.textContent = '⏳ Executing...';
+
+            try {
+                const result = await parseAndExecuteCommand(input);
+                outputText.textContent = result;
+                outputText.style.color = result.startsWith('❌') ? '#ff6b6b' : '#2ed573';
+
+                // Add to history
+                commandHistory.unshift({ command: input, result: result, time: new Date().toLocaleTimeString() });
+                if (commandHistory.length > 10) commandHistory.pop();
+                renderCommandHistory();
+
+                document.getElementById('commandInput').value = '';
+            } catch (error) {
+                outputText.textContent = `❌ Error: ${error.message}`;
+                outputText.style.color = '#ff6b6b';
+            }
+        };
+
+        function renderCommandHistory() {
+            const historyList = document.getElementById('commandHistoryList');
+            if (commandHistory.length === 0) {
+                historyList.textContent = 'No commands executed yet';
+                return;
+            }
+            historyList.innerHTML = commandHistory.map((item, i) => `
+                <div style="padding: 8px; margin-bottom: 6px; background: rgba(255,255,255,0.03); border-radius: 6px;">
+                    <div style="color: rgba(255,255,255,0.7);">${escapeHtml(item.command)}</div>
+                    <div style="color: ${item.result.startsWith('❌') ? '#ff6b6b' : '#2ed573'}; font-size: 11px; margin-top: 2px;">${escapeHtml(item.result)}</div>
+                    <div style="color: rgba(255,255,255,0.3); font-size: 10px; margin-top: 2px;">${item.time}</div>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function parseAndExecuteCommand(command) {
+            const cmd = command.toLowerCase();
+
+            // Add points to user
+            const pointsMatch = cmd.match(/add\s+(\d+)\s+points?\s+to\s+(\w+)/i);
+            if (pointsMatch) {
+                const points = parseFloat(pointsMatch[1]);
+                const username = pointsMatch[2];
+                return await cmdAddPoints(username, points);
+            }
+
+            // Set balance for user
+            const balanceMatch = cmd.match(/set\s+(hangout|savings|playstation)\s+for\s+(\w+)\s+to\s+(\d+)/i);
+            if (balanceMatch) {
+                const category = balanceMatch[1];
+                const username = balanceMatch[2];
+                const amount = parseFloat(balanceMatch[3]);
+                return await cmdSetBalance(username, category, amount);
+            }
+
+            // Give allowance to user
+            const allowanceMatch = cmd.match(/give\s+(\w+)\s+(\d+)\s+allowance/i);
+            if (allowanceMatch) {
+                const username = allowanceMatch[1];
+                const amount = parseFloat(allowanceMatch[2]);
+                return await cmdGiveAllowance(username, amount);
+            }
+
+            // Transfer money for user
+            const transferMatch = cmd.match(/transfer\s+(\d+)\s+from\s+(hangout|savings)\s+to\s+(hangout|savings)\s+for\s+(\w+)/i);
+            if (transferMatch) {
+                const amount = parseFloat(transferMatch[1]);
+                const from = transferMatch[2];
+                const to = transferMatch[3];
+                const username = transferMatch[4];
+                return await cmdTransfer(username, from, to, amount);
+            }
+
+            // Reset week
+            if (cmd.match(/reset\s+week\s+to\s+(\d)/i)) {
+                const week = parseInt(cmd.match(/reset\s+week\s+to\s+(\d)/i)[1]);
+                return await cmdResetWeek(week);
+            }
+
+            // Set hangout limit
+            const limitMatch = cmd.match(/set\s+hangout\s+limit\s+to\s+(\d+)/i);
+            if (limitMatch) {
+                const limit = parseFloat(limitMatch[1]);
+                return await cmdSetHangoutLimit(limit);
+            }
+
+            // Add goal
+            const goalMatch = cmd.match(/add\s+goal\s+(.+)\s+with\s+target\s+(\d+)/i);
+            if (goalMatch) {
+                const goalName = goalMatch[1].trim();
+                const target = parseFloat(goalMatch[2]);
+                return await cmdAddGoal(goalName, target);
+            }
+
+            // Delete last transaction
+            const deleteMatch = cmd.match(/delete\s+last\s+transaction\s+for\s+(\w+)/i);
+            if (deleteMatch) {
+                const username = deleteMatch[1];
+                return await cmdDeleteLastTransaction(username);
+            }
+
+            return '❌ Unknown command. Check the available commands list.';
+        }
+
+        async function cmdAddPoints(username, points) {
+            try {
+                const pointsRef = ref(database, `users/${username}/rewardPoints`);
+                const snapshot = await get(pointsRef);
+                const currentPoints = snapshot.exists() ? snapshot.val() : 0;
+                const newPoints = currentPoints + points;
+                await set(pointsRef, newPoints);
+                return `✅ Added ${points} points to ${username}. New total: ${newPoints}`;
+            } catch (error) {
+                return `❌ Failed to add points: ${error.message}`;
+            }
+        }
+
+        async function cmdSetBalance(username, category, amount) {
+            try {
+                const balanceRef = ref(database, `users/${username}/balances/${category}`);
+                await set(balanceRef, amount);
+
+                // Add history entry
+                const historyRef = ref(database, `users/${username}/history`);
+                await push(historyRef, {
+                    type: 'Manual Edit',
+                    amount: 0,
+                    category: category,
+                    notes: `Admin command: Set ${category} to ${amount}`,
+                    emoji: '🛠️',
+                    date: new Date().toISOString()
+                });
+
+                return `✅ Set ${category} balance for ${username} to ${amount} ⃁`;
+            } catch (error) {
+                return `❌ Failed to set balance: ${error.message}`;
+            }
+        }
+
+        async function cmdGiveAllowance(username, amount) {
+            try {
+                const balanceRef = ref(database, `users/${username}/balances/hangout`);
+                const snapshot = await get(balanceRef);
+                const currentBalance = snapshot.exists() ? snapshot.val() : 0;
+                const newBalance = currentBalance + amount;
+                await set(balanceRef, newBalance);
+
+                // Add history entry
+                const historyRef = ref(database, `users/${username}/history`);
+                await push(historyRef, {
+                    type: 'Allowance',
+                    amount: amount,
+                    category: 'hangout',
+                    notes: 'Admin command: Allowance given',
+                    emoji: '💰',
+                    date: new Date().toISOString()
+                });
+
+                return `✅ Gave ${amount} ⃁ allowance to ${username}. New balance: ${newBalance} ⃁`;
+            } catch (error) {
+                return `❌ Failed to give allowance: ${error.message}`;
+            }
+        }
+
+        async function cmdTransfer(username, from, to, amount) {
+            try {
+                const fromRef = ref(database, `users/${username}/balances/${from}`);
+                const toRef = ref(database, `users/${username}/balances/${to}`);
+
+                const fromSnapshot = await get(fromRef);
+                const currentFrom = fromSnapshot.exists() ? fromSnapshot.val() : 0;
+
+                if (currentFrom < amount) {
+                    return `❌ Insufficient funds in ${from} (${currentFrom} ⃁)`;
+                }
+
+                await set(fromRef, currentFrom - amount);
+
+                const toSnapshot = await get(toRef);
+                const currentTo = toSnapshot.exists() ? toSnapshot.val() : 0;
+                await set(toRef, currentTo + amount);
+
+                // Add history entry
+                const historyRef = ref(database, `users/${username}/history`);
+                await push(historyRef, {
+                    type: 'Transfer',
+                    amount: -amount,
+                    category: from,
+                    notes: `Admin command: Transferred to ${to}`,
+                    emoji: '🔄',
+                    date: new Date().toISOString()
+                });
+
+                return `✅ Transferred ${amount} ⃁ from ${from} to ${to} for ${username}`;
+            } catch (error) {
+                return `❌ Failed to transfer: ${error.message}`;
+            }
+        }
+
+        async function cmdResetWeek(week) {
+            try {
+                if (week < 1 || week > 4) {
+                    return '❌ Week must be between 1 and 4';
+                }
+                await set(ref(database, 'financialCycle/week'), {
+                    mode: 'manual',
+                    week: week,
+                    startedAt: new Date().toISOString(),
+                    by: 'Command Center'
+                });
+                return `✅ Reset week to ${week}`;
+            } catch (error) {
+                return `❌ Failed to reset week: ${error.message}`;
+            }
+        }
+
+        async function cmdSetHangoutLimit(limit) {
+            try {
+                await set(ref(database, 'financialCycle/hangoutLimit'), limit);
+                return `✅ Set hangout limit to ${limit} ⃁`;
+            } catch (error) {
+                return `❌ Failed to set limit: ${error.message}`;
+            }
+        }
+
+        async function cmdAddGoal(goalName, target) {
+            try {
+                if (!currentUser) {
+                    return '❌ You must be logged in to add goals';
+                }
+                const goalsRef = ref(database, `users/${currentUser.username}/goals`);
+                await push(goalsRef, {
+                    name: goalName,
+                    target: target,
+                    current: 0,
+                    createdAt: new Date().toISOString()
+                });
+                return `✅ Added goal "${goalName}" with target ${target} ⃁`;
+            } catch (error) {
+                return `❌ Failed to add goal: ${error.message}`;
+            }
+        }
+
+        async function cmdDeleteLastTransaction(username) {
+            try {
+                const historyRef = ref(database, `users/${username}/history`);
+                const snapshot = await get(historyRef);
+                if (!snapshot.exists()) {
+                    return '❌ No transactions found for this user';
+                }
+
+                const history = snapshot.val();
+                const keys = Object.keys(history);
+                if (keys.length === 0) {
+                    return '❌ No transactions to delete';
+                }
+
+                const lastKey = keys[keys.length - 1];
+                await remove(ref(database, `users/${username}/history/${lastKey}`));
+
+                return `✅ Deleted last transaction for ${username}`;
+            } catch (error) {
+                return `❌ Failed to delete transaction: ${error.message}`;
+            }
+        }
 
         window.openPurchaseModal = function () {
             if (!currentUser) {

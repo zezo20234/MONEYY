@@ -71,6 +71,8 @@
             color: white;
             overflow-x: hidden;
             position: relative;
+            transform: translateZ(0); /* GPU acceleration */
+            -webkit-transform: translateZ(0);
         }
 
         body::before {
@@ -254,10 +256,12 @@
             border-radius: 24px;
             padding: 24px;
             border: 1px solid rgba(255, 255, 255, 0.1);
-            transition: all 0.3s ease;
+            transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
             position: relative;
             overflow: hidden;
+            will-change: transform;
+            contain: layout;
         }
 
         .balance-card::before {
@@ -271,7 +275,7 @@
         }
 
         .balance-card:hover {
-            transform: translateY(-4px);
+            transform: translateY(-2px);
             box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
         }
 
@@ -1891,25 +1895,29 @@
             box-shadow: 0 0 10px rgba(0, 245, 212, 0.5);
         }
 
-        /* Horizontal scrollable navigation bar */
+        /* Floating pill bottom navigation bar */
         .bottom-nav {
             position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            background: rgba(10, 10, 10, 0.95);
-            backdrop-filter: blur(20px);
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+            backdrop-filter: blur(25px) saturate(180%);
+            -webkit-backdrop-filter: blur(25px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
             z-index: 1000;
-            padding-bottom: env(safe-area-inset-bottom);
+            padding: 8px 16px;
+            padding-bottom: calc(8px + env(safe-area-inset-bottom));
+            max-width: calc(100% - 40px);
         }
 
         .bottom-nav-items {
             display: flex;
             overflow-x: auto;
             overflow-y: hidden;
-            padding: 16px 20px;
-            gap: 12px;
+            gap: 8px;
             scrollbar-width: none;
             -ms-overflow-style: none;
         }
@@ -1922,43 +1930,43 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 6px;
+            gap: 4px;
             color: rgba(255, 255, 255, 0.6);
             text-decoration: none;
-            padding: 12px 20px;
-            border-radius: 20px;
-            transition: all 0.3s ease;
+            padding: 10px 16px;
+            border-radius: 25px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
             cursor: pointer;
             white-space: nowrap;
-            min-width: 80px;
+            min-width: 70px;
             position: relative;
             flex-shrink: 0;
+            will-change: transform, background-color;
+        }
+
+        .bottom-nav-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-2px);
         }
 
         .bottom-nav-item.active {
             color: var(--accent-1, #00f5d4);
-            background: rgba(0, 245, 212, 0.1);
-        }
-
-        .bottom-nav-item.active::after {
-            content: '';
-            position: absolute;
-            bottom: -16px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 30px;
-            height: 3px;
-            background: linear-gradient(90deg, var(--accent-1, #00f5d4), var(--accent-2, #00d9f5));
-            border-radius: 2px;
-            box-shadow: 0 0 15px rgba(0, 245, 212, 0.6);
+            background: linear-gradient(135deg, rgba(0, 245, 212, 0.25) 0%, rgba(0, 217, 245, 0.25) 100%);
+            border: 1px solid rgba(0, 245, 212, 0.4);
+            box-shadow: 0 4px 20px rgba(0, 245, 212, 0.3);
         }
 
         .bottom-nav-icon {
-            font-size: 24px;
+            font-size: 22px;
+            transition: transform 0.2s ease;
+        }
+
+        .bottom-nav-item.active .bottom-nav-icon {
+            transform: scale(1.1);
         }
 
         .bottom-nav-label {
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 600;
         }
 
@@ -2127,21 +2135,23 @@
                 font-size: 14px;
             }
 
-            .bottom-nav-items {
-                padding: 12px 15px;
+            .bottom-nav {
+                bottom: 16px;
+                padding: 6px 12px;
+                padding-bottom: calc(6px + env(safe-area-inset-bottom));
             }
 
             .bottom-nav-item {
-                padding: 10px 15px;
-                min-width: 70px;
+                padding: 8px 12px;
+                min-width: 60px;
             }
 
             .bottom-nav-icon {
-                font-size: 20px;
+                font-size: 18px;
             }
 
             .bottom-nav-label {
-                font-size: 11px;
+                font-size: 10px;
             }
         }
 
@@ -2526,18 +2536,19 @@
                 padding: 8px;
             }
 
-            .bottom-nav-items {
-                padding: 10px 12px;
-                gap: 8px;
+            .bottom-nav {
+                bottom: 12px;
+                padding: 5px 10px;
+                padding-bottom: calc(5px + env(safe-area-inset-bottom));
             }
 
             .bottom-nav-item {
-                padding: 8px 12px;
-                min-width: 60px;
+                padding: 7px 10px;
+                min-width: 55px;
             }
 
             .bottom-nav-icon {
-                font-size: 18px;
+                font-size: 16px;
             }
 
             .bottom-nav-label {
@@ -2705,13 +2716,19 @@
                 height: 220px;
             }
 
+            .bottom-nav {
+                bottom: 10px;
+                padding: 4px 8px;
+                padding-bottom: calc(4px + env(safe-area-inset-bottom));
+            }
+
             .bottom-nav-item {
-                padding: 6px 10px;
-                min-width: 55px;
+                padding: 6px 8px;
+                min-width: 50px;
             }
 
             .bottom-nav-icon {
-                font-size: 16px;
+                font-size: 15px;
             }
 
             .bottom-nav-label {
@@ -13053,9 +13070,9 @@ Use the conversation history provided to you to remember what's already been sai
         const REWARD_RULES = {
             minAmount: 5,      // purchase must be at least this many ⃁ to count
             perPurchase: 1,    // points per counted purchase
-            cooldownMin: 60,   // minutes between two point-earning purchases
-            dailyCap: 2,       // max points per day
-            weeklyCap: 8       // max points per rolling 7 days
+            cooldownMin: 0,    // minutes between two point-earning purchases (0 = no cooldown)
+            dailyCap: 10,      // max points per day (increased from 2)
+            weeklyCap: 30      // max points per rolling 7 days (increased from 8)
         };
         const REWARD_ITEMS = [
             // type: title | theme | effect | sound

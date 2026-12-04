@@ -5117,14 +5117,33 @@
                 <div style="margin-bottom: 20px; padding: 15px; background: rgba(0, 245, 212, 0.1); border-radius: 12px; border: 1px solid rgba(0, 245, 212, 0.3);">
                     <div style="font-size: 13px; color: rgba(255,255,255,0.7); margin-bottom: 8px;">Available Commands:</div>
                     <div style="font-size: 12px; color: rgba(255,255,255,0.5); line-height: 1.6;">
+                        <strong>Points:</strong><br>
                         • "add 50 points to [username]"<br>
+                        • "remove 20 points from [username]"<br>
+                        • "get points for [username]"<br><br>
+                        <strong>Balances:</strong><br>
                         • "set hangout for [username] to 100"<br>
+                        • "add 30 to hangout for [username]"<br>
+                        • "subtract 20 from savings for [username]"<br>
+                        • "get balance for [username]"<br><br>
+                        <strong>Money:</strong><br>
                         • "give [username] 30 allowance"<br>
-                        • "transfer 20 from hangout to savings for [username]"<br>
+                        • "transfer 20 from hangout to savings for [username]"<br><br>
+                        <strong>Week:</strong><br>
                         • "reset week to 1"<br>
-                        • "set hangout limit to 150"<br>
-                        • "add goal [goal name] with target 500"<br>
-                        • "delete last transaction for [username]"
+                        • "set hangout limit to 150"<br><br>
+                        <strong>Goals:</strong><br>
+                        • "add goal [name] with target 500 for [username]"<br>
+                        • "delete goal [name] for [username]"<br><br>
+                        <strong>History:</strong><br>
+                        • "delete last transaction for [username]"<br>
+                        • "clear history for [username]"<br><br>
+                        <strong>Settings:</strong><br>
+                        • "set minimum savings to 50 for [username]"<br>
+                        • "enable playstation for [username]"<br>
+                        • "disable playstation for [username]"<br><br>
+                        <strong>Danger:</strong><br>
+                        • "delete user [username]"
                     </div>
                 </div>
 
@@ -16095,6 +16114,14 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return await cmdAddPoints(username, points);
             }
 
+            // Remove points from user
+            const removePointsMatch = cmd.match(/remove\s+(\d+)\s+points?\s+from\s+(\w+)/i);
+            if (removePointsMatch) {
+                const points = parseFloat(removePointsMatch[1]);
+                const username = removePointsMatch[2];
+                return await cmdAddPoints(username, -points);
+            }
+
             // Set balance for user
             const balanceMatch = cmd.match(/set\s+(hangout|savings|playstation)\s+for\s+(\w+)\s+to\s+(\d+)/i);
             if (balanceMatch) {
@@ -16102,6 +16129,24 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 const username = balanceMatch[2];
                 const amount = parseFloat(balanceMatch[3]);
                 return await cmdSetBalance(username, category, amount);
+            }
+
+            // Add to balance
+            const addBalanceMatch = cmd.match(/add\s+(\d+)\s+to\s+(hangout|savings|playstation)\s+for\s+(\w+)/i);
+            if (addBalanceMatch) {
+                const amount = parseFloat(addBalanceMatch[1]);
+                const category = addBalanceMatch[2];
+                const username = addBalanceMatch[3];
+                return await cmdAddToBalance(username, category, amount);
+            }
+
+            // Subtract from balance
+            const subBalanceMatch = cmd.match(/subtract\s+(\d+)\s+from\s+(hangout|savings|playstation)\s+for\s+(\w+)/i);
+            if (subBalanceMatch) {
+                const amount = parseFloat(subBalanceMatch[1]);
+                const category = subBalanceMatch[2];
+                const username = subBalanceMatch[3];
+                return await cmdAddToBalance(username, category, -amount);
             }
 
             // Give allowance to user
@@ -16136,11 +16181,20 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
 
             // Add goal
-            const goalMatch = cmd.match(/add\s+goal\s+(.+)\s+with\s+target\s+(\d+)/i);
+            const goalMatch = cmd.match(/add\s+goal\s+(.+)\s+with\s+target\s+(\d+)\s+for\s+(\w+)/i);
             if (goalMatch) {
                 const goalName = goalMatch[1].trim();
                 const target = parseFloat(goalMatch[2]);
-                return await cmdAddGoal(goalName, target);
+                const username = goalMatch[3];
+                return await cmdAddGoalForUser(username, goalName, target);
+            }
+
+            // Delete goal
+            const deleteGoalMatch = cmd.match(/delete\s+goal\s+(.+)\s+for\s+(\w+)/i);
+            if (deleteGoalMatch) {
+                const goalName = deleteGoalMatch[1].trim();
+                const username = deleteGoalMatch[2];
+                return await cmdDeleteGoal(username, goalName);
             }
 
             // Delete last transaction
@@ -16150,18 +16204,66 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return await cmdDeleteLastTransaction(username);
             }
 
+            // Clear all history for user
+            const clearHistoryMatch = cmd.match(/clear\s+history\s+for\s+(\w+)/i);
+            if (clearHistoryMatch) {
+                const username = clearHistoryMatch[1];
+                return await cmdClearHistory(username);
+            }
+
+            // Get user balance
+            const getBalanceMatch = cmd.match(/get\s+balance\s+for\s+(\w+)/i);
+            if (getBalanceMatch) {
+                const username = getBalanceMatch[1];
+                return await cmdGetBalance(username);
+            }
+
+            // Get user points
+            const getPointsMatch = cmd.match(/get\s+points\s+for\s+(\w+)/i);
+            if (getPointsMatch) {
+                const username = getPointsMatch[1];
+                return await cmdGetPoints(username);
+            }
+
+            // Set savings goal minimum
+            const minSavingsMatch = cmd.match(/set\s+minimum\s+savings\s+to\s+(\d+)\s+for\s+(\w+)/i);
+            if (minSavingsMatch) {
+                const min = parseFloat(minSavingsMatch[1]);
+                const username = minSavingsMatch[2];
+                return await cmdSetMinSavings(username, min);
+            }
+
+            // Enable/disable playstation
+            const psMatch = cmd.match(/(enable|disable)\s+playstation\s+for\s+(\w+)/i);
+            if (psMatch) {
+                const action = psMatch[1];
+                const username = psMatch[2];
+                return await cmdSetPlaystation(username, action === 'enable');
+            }
+
+            // Delete user
+            const deleteUserMatch = cmd.match(/delete\s+user\s+(\w+)/i);
+            if (deleteUserMatch) {
+                const username = deleteUserMatch[1];
+                return await cmdDeleteUser(username);
+            }
+
             return '❌ Unknown command. Check the available commands list.';
         }
 
         async function cmdAddPoints(username, points) {
             try {
+                console.log(`Adding ${points} points to user: ${username}`);
                 const pointsRef = ref(database, `users/${username}/rewardPoints`);
                 const snapshot = await get(pointsRef);
                 const currentPoints = snapshot.exists() ? snapshot.val() : 0;
                 const newPoints = currentPoints + points;
+                console.log(`Current points: ${currentPoints}, New total: ${newPoints}`);
                 await set(pointsRef, newPoints);
+                console.log('Points updated successfully');
                 return `✅ Added ${points} points to ${username}. New total: ${newPoints}`;
             } catch (error) {
+                console.error('Error adding points:', error);
                 return `❌ Failed to add points: ${error.message}`;
             }
         }
@@ -16312,6 +16414,144 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return `✅ Deleted last transaction for ${username}`;
             } catch (error) {
                 return `❌ Failed to delete transaction: ${error.message}`;
+            }
+        }
+
+        async function cmdAddToBalance(username, category, amount) {
+            try {
+                const balanceRef = ref(database, `users/${username}/balances/${category}`);
+                const snapshot = await get(balanceRef);
+                const currentBalance = snapshot.exists() ? snapshot.val() : 0;
+                const newBalance = currentBalance + amount;
+
+                if (newBalance < 0) {
+                    return `❌ Cannot subtract - balance would go negative (${currentBalance} ⃁)`;
+                }
+
+                await set(balanceRef, newBalance);
+
+                const historyRef = ref(database, `users/${username}/history`);
+                await push(historyRef, {
+                    type: amount > 0 ? 'Add Money' : 'Purchase',
+                    amount: amount,
+                    category: category,
+                    notes: `Admin command: ${amount > 0 ? 'Added' : 'Subtracted'} ${Math.abs(amount)} ⃁`,
+                    emoji: amount > 0 ? '💰' : '💳',
+                    date: new Date().toISOString()
+                });
+
+                return `✅ ${amount > 0 ? 'Added' : 'Subtracted'} ${Math.abs(amount)} ⃁ ${amount > 0 ? 'to' : 'from'} ${category} for ${username}. New balance: ${newBalance} ⃁`;
+            } catch (error) {
+                return `❌ Failed to update balance: ${error.message}`;
+            }
+        }
+
+        async function cmdAddGoalForUser(username, goalName, target) {
+            try {
+                const goalsRef = ref(database, `users/${username}/goals`);
+                await push(goalsRef, {
+                    name: goalName,
+                    target: target,
+                    current: 0,
+                    createdAt: new Date().toISOString()
+                });
+                return `✅ Added goal "${goalName}" with target ${target} ⃁ for ${username}`;
+            } catch (error) {
+                return `❌ Failed to add goal: ${error.message}`;
+            }
+        }
+
+        async function cmdDeleteGoal(username, goalName) {
+            try {
+                const goalsRef = ref(database, `users/${username}/goals`);
+                const snapshot = await get(goalsRef);
+                if (!snapshot.exists()) {
+                    return '❌ No goals found for this user';
+                }
+
+                const goals = snapshot.val();
+                let goalKey = null;
+                for (const [key, goal] of Object.entries(goals)) {
+                    if (goal.name && goal.name.toLowerCase() === goalName.toLowerCase()) {
+                        goalKey = key;
+                        break;
+                    }
+                }
+
+                if (!goalKey) {
+                    return `❌ Goal "${goalName}" not found for ${username}`;
+                }
+
+                await remove(ref(database, `users/${username}/goals/${goalKey}`));
+                return `✅ Deleted goal "${goalName}" for ${username}`;
+            } catch (error) {
+                return `❌ Failed to delete goal: ${error.message}`;
+            }
+        }
+
+        async function cmdClearHistory(username) {
+            try {
+                const historyRef = ref(database, `users/${username}/history`);
+                await set(historyRef, null);
+                return `✅ Cleared all history for ${username}`;
+            } catch (error) {
+                return `❌ Failed to clear history: ${error.message}`;
+            }
+        }
+
+        async function cmdGetBalance(username) {
+            try {
+                const balancesRef = ref(database, `users/${username}/balances`);
+                const snapshot = await get(balancesRef);
+                if (!snapshot.exists()) {
+                    return `❌ User ${username} not found or has no balances`;
+                }
+
+                const balances = snapshot.val();
+                return `✅ ${username}'s balances:\n• Hangout: ${balances.hangout || 0} ⃁\n• Savings: ${balances.savings || 0} ⃁\n• PlayStation: ${balances.playstation || 0} ⃁`;
+            } catch (error) {
+                return `❌ Failed to get balance: ${error.message}`;
+            }
+        }
+
+        async function cmdGetPoints(username) {
+            try {
+                const pointsRef = ref(database, `users/${username}/rewardPoints`);
+                const snapshot = await get(pointsRef);
+                const points = snapshot.exists() ? snapshot.val() : 0;
+                return `✅ ${username} has ${points} points`;
+            } catch (error) {
+                return `❌ Failed to get points: ${error.message}`;
+            }
+        }
+
+        async function cmdSetMinSavings(username, min) {
+            try {
+                const prefsRef = ref(database, `users/${username}/preferences/minimumSavings`);
+                await set(prefsRef, min);
+                return `✅ Set minimum savings to ${min} ⃁ for ${username}`;
+            } catch (error) {
+                return `❌ Failed to set minimum savings: ${error.message}`;
+            }
+        }
+
+        async function cmdSetPlaystation(username, enable) {
+            try {
+                const prefsRef = ref(database, `users/${username}/preferences/enablePlaystation`);
+                await set(prefsRef, enable);
+                return `✅ ${enable ? 'Enabled' : 'Disabled'} PlayStation for ${username}`;
+            } catch (error) {
+                return `❌ Failed to set PlayStation: ${error.message}`;
+            }
+        }
+
+        async function cmdDeleteUser(username) {
+            try {
+                // Delete user data
+                await set(ref(database, `users/${username}`), null);
+                return `✅ Deleted user ${username} and all their data`;
+            } catch (error) {
+                return `❌ Failed to delete user: ${error.message}`;
             }
         }
 

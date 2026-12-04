@@ -16175,7 +16175,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 
                 // Add points to history (Rewards system reads from history)
                 const historyRef = ref(database, `users/${username}/history`);
-                await push(historyRef, {
+                const newEntry = {
                     type: 'Manual Points',
                     amount: 0,  // No money involved
                     category: 'none',
@@ -16183,7 +16183,16 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     emoji: '⭐',
                     pts: points,  // This is what Rewards counts
                     date: new Date().toISOString()
-                });
+                };
+                await push(historyRef, newEntry);
+
+                // If this is the current user, update local history and re-render
+                if (currentUser && currentUser.username === username) {
+                    history.unshift(newEntry);
+                    historyKeys.unshift('manual_' + Date.now());
+                    renderRewards();
+                    renderRewardHeader();
+                }
 
                 return `✅ ${points > 0 ? 'Added' : 'Removed'} ${Math.abs(points)} points for ${username}`;
             } catch (error) {

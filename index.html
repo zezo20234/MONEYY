@@ -5380,7 +5380,8 @@
                         • "set minimum savings to 50 for [username]"<br>
 
                         <strong>Danger:</strong><br>
-                        • "delete user [username]"
+                        • "delete user [username]" - Deletes ALL data for user<br>
+                        • "reset [username]" - Same as delete user, removes everything
                     </div>
                 </div>
 
@@ -8367,6 +8368,8 @@
                 btn.disabled = false; btn.textContent = 'Save';
             }
         };
+        window.admResetAccount = admResetAccount;
+
         window.admCloseStats = function () {
             document.getElementById('adminStatsPage').classList.remove('active');
         };
@@ -8456,6 +8459,10 @@
             Object.keys(node).filter((k) => !ADM_KNOWN_KEYS.includes(k)).forEach((k) => { rest[k] = admMask(node)[k]; });
 
             document.getElementById('admStatsBody').innerHTML =
+                `<div class="adm-sec" style="border: 2px solid #ff6b6b; background: rgba(255,107,107,0.08);">
+                    <button class="adm-mini confirm" style="width:100%; background: linear-gradient(135deg, #ff6b6b 0%, #ee5253 100%);" onclick="admResetAccount('${admEsc(admStats.user)}')">🔄 Reset Account (Clear All Data)</button>
+                    <small style="color: rgba(255,255,255,0.6); display:block; margin-top:8px;">This will clear all balances, transactions, goals, rewards, and reset everything to a fresh start. This cannot be undone!</small>
+                </div>` +
                 admSection('Overview', overview) +
                 admSection('Money & buckets', bucketsHtml) +
                 admSection('Goals', goalsHtml, `${goals.length}`) +
@@ -8488,6 +8495,39 @@
                     ${extra ? `<div class="adm-tx-d">${extra}</div>` : ''}</div>
                     <div class="adm-tx-a ${amt >= 0 ? 'pos' : 'neg'}">${amt > 0 ? '+' : ''}${admMoney(amt)}</div></div>`;
             }).join('') + (list.length > shown.length ? `<button class="adm-mini ghost" id="admTxMore" style="width:100%; margin-top:8px;">Show more (${list.length - shown.length} left)</button>` : '');
+        }
+
+        function admResetAccount(username) {
+            if (!confirm(`⚠️ RESET ACCOUNT FOR ${username.toUpperCase()}\n\nThis will:\n• Set all balances to 0\n• Clear all transaction history\n• Clear all goals\n• Clear all rewards\n• Clear all missions and points\n• Reset all preferences\n\nThis action CANNOT be undone!\n\nAre you sure you want to proceed?`)) return;
+
+            const confirmText = prompt('🚨 FINAL CONFIRMATION\n\nType "RESET" to confirm:');
+            if (confirmText !== 'RESET') {
+                showNotification('Account reset cancelled', true);
+                return;
+            }
+
+            const userRef = ref(database, `users/${username}`);
+            const resetData = {
+                balances: { hangout: 0, savings: 0 },
+                history: {},
+                goals: {},
+                rewards: { owned: {}, equipped: {} },
+                missions: [],
+                points: 0,
+                missionPrestige: 0,
+                preferences: {}
+            };
+
+            set(userRef, resetData)
+                .then(() => {
+                    showNotification(`✅ Account for ${username} has been reset`);
+                    admCloseStats();
+                    admLoadUsers(); // Refresh the user list
+                })
+                .catch((err) => {
+                    console.error('Error resetting account:', err);
+                    showNotification('❌ Failed to reset account', true);
+                });
         }
 
         document.getElementById('adminStatsPage').addEventListener('click', (ev) => {
@@ -8859,7 +8899,7 @@
         // which clears caches/SW and reloads to fetch the freshest files.
         // Updates are MANUAL - users must explicitly choose to update to get
         // the new version. The app won't auto-update on restart.
-        const APP_VERSION = 'Zezo UI 3.3'; // Base version of this build
+        const APP_VERSION = 'Zezo UI 3.6'; // Base version of this build
         let latestUpdateInfo = null; // { version, description, releasedAt, releasedBy }
         let updateListenerAttached = false;
 
@@ -17392,17 +17432,17 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return await cmdSetMinSavings(username, min);
             }
 
-
-            if (psMatch) {
-                const action = psMatch[1];
-                const username = psMatch[2];
-                return await cmdSetPlaystation(username, action === 'enable');
-            }
-
             // Delete user
             const deleteUserMatch = cmd.match(/delete\s+user\s+(\w+)/i);
             if (deleteUserMatch) {
                 const username = deleteUserMatch[1];
+                return await cmdDeleteUser(username);
+            }
+
+            // Reset user (same as delete - completely removes all data)
+            const resetUserMatch = cmd.match(/reset\s+(\w+)/i);
+            if (resetUserMatch) {
+                const username = resetUserMatch[1];
                 return await cmdDeleteUser(username);
             }
 
@@ -17715,23 +17755,15 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
         }
 
-        async function cmdSetPlaystation(username, enable) {
-            try {
-                const prefsRef = ref(database, `users/${username}/preferences/enablePlaystation`);
-                await set(prefsRef, enable);
-                return `✅ ${enable ? 'Enabled' : 'Disabled'} PlayStation for ${username}`;
-            } catch (error) {
-                return `❌ Failed to set PlayStation: ${error.message}`;
-            }
-        }
-
         async function cmdDeleteUser(username) {
             try {
-                // Delete user data
+                console.log(`Resetting/deleting all data for user: ${username}`);
+                // Delete entire user node from Firebase (all data: balances, history, goals, rewards, missions, preferences, etc.)
                 await set(ref(database, `users/${username}`), null);
-                return `✅ Deleted user ${username} and all their data`;
+                return `✅ Reset complete: All data for ${username} has been deleted from Firebase`;
             } catch (error) {
-                return `❌ Failed to delete user: ${error.message}`;
+                console.error('Error resetting user:', error);
+                return `❌ Failed to reset user: ${error.message}`;
             }
         }
 

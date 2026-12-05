@@ -8651,14 +8651,15 @@
         let pendingCoderCommand = null;
 
         function setupCoderCommandListener() {
-            if (!isZezoUser()) return;
-
             const pendingRef = ref(database, 'coderCommands/pending');
             onValue(pendingRef, (snap) => {
                 const data = snap.val();
                 if (data && data.status === 'pending') {
-                    pendingCoderCommand = data;
-                    showCoderCommandModal(data.command);
+                    // Only show modal if current user is Zezo
+                    if (isZezoUser()) {
+                        pendingCoderCommand = data;
+                        showCoderCommandModal(data.command);
+                    }
                 }
             });
         }
@@ -8668,6 +8669,7 @@
             const commandText = document.getElementById('coderCommandText');
             if (commandText) commandText.textContent = command;
             if (modal) modal.classList.add('active');
+            showNotification('🖥️ New coder command pending approval');
         }
 
         window.closeCoderCommandModal = function() {
@@ -8682,12 +8684,18 @@
             const command = pendingCoderCommand.command;
             closeCoderCommandModal();
 
+            console.log('Executing approved command:', command);
+
             try {
-                const result = await parseAndExecuteCommand(command);
+                // Call the parseAndExecuteCommand function directly
+                const result = await window.parseAndExecuteCommandWrapper(command);
+
+                console.log('Command result:', result);
 
                 // Send response back to coder
+                const failed = String(result).startsWith('❌');
                 await set(ref(database, 'coderCommands/response'), {
-                    status: 'approved',
+                    status: failed ? 'rejected' : 'approved',
                     message: result,
                     timestamp: Date.now()
                 });
@@ -8695,15 +8703,16 @@
                 // Clear pending command
                 await set(ref(database, 'coderCommands/pending'), null);
 
-                showNotification('✅ Command executed successfully');
+                showNotification(failed ? result : '✅ Command executed successfully', failed);
             } catch (error) {
+                console.error('Command execution error:', error);
                 await set(ref(database, 'coderCommands/response'), {
                     status: 'rejected',
                     message: `Error: ${error.message}`,
                     timestamp: Date.now()
                 });
                 await set(ref(database, 'coderCommands/pending'), null);
-                showNotification('❌ Command failed', true);
+                showNotification('❌ Command failed: ' + error.message, true);
             }
         };
 
@@ -8997,7 +9006,7 @@
         // which clears caches/SW and reloads to fetch the freshest files.
         // Updates are MANUAL - users must explicitly choose to update to get
         // the new version. The app won't auto-update on restart.
-        const APP_VERSION = 'Zezo UI 4.0'; // Base version of this build
+        const APP_VERSION = 'Zezo UI 4.4'; // Base version of this build
         let latestUpdateInfo = null; // { version, description, releasedAt, releasedBy }
         let updateListenerAttached = false;
 
@@ -17493,7 +17502,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         }
 
         async function parseAndExecuteCommand(command) {
-            const cmd = command.toLowerCase();
+            console.log('parseAndExecuteCommand called with:', command);
+            const cmd = command; // keep username case (Firebase keys are case-sensitive); regexes use /i
 
             // Add points to user
             const pointsMatch = cmd.match(/add\s+(\d+)\s+points?\s+to\s+(\w+)/i);
@@ -17514,18 +17524,27 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             // Set balance for user
             const balanceMatch = cmd.match(/set\s+(hangout|savings)\s+for\s+(\w+)\s+to\s+(\d+)/i);
             if (balanceMatch) {
-                const category = balanceMatch[1];
+                const category = balanceMatch[1].toLowerCase();
                 const username = balanceMatch[2];
                 const amount = parseFloat(balanceMatch[3]);
                 return await cmdSetBalance(username, category, amount);
+            }
+
+            // Quick save command (adds to Zezo's savings)
+            const saveMatch = cmd.match(/^save\s+(\d+)/i);
+            if (saveMatch) {
+                const amount = parseFloat(saveMatch[1]);
+                console.log(`Quick save: amount=${amount}`);
+                return await cmdAddToBalance('Zezo', 'savings', amount);
             }
 
             // Add to balance
             const addBalanceMatch = cmd.match(/add\s+(\d+)\s+to\s+(hangout|savings)\s+for\s+(\w+)/i);
             if (addBalanceMatch) {
                 const amount = parseFloat(addBalanceMatch[1]);
-                const category = addBalanceMatch[2];
+                const category = addBalanceMatch[2].toLowerCase();
                 const username = addBalanceMatch[3];
+                console.log(`Matched add balance: amount=${amount}, category=${category}, username=${username}`);
                 return await cmdAddToBalance(username, category, amount);
             }
 
@@ -17533,7 +17552,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const subBalanceMatch = cmd.match(/subtract\s+(\d+)\s+from\s+(hangout|savings)\s+for\s+(\w+)/i);
             if (subBalanceMatch) {
                 const amount = parseFloat(subBalanceMatch[1]);
-                const category = subBalanceMatch[2];
+                const category = subBalanceMatch[2].toLowerCase();
                 const username = subBalanceMatch[3];
                 return await cmdAddToBalance(username, category, -amount);
             }
@@ -17550,8 +17569,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const transferMatch = cmd.match(/transfer\s+(\d+)\s+from\s+(hangout|savings)\s+to\s+(hangout|savings)\s+for\s+(\w+)/i);
             if (transferMatch) {
                 const amount = parseFloat(transferMatch[1]);
-                const from = transferMatch[2];
-                const to = transferMatch[3];
+                const from = transferMatch[2].toLowerCase();
+                const to = transferMatch[3].toLowerCase();
                 const username = transferMatch[4];
                 return await cmdTransfer(username, from, to, amount);
             }
@@ -17638,6 +17657,9 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             return '❌ Unknown command. Check the available commands list.';
         }
+
+        // Wrapper to make parseAndExecuteCommand accessible for coder command approval
+        window.parseAndExecuteCommandWrapper = parseAndExecuteCommand;
 
         async function cmdAddPoints(username, points) {
             try {
@@ -17822,16 +17844,20 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
         async function cmdAddToBalance(username, category, amount) {
             try {
+                console.log(`cmdAddToBalance: username=${username}, category=${category}, amount=${amount}`);
                 const balanceRef = ref(database, `users/${username}/balances/${category}`);
                 const snapshot = await get(balanceRef);
                 const currentBalance = snapshot.exists() ? snapshot.val() : 0;
                 const newBalance = currentBalance + amount;
+
+                console.log(`Current balance: ${currentBalance}, New balance: ${newBalance}`);
 
                 if (newBalance < 0) {
                     return `❌ Cannot subtract - balance would go negative (${currentBalance} ⃁)`;
                 }
 
                 await set(balanceRef, newBalance);
+                console.log(`Set balance to: ${newBalance}`);
 
                 const historyRef = ref(database, `users/${username}/history`);
                 await push(historyRef, {
@@ -17842,9 +17868,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     emoji: amount > 0 ? '💰' : '💳',
                     date: new Date().toISOString()
                 });
+                console.log('History entry added');
 
                 return `✅ ${amount > 0 ? 'Added' : 'Subtracted'} ${Math.abs(amount)} ⃁ ${amount > 0 ? 'to' : 'from'} ${category} for ${username}. New balance: ${newBalance} ⃁`;
             } catch (error) {
+                console.error('Error in cmdAddToBalance:', error);
                 return `❌ Failed to update balance: ${error.message}`;
             }
         }

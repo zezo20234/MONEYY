@@ -3,6 +3,8 @@
 export const COMMAND_CATALOG = [
     { syntax: '/help', description: 'Show this command list', natural: 'help' },
     { syntax: '/users list', description: 'List account names', natural: 'list users' },
+    { syntax: '/user inspect <username>', description: 'View balances, preferences, goals, and recent transactions', natural: 'inspect user {username}' },
+    { syntax: '/history list <username> [limit|all]', description: 'View a user\'s transactions', natural: 'list transactions for {username} [limit|all]' },
     { syntax: '/ai status', description: 'Read the global AI switch status', natural: 'get ai status' },
     { syntax: '/ai disable all', description: 'Turn off AI features for every app user', natural: 'disable ai for all', destructive: true },
     { syntax: '/ai enable all', description: 'Turn AI features back on for every app user', natural: 'enable ai for all', destructive: true },
@@ -14,6 +16,13 @@ export const COMMAND_CATALOG = [
     { syntax: '/balance subtract <amount> <category> <username>', description: 'Subtract from hangout or savings', natural: 'subtract {amount} from {category} for {username}', destructive: true },
     { syntax: '/save <amount>', description: "Add to Zezo's savings", natural: 'save {amount}' },
     { syntax: '/allowance give <username> <amount>', description: 'Add allowance to hangout balance', natural: 'give {username} {amount} allowance' },
+    { syntax: '/allowance undo-last <username>', description: 'Undo the latest allowance and its linked automatic transfers or goal deposits', natural: 'undo last allowance for {username}', destructive: true },
+    { syntax: '/popup normal <all|username> <message>', description: 'Send a message popup with a five-second dismiss delay', natural: 'popup normal {all|username} {message}', destructive: true },
+    { syntax: '/popup yes-no <all|username> <message>', description: 'Ask a yes/no question and collect responses', natural: 'popup yes-no {all|username} {message}', destructive: true },
+    { syntax: '/popup short-answer <all|username> <question>', description: 'Ask a short-answer question and collect typed responses', natural: 'popup short-answer {all|username} {question}', destructive: true },
+    { syntax: '/popup list', description: 'List popup messages, audiences, and status' },
+    { syntax: '/popup responses <id>', description: 'View responses to a popup' },
+    { syntax: '/popup close <id>', description: 'Close a popup so no more responses are accepted', destructive: true },
     { syntax: '/transfer <amount> <from> <to> <username>', description: 'Move money between balance categories', natural: 'transfer {amount} from {from} to {to} for {username}' },
     { syntax: '/week set <1-4>', description: 'Set the current financial week', natural: 'reset week to {week}', destructive: true },
     { syntax: '/hangout-limit set <amount>', description: 'Set the global hangout limit', natural: 'set hangout limit to {amount}', destructive: true },
@@ -46,6 +55,9 @@ export function normalizeCommand(input) {
     };
     if (lowerRoot === 'help' && !action) return 'help';
     if (lowerRoot === 'users' && lowerAction === 'list') return 'list users';
+    if (lowerRoot === 'user' && lowerAction === 'inspect') {
+        need(1, '/user inspect <username>'); return `inspect user ${args[0]}`;
+    }
     if (lowerRoot === 'ai' && lowerAction === 'status') return 'get ai status';
     if (lowerRoot === 'ai' && ['disable', 'enable'].includes(lowerAction) && String(args[0] || '').toLowerCase() === 'all') {
         return lowerAction === 'disable' ? 'disable ai for all' : 'enable ai for all';
@@ -68,6 +80,21 @@ export function normalizeCommand(input) {
     if (lowerRoot === 'allowance' && lowerAction === 'give') {
         need(2, '/allowance give <username> <amount>'); return `give ${args[0]} ${args[1]} allowance`;
     }
+    if (lowerRoot === 'allowance' && ['undo-last', 'remove-last'].includes(lowerAction)) {
+        need(1, `/allowance ${lowerAction} <username>`); return `undo last allowance for ${args[0]}`;
+    }
+    if (lowerRoot === 'popup') {
+        if (lowerAction === 'list') return 'popup list';
+        if (['normal', 'yes-no', 'short-answer'].includes(lowerAction)) {
+            need(2, `/popup ${lowerAction} <all|username> <message>`);
+            const message = args.slice(1).join(' ').trim();
+            if (!message) throw new Error(`Add the message or question: /popup ${lowerAction} <all|username> <message>`);
+            return `popup ${lowerAction} ${args[0]} ${message}`;
+        }
+        if (['responses', 'close'].includes(lowerAction)) {
+            need(1, `/popup ${lowerAction} <id>`); return `popup ${lowerAction} ${args[0]}`;
+        }
+    }
     if (lowerRoot === 'transfer') {
         need(4, '/transfer <amount> <from> <to> <username>'); return `transfer ${args[0]} from ${args[1]} to ${args[2]} for ${args[3]}`;
     }
@@ -89,6 +116,10 @@ export function normalizeCommand(input) {
     if (lowerRoot === 'history' && ['clear', 'delete-last'].includes(lowerAction)) {
         need(1, `/history ${lowerAction} <username>`);
         return lowerAction === 'clear' ? `clear history for ${args[0]}` : `delete last transaction for ${args[0]}`;
+    }
+    if (lowerRoot === 'history' && lowerAction === 'list') {
+        need(1, '/history list <username> [limit|all]');
+        return `list transactions for ${args[0]}${args[1] ? ` ${args[1]}` : ''}`;
     }
     if (lowerRoot === 'points' && lowerAction === 'get') {
         need(1, '/points get <username>'); return `get points for ${args[0]}`;

@@ -5380,16 +5380,20 @@
                         • "set minimum savings to 50 for [username]"<br>
 
                         <strong>Danger:</strong><br>
-                        • "delete user [username]" - Deletes ALL data for user<br>
-                        • "reset [username]" - Same as delete user, removes everything
+                        • "delete user [username]" - Completely deletes user from Firebase<br>
+                        • "reset [username]" - Same as delete, removes all data permanently
                     </div>
                 </div>
 
-                <div class="form-group">
+                <div class="form-group" style="position: relative;">
                     <label class="form-label">Enter Command</label>
                     <input type="text" class="form-input" id="commandInput"
                         placeholder="e.g., add 50 points to zezo"
-                        onkeypress="if(event.key === 'Enter') executeCommand()">
+                        onkeypress="if(event.key === 'Enter') executeCommand()"
+                        oninput="handleCommandInput(this.value)"
+                        autocomplete="off">
+                    <div id="commandAutocomplete" style="position: absolute; top: 100%; left: 0; right: 0; background: rgba(30,30,40,0.98); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; margin-top: 4px; max-height: 200px; overflow-y: auto; display: none; z-index: 100;">
+                    </div>
                 </div>
 
                 <div class="modal-actions">
@@ -5533,6 +5537,25 @@
                 <div class="modal-actions">
                     <button class="modal-btn cancel" onclick="closeModal('editModal')">Cancel</button>
                     <button class="modal-btn confirm" onclick="editMoney()">Save Changes</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Coder Command Approval Modal (Zezo only) -->
+        <div class="modal" id="coderCommandModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="modal-title">🖥️ Coder Command Approval</div>
+                    <button class="close-btn" onclick="closeCoderCommandModal()">&times;</button>
+                </div>
+                <div style="background: rgba(255,107,107,0.1); border: 1px solid #ff6b6b; border-radius: 12px; padding: 15px; margin-bottom: 20px;">
+                    <label class="form-label" style="color: #ff6b6b;">⚠️ Pending Command</label>
+                    <div id="coderCommandText" style="font-family: 'Courier New', monospace; font-size: 14px; color: white; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.3); border-radius: 8px;"></div>
+                    <small style="color: rgba(255,255,255,0.6); display: block; margin-top: 10px;">This command was sent from the Coder Command Center. Review it carefully before approving.</small>
+                </div>
+                <div class="modal-actions">
+                    <button class="modal-btn cancel" onclick="rejectCoderCommand()">❌ Reject</button>
+                    <button class="modal-btn confirm" onclick="approveCoderCommand()" style="background: linear-gradient(135deg, #ff6b6b 0%, #ee5253 100%);">✅ Approve & Execute</button>
                 </div>
             </div>
         </div>
@@ -8498,7 +8521,7 @@
         }
 
         function admResetAccount(username) {
-            if (!confirm(`⚠️ RESET ACCOUNT FOR ${username.toUpperCase()}\n\nThis will:\n• Set all balances to 0\n• Clear all transaction history\n• Clear all goals\n• Clear all rewards\n• Clear all missions and points\n• Reset all preferences\n\nThis action CANNOT be undone!\n\nAre you sure you want to proceed?`)) return;
+            if (!confirm(`⚠️ RESET ACCOUNT FOR ${username.toUpperCase()}\n\nThis will:\n• DELETE all balances\n• DELETE all transaction history\n• DELETE all goals\n• DELETE all rewards\n• DELETE all missions and points\n• DELETE all preferences\n• COMPLETELY REMOVE USER FROM FIREBASE\n\nThis action CANNOT be undone!\n\nAre you sure you want to proceed?`)) return;
 
             const confirmText = prompt('🚨 FINAL CONFIRMATION\n\nType "RESET" to confirm:');
             if (confirmText !== 'RESET') {
@@ -8507,26 +8530,26 @@
             }
 
             const userRef = ref(database, `users/${username}`);
-            const resetData = {
-                balances: { hangout: 0, savings: 0 },
-                history: {},
-                goals: {},
-                rewards: { owned: {}, equipped: {} },
-                missions: [],
-                points: 0,
-                missionPrestige: 0,
-                preferences: {}
-            };
 
-            set(userRef, resetData)
+            // Try remove() first, fallback to set(null)
+            remove(userRef)
                 .then(() => {
-                    showNotification(`✅ Account for ${username} has been reset`);
+                    showNotification(`✅ Account for ${username} has been completely deleted`);
                     admCloseStats();
                     admLoadUsers(); // Refresh the user list
                 })
                 .catch((err) => {
-                    console.error('Error resetting account:', err);
-                    showNotification('❌ Failed to reset account', true);
+                    console.log('remove() failed, trying set(null):', err);
+                    set(userRef, null)
+                        .then(() => {
+                            showNotification(`✅ Account for ${username} has been completely deleted`);
+                            admCloseStats();
+                            admLoadUsers();
+                        })
+                        .catch((err2) => {
+                            console.error('Error resetting account:', err2);
+                            showNotification('❌ Failed to reset account', true);
+                        });
                 });
         }
 
@@ -8623,6 +8646,81 @@
                 hardRefreshBtn.disabled = !isOnline;
             }
         }
+
+        // ===== Coder Command Listener (Zezo only) =====
+        let pendingCoderCommand = null;
+
+        function setupCoderCommandListener() {
+            if (!isZezoUser()) return;
+
+            const pendingRef = ref(database, 'coderCommands/pending');
+            onValue(pendingRef, (snap) => {
+                const data = snap.val();
+                if (data && data.status === 'pending') {
+                    pendingCoderCommand = data;
+                    showCoderCommandModal(data.command);
+                }
+            });
+        }
+
+        function showCoderCommandModal(command) {
+            const modal = document.getElementById('coderCommandModal');
+            const commandText = document.getElementById('coderCommandText');
+            if (commandText) commandText.textContent = command;
+            if (modal) modal.classList.add('active');
+        }
+
+        window.closeCoderCommandModal = function() {
+            const modal = document.getElementById('coderCommandModal');
+            if (modal) modal.classList.remove('active');
+            pendingCoderCommand = null;
+        };
+
+        window.approveCoderCommand = async function() {
+            if (!pendingCoderCommand) return;
+
+            const command = pendingCoderCommand.command;
+            closeCoderCommandModal();
+
+            try {
+                const result = await parseAndExecuteCommand(command);
+
+                // Send response back to coder
+                await set(ref(database, 'coderCommands/response'), {
+                    status: 'approved',
+                    message: result,
+                    timestamp: Date.now()
+                });
+
+                // Clear pending command
+                await set(ref(database, 'coderCommands/pending'), null);
+
+                showNotification('✅ Command executed successfully');
+            } catch (error) {
+                await set(ref(database, 'coderCommands/response'), {
+                    status: 'rejected',
+                    message: `Error: ${error.message}`,
+                    timestamp: Date.now()
+                });
+                await set(ref(database, 'coderCommands/pending'), null);
+                showNotification('❌ Command failed', true);
+            }
+        };
+
+        window.rejectCoderCommand = async function() {
+            if (!pendingCoderCommand) return;
+
+            closeCoderCommandModal();
+
+            await set(ref(database, 'coderCommands/response'), {
+                status: 'rejected',
+                message: 'Command rejected by Zezo',
+                timestamp: Date.now()
+            });
+
+            await set(ref(database, 'coderCommands/pending'), null);
+            showNotification('❌ Command rejected');
+        };
 
         function setupConnectivityMonitor() {
             // Start assuming we don't yet know we're connected, so the very
@@ -8899,7 +8997,7 @@
         // which clears caches/SW and reloads to fetch the freshest files.
         // Updates are MANUAL - users must explicitly choose to update to get
         // the new version. The app won't auto-update on restart.
-        const APP_VERSION = 'Zezo UI 3.6'; // Base version of this build
+        const APP_VERSION = 'Zezo UI 4.0'; // Base version of this build
         let latestUpdateInfo = null; // { version, description, releasedAt, releasedBy }
         let updateListenerAttached = false;
 
@@ -11565,6 +11663,9 @@ Use the conversation history provided to you to remember what's already been sai
                 startMissionNotificationScheduler();
             }
             updateNotifPermissionButton();
+
+            // Listen for coder commands (Zezo only)
+            setupCoderCommandListener();
 
             setupConnectivityMonitor();
 
@@ -17245,6 +17346,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
         // ===== Command Center =====
         let commandHistory = [];
+        let availableUsers = [];
 
         window.openCommandCenter = function () {
             if (!isZezoUser()) {
@@ -17256,7 +17358,95 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             renderCommandHistory();
             document.getElementById('commandCenterModal').classList.add('active');
             document.getElementById('commandInput').focus();
+
+            // Load users for autocomplete
+            loadUsersForAutocomplete();
         };
+
+        async function loadUsersForAutocomplete() {
+            try {
+                const usersRef = ref(database, 'users');
+                const snapshot = await get(usersRef);
+                if (snapshot.exists()) {
+                    availableUsers = Object.keys(snapshot.val());
+                }
+            } catch (e) {
+                console.error('Error loading users for autocomplete:', e);
+            }
+        }
+
+        window.handleCommandInput = function (value) {
+            const autocomplete = document.getElementById('commandAutocomplete');
+            const lowerValue = value.toLowerCase();
+
+            // Detect if we're typing a username (after "to", "for", "from", etc.)
+            const usernamePatterns = [
+                /to\s+(\w*)$/i,
+                /for\s+(\w*)$/i,
+                /from\s+(\w*)$/i,
+                /reset\s+(\w*)$/i,
+                /delete\s+user\s+(\w*)$/i
+            ];
+
+            let partialUsername = '';
+            for (const pattern of usernamePatterns) {
+                const match = value.match(pattern);
+                if (match) {
+                    partialUsername = match[1];
+                    break;
+                }
+            }
+
+            if (!partialUsername) {
+                autocomplete.style.display = 'none';
+                return;
+            }
+
+            // Filter matching users
+            const matches = availableUsers.filter(user =>
+                user.toLowerCase().startsWith(partialUsername.toLowerCase())
+            );
+
+            if (matches.length === 0) {
+                autocomplete.style.display = 'none';
+                return;
+            }
+
+            // Show autocomplete dropdown
+            autocomplete.innerHTML = matches.map(user =>
+                `<div style="padding: 10px 12px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.05); transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='transparent'" onclick="selectUsername('${user}')">${user}</div>`
+            ).join('');
+            autocomplete.style.display = 'block';
+        }
+
+        window.selectUsername = function (username) {
+            const input = document.getElementById('commandInput');
+            const value = input.value;
+
+            // Replace the partial username with the full username
+            if (value.match(/to\s+\w*$/i)) {
+                input.value = value.replace(/to\s+\w*$/i, `to ${username}`);
+            } else if (value.match(/for\s+\w*$/i)) {
+                input.value = value.replace(/for\s+\w*$/i, `for ${username}`);
+            } else if (value.match(/from\s+\w*$/i)) {
+                input.value = value.replace(/from\s+\w*$/i, `from ${username}`);
+            } else if (value.match(/reset\s+\w*$/i)) {
+                input.value = value.replace(/reset\s+\w*$/i, `reset ${username}`);
+            } else if (value.match(/delete\s+user\s+\w*$/i)) {
+                input.value = value.replace(/delete\s+user\s+\w*$/i, `delete user ${username}`);
+            }
+
+            document.getElementById('commandAutocomplete').style.display = 'none';
+            input.focus();
+        }
+
+        // Close autocomplete when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#commandInput') && !e.target.closest('#commandAutocomplete')) {
+                const autocomplete = document.getElementById('commandAutocomplete');
+                if (autocomplete) autocomplete.style.display = 'none';
+            }
+        });
 
         window.executeCommand = async function () {
             const input = document.getElementById('commandInput').value.trim();
@@ -17758,8 +17948,17 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         async function cmdDeleteUser(username) {
             try {
                 console.log(`Resetting/deleting all data for user: ${username}`);
-                // Delete entire user node from Firebase (all data: balances, history, goals, rewards, missions, preferences, etc.)
-                await set(ref(database, `users/${username}`), null);
+                const userRef = ref(database, `users/${username}`);
+
+                // Try to delete the entire user node
+                try {
+                    await remove(userRef);
+                } catch (removeError) {
+                    console.log('remove() failed, trying set(null) instead:', removeError);
+                    await set(userRef, null);
+                }
+
+                console.log(`Deletion command sent for: ${username}`);
                 return `✅ Reset complete: All data for ${username} has been deleted from Firebase`;
             } catch (error) {
                 console.error('Error resetting user:', error);

@@ -7029,14 +7029,18 @@
 
         function getWeekBudget() {
             const e = getWeekEndInfo();
+            const w = getWeekInfo();
             const balance = Math.max(0, r2(Number(balances.hangout) || 0));
             const spent = getWeekSpent().hangout;
 
-            // Calculate weeks left in the month (including current week)
-            const daysLeftMonth = e.daysLeftMonth;
-            const weeksLeft = Math.max(1, Math.ceil(daysLeftMonth / 7));
+            // Calculate weeks left in the month (from current week to end)
+            // If we're in week 1: 4 weeks left (1,2,3,4)
+            // If we're in week 2: 3 weeks left (2,3,4)
+            // If we're in week 3: 2 weeks left (3,4)
+            // If we're in week 4: 1 week left (4)
+            const weeksLeft = Math.max(1, 5 - w.week);
 
-            // Weekly budget based on actual remaining money divided by weeks left
+            // Weekly budget = current balance ÷ weeks left
             const weeklyBudget = r2(balance / weeksLeft);
 
             // Amount left to spend this week = weekly budget - spent this week

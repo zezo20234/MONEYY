@@ -1,0 +1,113 @@
+// Shared slash-command reference and normalization for the browser and CLI.
+// Each entry maps to a command the main app's executor actually supports.
+export const COMMAND_CATALOG = [
+    { syntax: '/help', description: 'Show this command list', natural: 'help' },
+    { syntax: '/users list', description: 'List account names', natural: 'list users' },
+    { syntax: '/ai status', description: 'Read the global AI switch status', natural: 'get ai status' },
+    { syntax: '/ai disable all', description: 'Turn off AI features for every app user', natural: 'disable ai for all', destructive: true },
+    { syntax: '/ai enable all', description: 'Turn AI features back on for every app user', natural: 'enable ai for all', destructive: true },
+    { syntax: '/user delete <username>', description: 'Delete a user and all their app data', natural: 'delete user {username}', destructive: true },
+    { syntax: '/user reset <username>', description: 'Reset a user by deleting all their app data', natural: 'reset {username}', destructive: true },
+    { syntax: '/balance get <username>', description: 'Read hangout and savings balances', natural: 'get balance for {username}' },
+    { syntax: '/balance set <category> <username> <amount>', description: 'Set hangout or savings balance', natural: 'set {category} for {username} to {amount}', destructive: true },
+    { syntax: '/balance add <amount> <category> <username>', description: 'Add to hangout or savings', natural: 'add {amount} to {category} for {username}' },
+    { syntax: '/balance subtract <amount> <category> <username>', description: 'Subtract from hangout or savings', natural: 'subtract {amount} from {category} for {username}', destructive: true },
+    { syntax: '/save <amount>', description: "Add to Zezo's savings", natural: 'save {amount}' },
+    { syntax: '/allowance give <username> <amount>', description: 'Add allowance to hangout balance', natural: 'give {username} {amount} allowance' },
+    { syntax: '/transfer <amount> <from> <to> <username>', description: 'Move money between balance categories', natural: 'transfer {amount} from {from} to {to} for {username}' },
+    { syntax: '/week set <1-4>', description: 'Set the current financial week', natural: 'reset week to {week}', destructive: true },
+    { syntax: '/hangout-limit set <amount>', description: 'Set the global hangout limit', natural: 'set hangout limit to {amount}', destructive: true },
+    { syntax: '/goal add <name> <target> <username>', description: 'Add a savings goal for a user', natural: 'add goal {name} with target {amount} for {username}' },
+    { syntax: '/goal delete <name> <username>', description: 'Delete a savings goal', natural: 'delete goal {name} for {username}', destructive: true },
+    { syntax: '/history clear <username>', description: 'Delete all transaction history', natural: 'clear history for {username}', destructive: true },
+    { syntax: '/history delete-last <username>', description: 'Delete the most recent transaction', natural: 'delete last transaction for {username}', destructive: true },
+    { syntax: '/points get <username>', description: 'Read earned points', natural: 'get points for {username}' },
+    { syntax: '/points add <amount> <username>', description: 'Add reward points', natural: 'add {amount} points to {username}' },
+    { syntax: '/points remove <amount> <username>', description: 'Remove reward points', natural: 'remove {amount} points from {username}', destructive: true },
+    { syntax: '/minimum-savings set <amount> <username>', description: "Set a user's minimum savings", natural: 'set minimum savings to {amount} for {username}', destructive: true }
+];
+
+const words = (value) => String(value || '').trim().split(/\s+/).filter(Boolean);
+
+function quoteGoalName(parts) {
+    if (parts.length < 1) throw new Error('Add a goal name.');
+    return parts.join(' ');
+}
+
+// Convert slash forms into the natural-language grammar already executed by index.html.
+export function normalizeCommand(input) {
+    const text = String(input || '').trim();
+    if (!text.startsWith('/')) return text;
+    const [root, action, ...args] = words(text.slice(1));
+    const lowerRoot = (root || '').toLowerCase();
+    const lowerAction = (action || '').toLowerCase();
+    const need = (count, usage) => {
+        if (args.length < count) throw new Error(`Usage: ${usage}`);
+    };
+    if (lowerRoot === 'help' && !action) return 'help';
+    if (lowerRoot === 'users' && lowerAction === 'list') return 'list users';
+    if (lowerRoot === 'ai' && lowerAction === 'status') return 'get ai status';
+    if (lowerRoot === 'ai' && ['disable', 'enable'].includes(lowerAction) && String(args[0] || '').toLowerCase() === 'all') {
+        return lowerAction === 'disable' ? 'disable ai for all' : 'enable ai for all';
+    }
+    if (lowerRoot === 'user' && ['delete', 'reset'].includes(lowerAction)) {
+        need(1, `/user ${lowerAction} <username>`);
+        return lowerAction === 'delete' ? `delete user ${args[0]}` : `reset ${args[0]}`;
+    }
+    if (lowerRoot === 'balance' && lowerAction === 'get') {
+        need(1, '/balance get <username>'); return `get balance for ${args[0]}`;
+    }
+    if (lowerRoot === 'balance' && lowerAction === 'set') {
+        need(3, '/balance set <category> <username> <amount>'); return `set ${args[0]} for ${args[1]} to ${args[2]}`;
+    }
+    if (lowerRoot === 'balance' && ['add', 'subtract'].includes(lowerAction)) {
+        need(3, `/balance ${lowerAction} <amount> <category> <username>`);
+        return lowerAction === 'add' ? `add ${args[0]} to ${args[1]} for ${args[2]}` : `subtract ${args[0]} from ${args[1]} for ${args[2]}`;
+    }
+    if (lowerRoot === 'save') { need(1, '/save <amount>'); return `save ${args[0]}`; }
+    if (lowerRoot === 'allowance' && lowerAction === 'give') {
+        need(2, '/allowance give <username> <amount>'); return `give ${args[0]} ${args[1]} allowance`;
+    }
+    if (lowerRoot === 'transfer') {
+        need(4, '/transfer <amount> <from> <to> <username>'); return `transfer ${args[0]} from ${args[1]} to ${args[2]} for ${args[3]}`;
+    }
+    if (lowerRoot === 'week' && lowerAction === 'set') {
+        need(1, '/week set <1-4>'); return `reset week to ${args[0]}`;
+    }
+    if (lowerRoot === 'hangout-limit' && lowerAction === 'set') {
+        need(1, '/hangout-limit set <amount>'); return `set hangout limit to ${args[0]}`;
+    }
+    if (lowerRoot === 'goal' && lowerAction === 'add') {
+        need(3, '/goal add <name...> <target> <username>');
+        const username = args.at(-1), amount = args.at(-2), name = quoteGoalName(args.slice(0, -2));
+        return `add goal ${name} with target ${amount} for ${username}`;
+    }
+    if (lowerRoot === 'goal' && lowerAction === 'delete') {
+        need(2, '/goal delete <name...> <username>');
+        const username = args.at(-1), name = quoteGoalName(args.slice(0, -1)); return `delete goal ${name} for ${username}`;
+    }
+    if (lowerRoot === 'history' && ['clear', 'delete-last'].includes(lowerAction)) {
+        need(1, `/history ${lowerAction} <username>`);
+        return lowerAction === 'clear' ? `clear history for ${args[0]}` : `delete last transaction for ${args[0]}`;
+    }
+    if (lowerRoot === 'points' && lowerAction === 'get') {
+        need(1, '/points get <username>'); return `get points for ${args[0]}`;
+    }
+    if (lowerRoot === 'points' && ['add', 'remove'].includes(lowerAction)) {
+        need(2, `/points ${lowerAction} <amount> <username>`);
+        return lowerAction === 'add' ? `add ${args[0]} points to ${args[1]}` : `remove ${args[0]} points from ${args[1]}`;
+    }
+    if (lowerRoot === 'minimum-savings' && lowerAction === 'set') {
+        need(2, '/minimum-savings set <amount> <username>'); return `set minimum savings to ${args[0]} for ${args[1]}`;
+    }
+    throw new Error(`Unknown slash command: /${[root, action].filter(Boolean).join(' ')}`);
+}
+
+export function getCommandSuggestions(input) {
+    const query = String(input || '').trim().toLowerCase();
+    return COMMAND_CATALOG.filter((item) => item.syntax.toLowerCase().startsWith(query));
+}
+
+export function formatCommandHelp() {
+    return COMMAND_CATALOG.map((item) => `${item.syntax} — ${item.description}${item.destructive ? ' [approval required]' : ''}`).join('\n');
+}

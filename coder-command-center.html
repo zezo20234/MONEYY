@@ -85,6 +85,39 @@
             color: #0a0;
         }
 
+        .suggestions {
+            display: none;
+            background: #101610;
+            border: 1px solid #0a0;
+            border-radius: 8px;
+            margin: -4px 0 10px;
+            max-height: 260px;
+            overflow-y: auto;
+        }
+
+        .suggestions.open { display: block; }
+
+        .suggestion {
+            width: 100%;
+            display: flex;
+            gap: 14px;
+            justify-content: space-between;
+            align-items: center;
+            padding: 9px 12px;
+            border: 0;
+            border-bottom: 1px solid #173117;
+            background: transparent;
+            color: #0f0;
+            text-align: left;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .suggestion:hover, .suggestion.active { background: #183018; }
+        .suggestion code { color: #0ff; white-space: nowrap; }
+        .suggestion span { color: #9c9; font-size: 11px; }
+        .help-note { color: #9c9; margin-bottom: 10px; }
+
         .btn {
             background: #0f0;
             color: #000;
@@ -187,8 +220,9 @@
 
         <div>
             <input type="text" class="command-input" id="commandInput"
-                placeholder="Enter command (e.g., delete user Asser, set balance hangout for Asser to 100)"
-                onkeypress="if(event.key === 'Enter') executeCommand()">
+                placeholder="Type / to browse commands (e.g. /balance get Zezo)"
+                autocomplete="off" aria-autocomplete="list" aria-controls="commandSuggestions">
+            <div class="suggestions" id="commandSuggestions" role="listbox"></div>
         </div>
 
         <div>
@@ -202,45 +236,15 @@
 
         <div class="commands-help">
             <h3>📋 Available Commands</h3>
-
-            <div class="category">👤 User Management</div>
-            <code>delete user [username]</code> - Completely delete user from Firebase<br>
-            <code>reset [username]</code> - Same as delete user<br>
-            <code>list users</code> - List all users in Firebase<br>
-
-            <div class="category">💰 Balance Management</div>
-            <code>save [amount]</code> - Quick add to Zezo's savings<br>
-            <code>set [hangout|savings] for [username] to [amount]</code> - Set balance<br>
-            <code>add [amount] to [hangout|savings] for [username]</code> - Add to balance<br>
-            <code>subtract [amount] from [hangout|savings] for [username]</code> - Subtract from balance<br>
-            <code>get balance for [username]</code> - Get user's balance<br>
-
-            <div class="category">🎁 Allowance & Transfers</div>
-            <code>give [username] [amount] allowance</code> - Give allowance<br>
-            <code>transfer [amount] from [hangout|savings] to [hangout|savings] for [username]</code> - Transfer<br>
-
-            <div class="category">🎯 Goals</div>
-            <code>add goal [name] with target [amount] for [username]</code> - Add goal<br>
-            <code>delete goal [name] for [username]</code> - Delete goal<br>
-
-            <div class="category">📊 Points</div>
-            <code>add [amount] points to [username]</code> - Add points<br>
-            <code>remove [amount] points from [username]</code> - Remove points<br>
-            <code>get points for [username]</code> - Get points<br>
-
-            <div class="category">🗑️ Data Management</div>
-            <code>clear history for [username]</code> - Clear transaction history<br>
-            <code>delete last transaction for [username]</code> - Delete last transaction<br>
-
-            <div class="category">⚙️ Settings</div>
-            <code>set minimum savings to [amount] for [username]</code> - Set minimum savings<br>
-            <code>set hangout limit to [amount]</code> - Set hangout limit<br>
+            <div class="help-note">Type <code>/</code> and start typing to filter. Use ↑/↓ and Enter to choose. Every request still waits for approval in the main app.</div>
+            <div id="commandHelpList"></div>
         </div>
     </div>
 
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
         import { getDatabase, ref, set, get, push, onValue } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+        import { COMMAND_CATALOG, getCommandSuggestions, normalizeCommand } from './command-catalog.js';
 
         const firebaseConfig = {
             apiKey: "AIzaSyCugS0qHKstGZArd5vEBzm-DaLZAIDugo",
@@ -258,6 +262,86 @@
         const statusEl = document.getElementById('connectionStatus');
         const outputEl = document.getElementById('output');
         const commandInput = document.getElementById('commandInput');
+        const suggestionsEl = document.getElementById('commandSuggestions');
+        let activeSuggestion = -1;
+        let lastResponseId = null;
+
+        function safeCommandText(command) {
+            return command.replace(/<[^>]+>/g, '').trimEnd() + ' ';
+        }
+
+        function renderCommandHelp() {
+            const help = document.getElementById('commandHelpList');
+            help.innerHTML = COMMAND_CATALOG.map((item) => {
+                const row = document.createElement('div');
+                row.className = 'help-row';
+                const code = document.createElement('code');
+                code.textContent = item.syntax;
+                const description = document.createElement('span');
+                description.textContent = ` — ${item.description}${item.destructive ? ' (approval required)' : ''}`;
+                row.append(code, description, document.createElement('br'));
+                return row.outerHTML;
+            }).join('');
+        }
+
+        function renderSuggestions() {
+            const matches = getCommandSuggestions(commandInput.value);
+            suggestionsEl.replaceChildren();
+            activeSuggestion = -1;
+            if (!commandInput.value.trim().startsWith('/') || !matches.length) {
+                suggestionsEl.classList.remove('open');
+                return;
+            }
+            matches.forEach((item, index) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'suggestion';
+                button.setAttribute('role', 'option');
+                button.dataset.index = String(index);
+                const code = document.createElement('code');
+                code.textContent = item.syntax;
+                const description = document.createElement('span');
+                description.textContent = item.description + (item.destructive ? ' · approval required' : '');
+                button.append(code, description);
+                button.addEventListener('mousedown', (event) => event.preventDefault());
+                button.addEventListener('click', () => selectSuggestion(index, matches));
+                suggestionsEl.appendChild(button);
+            });
+            suggestionsEl.classList.add('open');
+        }
+
+        function selectSuggestion(index, matches = getCommandSuggestions(commandInput.value)) {
+            const item = matches[index];
+            if (!item) return;
+            commandInput.value = safeCommandText(item.syntax);
+            commandInput.focus();
+            renderSuggestions();
+        }
+
+        commandInput.addEventListener('input', renderSuggestions);
+        commandInput.addEventListener('keydown', (event) => {
+            const items = [...suggestionsEl.querySelectorAll('.suggestion')];
+            if (event.key === 'ArrowDown' && items.length) {
+                event.preventDefault(); activeSuggestion = (activeSuggestion + 1) % items.length;
+            } else if (event.key === 'ArrowUp' && items.length) {
+                event.preventDefault(); activeSuggestion = (activeSuggestion - 1 + items.length) % items.length;
+            } else if (event.key === 'Tab' && items.length) {
+                event.preventDefault(); selectSuggestion(activeSuggestion < 0 ? 0 : activeSuggestion);
+                return;
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                if (activeSuggestion >= 0 && suggestionsEl.classList.contains('open')) selectSuggestion(activeSuggestion);
+                else executeCommand();
+                return;
+            } else if (event.key === 'Escape') {
+                suggestionsEl.classList.remove('open'); return;
+            } else return;
+            items.forEach((item, index) => item.classList.toggle('active', index === activeSuggestion));
+        });
+        document.addEventListener('click', (event) => {
+            if (!suggestionsEl.contains(event.target) && event.target !== commandInput) suggestionsEl.classList.remove('open');
+        });
+        renderCommandHelp();
 
         // Check connection
         const connectedRef = ref(database, '.info/connected');
@@ -274,11 +358,10 @@
         // Listen for command responses
         onValue(ref(database, 'coderCommands/response'), (snap) => {
             const data = snap.val();
-            if (data) {
+            if (data && data.requestId !== lastResponseId) {
+                lastResponseId = data.requestId || `${data.timestamp}:${data.status}:${data.message}`;
                 addOutput(data.status === 'approved' ? 'success' : 'error',
                     `Command ${data.status}: ${data.message}`);
-                // Clear the response after reading
-                set(ref(database, 'coderCommands/response'), null);
             }
         });
 
@@ -292,11 +375,14 @@
         }
 
         window.executeCommand = async function() {
-            const command = commandInput.value.trim();
-            if (!command) {
+            const rawCommand = commandInput.value.trim();
+            if (!rawCommand) {
                 addOutput('error', 'Please enter a command');
                 return;
             }
+            let command;
+            try { command = normalizeCommand(rawCommand); }
+            catch (error) { addOutput('error', error.message); return; }
 
             addOutput('pending', `Sending command: ${command}`);
             addOutput('info', 'Waiting for Zezo approval...');
@@ -304,13 +390,19 @@
             try {
                 // Send command to Firebase for approval
                 const commandRef = ref(database, 'coderCommands/pending');
+                const existing = await get(commandRef);
+                if (existing.exists() && existing.val().status === 'pending') {
+                    throw new Error('Another command is already waiting for approval. Let it finish first.');
+                }
                 await set(commandRef, {
                     command: command,
+                    requestId: globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
                     timestamp: Date.now(),
                     status: 'pending'
                 });
 
                 addOutput('info', 'Command sent to Zezo for approval');
+                suggestionsEl.classList.remove('open');
                 commandInput.value = '';
             } catch (error) {
                 addOutput('error', `Failed to send command: ${error.message}`);

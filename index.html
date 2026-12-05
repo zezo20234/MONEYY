@@ -5264,31 +5264,9 @@
                     <input type="range" class="slider" id="savingsSlider" min="0" max="120" step="0.01" value="25"
                         oninput="updateAllowanceSplit()">
                 </div>
-                <div class="form-group" style="margin-bottom: 8px;">
-                    <div class="mission-notify-row">
-                        <input type="checkbox" id="missionNotifyCheck" checked onchange="toggleMissionNotifyOptions()">
-                        <label for="missionNotifyCheck">🔔 Send me reminders for this mission</label>
-                    </div>
-                    <div class="mission-notify-options" id="missionNotifyOptions">
-                        <div class="form-group">
-                            <label class="form-label">Reminders per day</label>
-                            <input type="number" class="form-input" id="missionNotifyCount" min="1" max="10" value="3">
-                        </div>
-                        <div class="mission-notify-options-row">
-                            <div class="form-group">
-                                <label class="form-label">From</label>
-                                <input type="time" class="form-input" id="missionNotifyFrom" value="14:00">
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label">To</label>
-                                <input type="time" class="form-input" id="missionNotifyTo" value="20:00">
-                            </div>
-                        </div>
-                    </div>
-                </div>
                 <div class="modal-actions">
-                    <button class="modal-btn cancel" onclick="closeModal('addMissionModal')">Cancel</button>
-                    <button class="modal-btn confirm" onclick="saveMission()">Add Mission</button>
+                    <button class="modal-btn cancel" onclick="closeModal('allowanceModal')">Cancel</button>
+                    <button class="modal-btn confirm" onclick="addAllowance()">Add Allowance</button>
                 </div>
             </div>
         </div>
@@ -6674,6 +6652,7 @@
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
         import { getDatabase, ref, set, get, update, onValue, push, remove, query, orderByChild, equalTo, runTransaction, goOnline } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+        import { normalizeCommand, formatCommandHelp } from './command-catalog.js';
 
         const firebaseConfig = {
             apiKey: "AIzaSyCugS0qHKstGZArd5vEBzm-DaLZAIDugo",
@@ -6688,6 +6667,7 @@
 
         const app = initializeApp(firebaseConfig);
         const database = getDatabase(app);
+        let globalAIDisabled = false;
 
         // ===== Custom theme colors (Settings > Appearance) =====
         const THEME_STORAGE = 'mm_theme_colors';
@@ -8682,6 +8662,7 @@
             if (!pendingCoderCommand) return;
 
             const command = pendingCoderCommand.command;
+            const requestId = pendingCoderCommand.requestId || null;
             closeCoderCommandModal();
 
             console.log('Executing approved command:', command);
@@ -8695,6 +8676,7 @@
                 // Send response back to coder
                 const failed = String(result).startsWith('❌');
                 await set(ref(database, 'coderCommands/response'), {
+                    requestId,
                     status: failed ? 'rejected' : 'approved',
                     message: result,
                     timestamp: Date.now()
@@ -8707,6 +8689,7 @@
             } catch (error) {
                 console.error('Command execution error:', error);
                 await set(ref(database, 'coderCommands/response'), {
+                    requestId,
                     status: 'rejected',
                     message: `Error: ${error.message}`,
                     timestamp: Date.now()
@@ -8719,9 +8702,11 @@
         window.rejectCoderCommand = async function() {
             if (!pendingCoderCommand) return;
 
+            const requestId = pendingCoderCommand.requestId || null;
             closeCoderCommandModal();
 
             await set(ref(database, 'coderCommands/response'), {
+                requestId,
                 status: 'rejected',
                 message: 'Command rejected by Zezo',
                 timestamp: Date.now()
@@ -10116,6 +10101,7 @@ Rules:
 
         // Call the Vercel proxy (holds shared API key)
         async function callProxy(provider, messages, model = null) {
+            if (globalAIDisabled) throw new Error('AI is disabled for everyone by the app administrator.');
             const url = PROXY_API_BASE;
 
             const res = await fetch(url, {
@@ -10141,6 +10127,7 @@ Rules:
         // or already an array of { role, content } OpenAI-style messages.
         // `systemInstruction` is optional text sent as the system message.
         async function callGroq(modelName, input, systemInstruction = null) {
+            if (globalAIDisabled) throw new Error('AI is disabled for everyone by the app administrator.');
             let messages;
             if (typeof input === 'string') {
                 messages = [{ role: 'user', content: input }];
@@ -10285,12 +10272,25 @@ Rules:
         }
 
         let workingGeminiModel = null; // set once we find a model that actually responds
+        onValue(ref(database, 'appSettings/aiDisabled'), (snap) => {
+            const disabled = snap.val() === true;
+            if (disabled === globalAIDisabled) return;
+            globalAIDisabled = disabled;
+            if (disabled) {
+                workingGroqModel = null;
+                workingGeminiModel = null;
+            } else {
+                if (window.initializeGroqAI) window.initializeGroqAI();
+                if (window.initializeGeminiAI) window.initializeGeminiAI();
+            }
+        });
 
         // Low-level call to the Gemini REST API (generateContent).
         // `input` can be a plain string (single-turn) or an array of
         // { role, content } (OpenAI-style, from our shared message building)
         // or { role, parts:[{text}] } (native Gemini shape).
         async function callGemini(modelName, input, systemInstruction = null) {
+            if (globalAIDisabled) throw new Error('AI is disabled for everyone by the app administrator.');
             let messages;
             if (typeof input === 'string') {
                 messages = [{ role: 'user', content: input }];
@@ -16034,6 +16034,7 @@ Be specific, mention actual amounts and categories. Be encouraging but honest. N
         // callGroq() since it needs an image_url content block, a low
         // temperature (accuracy over creativity), and its own model fallback list.
         async function callGroqVision(modelName, imageDataUrl, promptText) {
+            if (globalAIDisabled) throw new Error('AI is disabled for everyone by the app administrator.');
             const url = `${GROQ_API_BASE}/chat/completions`;
             const res = await fetch(url, {
                 method: "POST",
@@ -17503,7 +17504,13 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
         async function parseAndExecuteCommand(command) {
             console.log('parseAndExecuteCommand called with:', command);
-            const cmd = command; // keep username case (Firebase keys are case-sensitive); regexes use /i
+            const cmd = normalizeCommand(command); // keep username case; slash commands share the same executor
+            if (/^get\s+ai\s+status$/i.test(cmd)) return await cmdGetGlobalAIStatus();
+            if (/^disable\s+ai\s+for\s+all$/i.test(cmd)) return await cmdSetGlobalAI(false);
+            if (/^enable\s+ai\s+for\s+all$/i.test(cmd)) return await cmdSetGlobalAI(true);
+
+            if (/^help$/i.test(cmd)) return formatCommandHelp();
+            if (/^list\s+users$/i.test(cmd)) return await cmdListUsers();
 
             // Add points to user
             const pointsMatch = cmd.match(/add\s+(\d+)\s+points?\s+to\s+(\w+)/i);
@@ -17539,7 +17546,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
 
             // Add to balance
-            const addBalanceMatch = cmd.match(/add\s+(\d+)\s+to\s+(hangout|savings)\s+for\s+(\w+)/i);
+            const addBalanceMatch = cmd.match(/add\s+(\d+(?:\.\d+)?)\s+to\s+(hangout|savings)\s+for\s+(\w+)/i);
             if (addBalanceMatch) {
                 const amount = parseFloat(addBalanceMatch[1]);
                 const category = addBalanceMatch[2].toLowerCase();
@@ -17549,7 +17556,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
 
             // Subtract from balance
-            const subBalanceMatch = cmd.match(/subtract\s+(\d+)\s+from\s+(hangout|savings)\s+for\s+(\w+)/i);
+            const subBalanceMatch = cmd.match(/subtract\s+(\d+(?:\.\d+)?)\s+from\s+(hangout|savings)\s+for\s+(\w+)/i);
             if (subBalanceMatch) {
                 const amount = parseFloat(subBalanceMatch[1]);
                 const category = subBalanceMatch[2].toLowerCase();
@@ -17660,6 +17667,37 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
         // Wrapper to make parseAndExecuteCommand accessible for coder command approval
         window.parseAndExecuteCommandWrapper = parseAndExecuteCommand;
+
+        async function cmdListUsers() {
+            try {
+                const base = String(database.app.options.databaseURL).replace(/\/$/, '');
+                const response = await fetch(`${base}/users.json?shallow=true`);
+                if (!response.ok) throw new Error(`Firebase returned ${response.status}`);
+                const users = await response.json();
+                const names = Object.keys(users || {}).sort((a, b) => a.localeCompare(b));
+                return names.length ? `✅ Users (${names.length}): ${names.join(', ')}` : '✅ No users found';
+            } catch (error) {
+                return `❌ Failed to list users: ${error.message}`;
+            }
+        }
+
+        async function cmdGetGlobalAIStatus() {
+            try {
+                const snap = await get(ref(database, 'appSettings/aiDisabled'));
+                return snap.val() === true ? '✅ AI is disabled for everyone' : '✅ AI is enabled for everyone';
+            } catch (error) {
+                return `❌ Failed to read AI status: ${error.message}`;
+            }
+        }
+
+        async function cmdSetGlobalAI(enabled) {
+            try {
+                await set(ref(database, 'appSettings/aiDisabled'), !enabled);
+                return `✅ AI has been ${enabled ? 'enabled' : 'disabled'} for everyone`;
+            } catch (error) {
+                return `❌ Failed to change global AI setting: ${error.message}`;
+            }
+        }
 
         async function cmdAddPoints(username, points) {
             try {
@@ -18867,18 +18905,6 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
         // Update UI based on user preferences
         function updateUIForPreferences() {
-            // Show/hide PlayStation card based on preference
-
-            if (psCard) {
-                psCard.style.display = userPreferences.enablePlaystation ? 'block' : 'none';
-            }
-
-            // Show/hide PlayStation slider based on preference
-
-            if (psSliderContainer) {
-                psSliderContainer.style.display = userPreferences.enablePlaystation ? 'block' : 'none';
-            }
-
             // Update percentage labels
             if (userPreferences.useFixedAmounts) {
                 document.getElementById('hangoutPercentLabel').textContent = `${userPreferences.fixedHangoutAmount} ⃁`;
@@ -18895,12 +18921,6 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (limitElement) {
                 limitElement.textContent = `Limit: ${userPreferences.hangoutLimit} ⃁`;
             }
-
-            // Update PlayStation options in dropdowns
-
-            psOptions.forEach(option => {
-                option.style.display = userPreferences.enablePlaystation ? 'block' : 'none';
-            });
         }
 
 

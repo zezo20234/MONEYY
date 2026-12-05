@@ -643,6 +643,54 @@
             box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
         }
 
+        /* The transaction editor is a dedicated workspace, not a popup card. */
+        #editTransactionModal {
+            align-items: stretch;
+            justify-content: stretch;
+            padding: 0;
+        }
+
+        #editTransactionModal .modal-content {
+            width: 100%;
+            max-width: none;
+            height: 100vh;
+            height: 100dvh;
+            max-height: none;
+            border-radius: 0;
+            display: flex;
+            flex-direction: column;
+            padding: max(22px, var(--sat, 0px)) max(22px, var(--sar, 0px)) max(18px, var(--sab, 0px)) max(22px, var(--sal, 0px));
+        }
+
+        #editTransactionModal .transaction-editor-fields {
+            flex: 1;
+            width: 100%;
+            max-width: 760px;
+            margin: 0 auto;
+            overflow-y: auto;
+            padding: 8px 0 18px;
+        }
+
+        #editTransactionModal .transaction-editor-intro {
+            color: rgba(255, 255, 255, 0.62);
+            margin: 0 auto 22px;
+            max-width: 760px;
+            width: 100%;
+            line-height: 1.5;
+        }
+
+        #editTransactionModal .transaction-editor-actions {
+            width: 100%;
+            max-width: 760px;
+            margin: 0 auto;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #editTransactionModal .transaction-editor-actions .modal-btn {
+            min-height: 52px;
+        }
+
         @media (max-width: 768px) {
             .modal {
                 align-items: flex-start;
@@ -5341,9 +5389,11 @@
                         • "set hangout for [username] to 100"<br>
                         • "add 30 to hangout for [username]"<br>
                         • "subtract 20 from savings for [username]"<br>
-                        • "get balance for [username]"<br><br>
+                        • "get balance for [username]"<br>
+                        • "/user inspect [username]"<br><br>
                         <strong>Money:</strong><br>
                         • "give [username] 30 allowance"<br>
+                        • "undo last allowance for [username]"<br>
                         • "transfer 20 from hangout to savings for [username]"<br><br>
                         <strong>Week:</strong><br>
                         • "reset week to 1"<br>
@@ -5352,8 +5402,15 @@
                         • "add goal [name] with target 500 for [username]"<br>
                         • "delete goal [name] for [username]"<br><br>
                         <strong>History:</strong><br>
+                        • "/history list [username] [limit|all]"<br>
                         • "delete last transaction for [username]"<br>
                         • "clear history for [username]"<br><br>
+
+                        <strong>Popups:</strong><br>
+                        • "/popup normal all [message]" or "/popup normal [username] [message]"<br>
+                        • "/popup yes-no all [question]"<br>
+                        • "/popup short-answer all [question]"<br>
+                        • "/popup list", "/popup responses [id]", "/popup close [id]"<br><br>
                         <strong>Settings:</strong><br>
                         • "set minimum savings to 50 for [username]"<br>
 
@@ -5538,6 +5595,25 @@
             </div>
         </div>
 
+        <!-- Command Center popup for all users or one selected user -->
+        <div class="modal" id="commandPopupModal" style="z-index: 1500;" role="dialog" aria-modal="true" aria-labelledby="commandPopupTitle">
+            <div class="modal-content" style="max-width: 540px;">
+                <div class="modal-title" id="commandPopupTitle" style="font-size:24px; margin-bottom:16px;">Message</div>
+                <div id="commandPopupMessage" style="white-space:pre-wrap; overflow-wrap:anywhere; color:rgba(255,255,255,.9); font-size:17px; line-height:1.55; margin-bottom:18px;"></div>
+                <div id="commandPopupCountdown" role="status" aria-live="polite" style="color:rgba(255,255,255,.55); font-size:13px; margin-bottom:14px;">Please wait 5 seconds before dismissing.</div>
+                <div id="commandPopupShortAnswerArea" style="display:none; margin-bottom:16px;">
+                    <label class="form-label" for="commandPopupAnswer">Your answer</label>
+                    <textarea class="form-input" id="commandPopupAnswer" rows="3" maxlength="240" placeholder="Type a short answer" style="resize:vertical; min-height:90px;"></textarea>
+                </div>
+                <div class="modal-actions" style="flex-wrap:wrap;">
+                    <button type="button" class="modal-btn cancel" id="commandPopupDismiss" onclick="dismissCommandPopup()" disabled>Dismiss (5s)</button>
+                    <button type="button" class="modal-btn cancel" id="commandPopupNo" onclick="submitCommandPopup('no')" style="display:none;" disabled>No</button>
+                    <button type="button" class="modal-btn confirm" id="commandPopupYes" onclick="submitCommandPopup('yes')" style="display:none;" disabled>Yes</button>
+                    <button type="button" class="modal-btn confirm" id="commandPopupSubmit" onclick="submitCommandPopup()" style="display:none;" disabled>Send answer</button>
+                </div>
+            </div>
+        </div>
+
         <!-- Goals Modal -->
         <div class="modal" id="goalsModal">
             <div class="modal-content">
@@ -5571,38 +5647,51 @@
 
     <!-- Edit Transaction Modal -->
     <div class="modal" id="editTransactionModal">
-        <div class="modal-content">
+        <div class="modal-content transaction-editor-fullscreen">
             <div class="modal-header">
-                <div class="modal-title">Edit Transaction</div>
+                <div>
+                    <div class="modal-title">Edit Transaction</div>
+                    <div id="editTransactionSubtitle" style="color: rgba(255,255,255,.58); font-size: 13px; margin-top: 5px;">Update the transaction details</div>
+                </div>
                 <button class="close-btn" onclick="closeModal('editTransactionModal')">&times;</button>
             </div>
             <input type="hidden" id="editTransactionId">
-            <div class="form-group">
-                <label class="form-label">Transaction Type</label>
-                <select class="form-select" id="editTransactionType" disabled>
-                    <option value="Allowance">Allowance</option>
-                    <option value="Add Money">Add Money</option>
-                    <option value="Transfer">Transfer</option>
-                    <option value="Purchase">Purchase</option>
-                    <option value="Manual Edit">Manual Edit</option>
-                </select>
+            <div class="transaction-editor-intro">Change the date, amount, category, or notes. The balances will be adjusted when you save.</div>
+            <div class="transaction-editor-fields">
+                <div class="form-group">
+                    <label class="form-label" for="editTransactionType">Transaction type</label>
+                    <input type="text" class="form-input" id="editTransactionType" readonly aria-readonly="true">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="editTransactionDate">Date and time</label>
+                    <input type="datetime-local" class="form-input" id="editTransactionDate" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="editTransactionAmount">Amount (⃁)</label>
+                    <input type="number" class="form-input" id="editTransactionAmount" step="any" min="0" inputmode="decimal">
+                </div>
+                <div class="form-group" id="editTransactionCategoryGroup">
+                    <label class="form-label" id="editTransactionCategoryLabel" for="editTransactionCategory">Category</label>
+                    <select class="form-select" id="editTransactionCategory">
+                        <option value="hangout">Hangout</option>
+                        <option value="savings">Savings</option>
+                        <option value="__keep_split__">Keep current allowance split</option>
+                    </select>
+                    <small id="editTransactionCategoryHint" style="color: rgba(255,255,255,.5); display:block; margin-top:7px;"></small>
+                </div>
+                <div class="form-group" id="editTransactionTransferToGroup" style="display:none;">
+                    <label class="form-label" for="editTransactionTransferTo">Transfer destination</label>
+                    <select class="form-select" id="editTransactionTransferTo">
+                        <option value="savings">Savings</option>
+                        <option value="hangout">Hangout</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="editTransactionNotes">Notes</label>
+                    <textarea class="form-input" id="editTransactionNotes" rows="4" placeholder="Add a note" style="resize:vertical; min-height:100px;"></textarea>
+                </div>
             </div>
-            <div class="form-group">
-                <label class="form-label">Amount (⃁)</label>
-                <input type="number" class="form-input" id="editTransactionAmount" step="any" inputmode="decimal">
-            </div>
-            <div class="form-group" id="editTransactionCategoryGroup">
-                <label class="form-label">Category</label>
-                <select class="form-select" id="editTransactionCategory">
-                    <option value="hangout">Hangout</option>
-                    <option value="savings">Savings</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label class="form-label">Notes</label>
-                <input type="text" class="form-input" id="editTransactionNotes" placeholder="Optional notes">
-            </div>
-            <div class="modal-actions">
+            <div class="modal-actions transaction-editor-actions">
                 <button class="modal-btn cancel" onclick="closeModal('editTransactionModal')">Cancel</button>
                 <button class="modal-btn confirm" onclick="saveTransactionEdit()">Save Changes</button>
             </div>
@@ -8629,6 +8718,9 @@
 
         // ===== Coder Command Listener (Zezo only) =====
         let pendingCoderCommand = null;
+        let commandPopupUnsub = null;
+        let commandPopupTimer = null;
+        let currentCommandPopup = null;
 
         function setupCoderCommandListener() {
             const pendingRef = ref(database, 'coderCommands/pending');
@@ -8642,6 +8734,100 @@
                     }
                 }
             });
+        }
+
+        function setupCommandPopupListener(username) {
+            if (commandPopupUnsub) {
+                try { commandPopupUnsub(); } catch (e) { }
+                commandPopupUnsub = null;
+            }
+            hideCommandPopup();
+            commandPopupUnsub = onValue(ref(database, `users/${username}/commandPopups`), (snap) => {
+                if (!currentUser || currentUser.username !== username) return;
+                const data = snap.val() || {};
+                const eligible = Object.entries(data)
+                    .filter(([, popup]) => popup && popup.status !== 'closed' && !popup.response)
+                    .sort((a, b) => (Number(a[1].createdAt) || 0) - (Number(b[1].createdAt) || 0));
+
+                if (currentCommandPopup && eligible.some(([id]) => id === currentCommandPopup.id)) return;
+                if (currentCommandPopup) hideCommandPopup();
+                if (eligible.length) showCommandPopup(eligible[0][0], eligible[0][1]);
+            });
+        }
+
+        function showCommandPopup(id, popup) {
+            currentCommandPopup = { id, popup, availableAt: Date.now() + 5000 };
+            document.getElementById('commandPopupTitle').textContent = popup.type === 'yes-no'
+                ? 'Please answer yes or no'
+                : popup.type === 'short-answer' ? 'Question' : 'Message';
+            document.getElementById('commandPopupMessage').textContent = popup.message || '';
+            document.getElementById('commandPopupShortAnswerArea').style.display = popup.type === 'short-answer' ? 'block' : 'none';
+            document.getElementById('commandPopupNo').style.display = popup.type === 'yes-no' ? 'inline-flex' : 'none';
+            document.getElementById('commandPopupYes').style.display = popup.type === 'yes-no' ? 'inline-flex' : 'none';
+            document.getElementById('commandPopupSubmit').style.display = popup.type === 'short-answer' ? 'inline-flex' : 'none';
+            document.getElementById('commandPopupAnswer').value = '';
+            document.getElementById('commandPopupModal').classList.add('active');
+            refreshCommandPopupLock();
+            commandPopupTimer = setInterval(refreshCommandPopupLock, 200);
+        }
+
+        function refreshCommandPopupLock() {
+            if (!currentCommandPopup) return;
+            const remaining = Math.max(0, Math.ceil((currentCommandPopup.availableAt - Date.now()) / 1000));
+            const locked = remaining > 0;
+            ['commandPopupDismiss', 'commandPopupNo', 'commandPopupYes', 'commandPopupSubmit'].forEach((id) => {
+                const button = document.getElementById(id);
+                if (button && button.style.display !== 'none') button.disabled = locked;
+            });
+            document.getElementById('commandPopupDismiss').textContent = locked ? `Dismiss (${remaining}s)` : 'Dismiss';
+            document.getElementById('commandPopupCountdown').textContent = locked
+                ? `You can dismiss or answer in ${remaining} second${remaining === 1 ? '' : 's'}.`
+                : 'You can answer or dismiss this message now.';
+        }
+
+        function hideCommandPopup() {
+            if (commandPopupTimer) clearInterval(commandPopupTimer);
+            commandPopupTimer = null;
+            currentCommandPopup = null;
+            const modal = document.getElementById('commandPopupModal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        window.dismissCommandPopup = async function () {
+            if (!currentCommandPopup || Date.now() < currentCommandPopup.availableAt) return;
+            await saveCommandPopupResponse('dismissed');
+        };
+
+        window.submitCommandPopup = async function (answer) {
+            if (!currentCommandPopup || Date.now() < currentCommandPopup.availableAt) return;
+            if (currentCommandPopup.popup.type === 'short-answer') {
+                answer = document.getElementById('commandPopupAnswer').value.trim();
+                if (!answer) {
+                    showNotification('Type a short answer first', true);
+                    return;
+                }
+                if (answer.length > 240) {
+                    showNotification('Keep your answer under 240 characters', true);
+                    return;
+                }
+            }
+            if (currentCommandPopup.popup.type === 'yes-no' && !['yes', 'no'].includes(answer)) return;
+            await saveCommandPopupResponse(answer);
+        };
+
+        async function saveCommandPopupResponse(answer) {
+            if (!currentCommandPopup || !currentUser) return;
+            const { id, popup } = currentCommandPopup;
+            const username = currentUser.username;
+            try {
+                await set(ref(database, `users/${username}/commandPopups/${id}/response`), {
+                    answer,
+                    respondedAt: Date.now()
+                });
+                if (currentCommandPopup && currentCommandPopup.id === id) hideCommandPopup();
+            } catch (error) {
+                showNotification('Could not send your response: ' + error.message, true);
+            }
         }
 
         function showCoderCommandModal(command) {
@@ -11726,6 +11912,7 @@ Use the conversation history provided to you to remember what's already been sai
             if (!currentUser) return;
 
             const username = currentUser.username;
+            setupCommandPopupListener(username);
 
             // Record this as activity, and restore the Discord webhook on new devices
             markUserActive(username);
@@ -17395,7 +17582,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 /for\s+(\w*)$/i,
                 /from\s+(\w*)$/i,
                 /reset\s+(\w*)$/i,
-                /delete\s+user\s+(\w*)$/i
+                /delete\s+user\s+(\w*)$/i,
+                /user\s+inspect\s+(\w*)$/i,
+                /history\s+list\s+(\w*)$/i,
+                /allowance\s+(?:undo-last|remove-last)\s+(\w*)$/i,
+                /popup\s+(?:normal|yes-no|short-answer)\s+(\w*)$/i
             ];
 
             let partialUsername = '';
@@ -17512,6 +17703,23 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (/^help$/i.test(cmd)) return formatCommandHelp();
             if (/^list\s+users$/i.test(cmd)) return await cmdListUsers();
 
+            const popupCreateMatch = cmd.match(/^popup\s+(normal|yes-no|short-answer)\s+(all|\w+)\s+([\s\S]+)$/i);
+            if (popupCreateMatch) {
+                return await cmdCreatePopup(popupCreateMatch[1].toLowerCase(), popupCreateMatch[2], popupCreateMatch[3]);
+            }
+            if (/^popup\s+list$/i.test(cmd)) return await cmdListPopups();
+            const popupResponsesMatch = cmd.match(/^popup\s+responses\s+([\w-]+)$/i);
+            if (popupResponsesMatch) return await cmdGetPopupResponses(popupResponsesMatch[1]);
+            const popupCloseMatch = cmd.match(/^popup\s+close\s+([\w-]+)$/i);
+            if (popupCloseMatch) return await cmdClosePopup(popupCloseMatch[1]);
+
+            const inspectUserMatch = cmd.match(/^inspect\s+user\s+(\w+)$/i);
+            if (inspectUserMatch) return await cmdInspectUser(inspectUserMatch[1]);
+            const listTransactionsMatch = cmd.match(/^list\s+transactions\s+for\s+(\w+)(?:\s+(\d+|all))?$/i);
+            if (listTransactionsMatch) {
+                return await cmdListUserTransactions(listTransactionsMatch[1], listTransactionsMatch[2]);
+            }
+
             // Add points to user
             const pointsMatch = cmd.match(/add\s+(\d+)\s+points?\s+to\s+(\w+)/i);
             if (pointsMatch) {
@@ -17570,6 +17778,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 const username = allowanceMatch[1];
                 const amount = parseFloat(allowanceMatch[2]);
                 return await cmdGiveAllowance(username, amount);
+            }
+
+            const undoAllowanceMatch = cmd.match(/(?:undo|remove)\s+(?:the\s+)?last\s+allowance(?:\s+added)?\s+for\s+(\w+)/i);
+            if (undoAllowanceMatch) {
+                return await cmdUndoLastAllowance(undoAllowanceMatch[1]);
             }
 
             // Transfer money for user
@@ -17681,6 +17894,170 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
         }
 
+        async function cmdInspectUser(username) {
+            try {
+                const snapshot = await get(ref(database, `users/${username}`));
+                if (!snapshot.exists()) return `❌ User ${username} was not found`;
+                const user = snapshot.val() || {};
+                const balances = user.balances || {};
+                const preferences = user.preferences || {};
+                const goals = Object.values(user.goals || {});
+                const history = Object.values(user.history || {}).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+                const goalLines = goals.length
+                    ? goals.map((goal) => `• ${goal.name || 'Goal'} — ${Number(goal.saved) || 0}/${Number(goal.amount) || 0} ⃁${goal.paused ? ' (paused)' : ''}`).join('\n')
+                    : '• No goals';
+                const recentLines = history.slice(0, 10).map((item) => {
+                    const date = new Date(item.date || 0);
+                    const dateText = Number.isNaN(date.getTime()) ? 'Unknown date' : date.toLocaleDateString();
+                    const amount = Number(item.amount) || 0;
+                    const note = String(item.notes || '').replace(/\s+/g, ' ').slice(0, 90);
+                    return `• ${dateText} · ${item.type || 'Transaction'} · ${amount >= 0 ? '+' : ''}${amount} ⃁${item.category ? ` · ${item.category}` : ''}${note ? ` · ${note}` : ''}`;
+                });
+                const safeSettings = [
+                    ['Monthly income', preferences.monthlyIncome],
+                    ['Hangout limit', preferences.hangoutLimit],
+                    ['Minimum savings', preferences.minimumSavings],
+                    ['Allowance split', preferences.useFixedAmounts
+                        ? `${preferences.fixedHangoutAmount || 0} Hangout / ${preferences.fixedSavingsAmount || 0} Savings`
+                        : `${preferences.hangoutPercent || 0}% Hangout / ${preferences.savingsPercent || 0}% Savings`]
+                ].filter(([, value]) => value !== undefined && value !== null).map(([name, value]) => `• ${name}: ${value}${typeof value === 'number' ? ' ⃁' : ''}`);
+
+                return [
+                    `👤 ${username}`,
+                    `Balances: Hangout ${Number(balances.hangout) || 0} ⃁ · Savings ${Number(balances.savings) || 0} ⃁ · Total ${(Number(balances.hangout) || 0) + (Number(balances.savings) || 0)} ⃁`,
+                    `Transactions: ${history.length}`,
+                    `Goals (${goals.length}):\n${goalLines}`,
+                    `Settings:\n${safeSettings.length ? safeSettings.join('\n') : '• No saved settings'}`,
+                    `Recent transactions:\n${recentLines.length ? recentLines.join('\n') : '• No transactions'}${history.length > 10 ? `\n…and ${history.length - 10} older transactions. Use /history list ${username} to view them.` : ''}`
+                ].join('\n\n');
+            } catch (error) {
+                return `❌ Failed to inspect ${username}: ${error.message}`;
+            }
+        }
+
+        async function cmdListUserTransactions(username, requestedLimit) {
+            try {
+                const snapshot = await get(ref(database, `users/${username}/history`));
+                if (!snapshot.exists()) return `❌ No transactions found for ${username}`;
+                const entries = Object.entries(snapshot.val() || {}).map(([key, item]) => ({ key, item }))
+                    .sort((a, b) => new Date(b.item.date || 0) - new Date(a.item.date || 0));
+                const showAll = String(requestedLimit || '').toLowerCase() === 'all';
+                const limit = showAll ? Math.min(1000, entries.length) : requestedLimit ? Math.min(500, Math.max(1, parseInt(requestedLimit, 10) || 100)) : 100;
+                const lines = entries.slice(0, limit).map(({ key, item }) => {
+                    const date = new Date(item.date || 0);
+                    const dateText = Number.isNaN(date.getTime()) ? 'Unknown date' : date.toLocaleString();
+                    const transferAmount = Number(item.transferAmount);
+                    const amount = item.type === 'Transfer' && Number.isFinite(transferAmount) && transferAmount > 0
+                        ? `${transferAmount} ⃁ transfer${item.transferFrom || item.category ? ` from ${item.transferFrom || item.category}` : ''}${item.transferTo ? ` to ${item.transferTo}` : ''}`
+                        : `${Number(item.amount) >= 0 ? '+' : ''}${Number(item.amount) || 0} ⃁`;
+                    const details = String(item.notes || '').replace(/\s+/g, ' ').slice(0, 140);
+                    return `${dateText} | ${item.type || 'Transaction'} | ${amount}${item.category ? ` | ${item.category}` : ''}${details ? ` | ${details}` : ''} | id:${key}`;
+                });
+                const moreNote = entries.length > lines.length
+                    ? `\nShowing the latest ${lines.length} of ${entries.length}. The all option returns up to 1000 transactions.`
+                    : '';
+                return `Transactions for ${username} (${lines.length} of ${entries.length})\n${lines.join('\n')}${moreNote}`;
+            } catch (error) {
+                return `❌ Failed to load transactions for ${username}: ${error.message}`;
+            }
+        }
+
+        async function cmdCreatePopup(type, target, message) {
+            try {
+                const cleanMessage = String(message || '').trim();
+                if (!cleanMessage || cleanMessage.length > 1000) return '❌ Popup text must be between 1 and 1000 characters';
+                const cleanTarget = String(target || '').trim();
+                let recipients = [];
+                if (/^all$/i.test(cleanTarget)) {
+                    const base = String(database.app.options.databaseURL).replace(/\/$/, '');
+                    const response = await fetch(`${base}/users.json?shallow=true`);
+                    if (!response.ok) throw new Error(`Could not load user list (${response.status})`);
+                    recipients = Object.keys((await response.json()) || {});
+                    if (!recipients.length) return '❌ There are no users to receive the popup';
+                } else {
+                    const userSnapshot = await get(ref(database, `users/${cleanTarget}`));
+                    if (!userSnapshot.exists()) return `❌ User ${cleanTarget} was not found`;
+                    recipients = [cleanTarget];
+                }
+                const popupRef = push(ref(database, 'commandPopups/active'));
+                const createdAt = Date.now();
+                const popup = {
+                    type,
+                    target: /^all$/i.test(cleanTarget) ? 'all' : cleanTarget,
+                    message: cleanMessage,
+                    status: 'active',
+                    createdAt,
+                    createdBy: currentUser ? currentUser.username : 'Command Center',
+                    recipients
+                };
+                const mailboxPopup = { type, message: cleanMessage, status: 'active', createdAt };
+                const writes = { [`commandPopups/active/${popupRef.key}`]: popup };
+                recipients.forEach((username) => {
+                    writes[`users/${username}/commandPopups/${popupRef.key}`] = mailboxPopup;
+                });
+                await update(ref(database), writes);
+                return `✅ Popup created (${popupRef.key}) for ${popup.target === 'all' ? 'all users' : popup.target}. Type: ${type}. Use /popup responses ${popupRef.key} to view replies or /popup close ${popupRef.key} to close it.`;
+            } catch (error) {
+                return `❌ Failed to create popup: ${error.message}`;
+            }
+        }
+
+        async function cmdListPopups() {
+            try {
+                const snapshot = await get(ref(database, 'commandPopups/active'));
+                const popups = snapshot.val() || {};
+                const entries = Object.entries(popups).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+                if (!entries.length) return 'No command popups yet.';
+                return entries.slice(0, 50).map(([id, popup]) => {
+                    return `${id} | ${popup.status || 'active'} | ${popup.type} | to ${popup.target} | ${Array.isArray(popup.recipients) ? popup.recipients.length : 0} recipient(s) | ${String(popup.message || '').replace(/\s+/g, ' ').slice(0, 100)}`;
+                }).join('\n');
+            } catch (error) {
+                return `❌ Failed to list popups: ${error.message}`;
+            }
+        }
+
+        async function cmdGetPopupResponses(id) {
+            try {
+                const snapshot = await get(ref(database, `commandPopups/active/${id}`));
+                if (!snapshot.exists()) return `❌ Popup ${id} was not found`;
+                const popup = snapshot.val() || {};
+                const recipients = Array.isArray(popup.recipients) ? popup.recipients : [];
+                const snapshots = await Promise.all(recipients.map(async (username) => {
+                    const responseSnapshot = await get(ref(database, `users/${username}/commandPopups/${id}/response`));
+                    return [username, responseSnapshot.exists() ? responseSnapshot.val() : null];
+                }));
+                const responses = snapshots.filter(([, response]) => response);
+                const lines = responses.map(([username, response]) => {
+                    const answer = response && response.answer !== undefined ? String(response.answer) : 'Dismissed';
+                    const time = response && response.respondedAt ? new Date(response.respondedAt).toLocaleString() : '';
+                    return `• ${username}: ${answer}${time ? ` (${time})` : ''}`;
+                });
+                return `Popup ${id} · ${popup.type} · to ${popup.target} · ${popup.status || 'active'}\n${popup.message || ''}\nRecipients: ${recipients.length} · Responses: ${responses.length}\n${lines.length ? lines.join('\n') : 'No responses yet.'}`;
+            } catch (error) {
+                return `❌ Failed to load popup responses: ${error.message}`;
+            }
+        }
+
+        async function cmdClosePopup(id) {
+            try {
+                const popupRef = ref(database, `commandPopups/active/${id}`);
+                const snapshot = await get(popupRef);
+                if (!snapshot.exists()) return `❌ Popup ${id} was not found`;
+                const popup = snapshot.val() || {};
+                const updates = {
+                    [`commandPopups/active/${id}/status`]: 'closed',
+                    [`commandPopups/active/${id}/closedAt`]: Date.now()
+                };
+                (popup.recipients || []).forEach((username) => {
+                    updates[`users/${username}/commandPopups/${id}/status`] = 'closed';
+                });
+                await update(ref(database), updates);
+                return `✅ Popup ${id} is closed. Existing responses are still available with /popup responses ${id}.`;
+            } catch (error) {
+                return `❌ Failed to close popup: ${error.message}`;
+            }
+        }
+
         async function cmdGetGlobalAIStatus() {
             try {
                 const snap = await get(ref(database, 'appSettings/aiDisabled'));
@@ -17775,6 +18152,125 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return `✅ Gave ${amount} ⃁ allowance to ${username}. New balance: ${newBalance} ⃁`;
             } catch (error) {
                 return `❌ Failed to give allowance: ${error.message}`;
+            }
+        }
+
+        async function cmdUndoLastAllowance(username) {
+            try {
+                const userRef = ref(database, `users/${username}`);
+                const userSnapshot = await get(userRef);
+                if (!userSnapshot.exists()) return `❌ User ${username} was not found`;
+
+                const user = userSnapshot.val() || {};
+                const history = user.history || {};
+                const orderedKeys = Object.keys(history).sort();
+                let allowanceIndex = -1;
+                for (let i = orderedKeys.length - 1; i >= 0; i--) {
+                    if (history[orderedKeys[i]] && history[orderedKeys[i]].type === 'Allowance') {
+                        allowanceIndex = i;
+                        break;
+                    }
+                }
+                if (allowanceIndex < 0) return `❌ No allowance transaction found for ${username}`;
+
+                const allowanceKey = orderedKeys[allowanceIndex];
+                const allowance = history[allowanceKey];
+                const batchId = allowance.allowanceBatchId || null;
+                const relatedEntries = [];
+                if (batchId) {
+                    orderedKeys.forEach((key) => {
+                        if (key !== allowanceKey && history[key] && history[key].allowanceBatchId === batchId) {
+                            relatedEntries.push({ key, item: history[key] });
+                        }
+                    });
+                } else {
+                    // Older allowance records have no batch id. Their automatic
+                    // goal deposits/transfers were written immediately afterward.
+                    for (let i = allowanceIndex + 1; i < orderedKeys.length; i++) {
+                        const key = orderedKeys[i];
+                        const item = history[key];
+                        if (!item || !['Goal Deposit', 'Auto Transfer'].includes(item.type)) break;
+                        relatedEntries.push({ key, item });
+                    }
+                }
+
+                const parsed = String(allowance.notes || '').match(/Split:\s*([\d.]+)\/([\d.]+)/i);
+                let removeHangout = Number(allowance.splitHangout ?? (parsed ? parsed[1] : NaN));
+                let removeSavings = Number(allowance.splitSavings ?? (parsed ? parsed[2] : NaN));
+                if (!Number.isFinite(removeHangout) || !Number.isFinite(removeSavings)) {
+                    const recordedAmount = Math.abs(Number(allowance.amount) || 0);
+                    if (allowance.category === 'hangout') removeHangout = recordedAmount, removeSavings = 0;
+                    else if (allowance.category === 'savings') removeHangout = 0, removeSavings = recordedAmount;
+                    else return `❌ The latest allowance for ${username} has no saved split details, so I left it unchanged`;
+                }
+                if (removeHangout < 0 || removeSavings < 0) {
+                    return `❌ The latest allowance for ${username} has an invalid split, so I left it unchanged`;
+                }
+
+                let nextHangout = Number(user.balances && user.balances.hangout) || 0;
+                let nextSavings = Number(user.balances && user.balances.savings) || 0;
+                nextHangout -= removeHangout;
+                nextSavings -= removeSavings;
+                const goalAdjustments = new Map();
+                const removedKeys = [allowanceKey];
+                for (const { key, item } of relatedEntries) {
+                    if (item.type === 'Auto Transfer') {
+                        // Newer allowances store this move in their split fields.
+                        // Older separate transfer rows still need to be reversed.
+                        if (Number(allowance.autoTransferred) > 0) continue;
+                        const moved = Math.abs(Number(item.amount) || 0);
+                        if (item.category === 'hangout') {
+                            nextHangout += moved;
+                            nextSavings -= moved;
+                        } else if (item.category === 'savings') {
+                            nextSavings += moved;
+                            nextHangout -= moved;
+                        } else {
+                            return `❌ A linked automatic transfer for ${username} has invalid category details, so I left everything unchanged`;
+                        }
+                    } else if (item.type === 'Goal Deposit') {
+                        nextSavings += Math.abs(Number(item.amount) || 0);
+                        if (!Array.isArray(item.goalDeposits)) {
+                            return `❌ A linked goal deposit for ${username} is missing its goal details, so I left everything unchanged`;
+                        }
+                        for (const deposit of item.goalDeposits) {
+                            const amount = Number(deposit && deposit.amt);
+                            if (!deposit || !['p', 's'].includes(deposit.t) || !deposit.id || !Number.isFinite(amount) || amount < 0) {
+                                return `❌ A linked goal deposit for ${username} has invalid details, so I left everything unchanged`;
+                            }
+                            const path = deposit.t === 'p'
+                                ? `users/${username}/goals/${deposit.id}/saved`
+                                : `sharedGoals/${deposit.id}/members/${username}/saved`;
+                            goalAdjustments.set(path, (goalAdjustments.get(path) || 0) + amount);
+                        }
+                    }
+                    removedKeys.push(key);
+                }
+
+                nextHangout = Math.round(nextHangout * 100) / 100;
+                nextSavings = Math.round(nextSavings * 100) / 100;
+                if (nextHangout < -0.005 || nextSavings < -0.005) {
+                    return `❌ Cannot safely undo this allowance for ${username}: the reversal would make Hangout or Savings negative. No changes were made.`;
+                }
+                nextHangout = Math.max(0, nextHangout);
+                nextSavings = Math.max(0, nextSavings);
+
+                const updates = {
+                    [`users/${username}/balances/hangout`]: nextHangout,
+                    [`users/${username}/balances/savings`]: nextSavings
+                };
+                for (const [path, amount] of goalAdjustments) {
+                    const goalSnapshot = await get(ref(database, path));
+                    if (goalSnapshot.exists()) {
+                        updates[path] = Math.max(0, (Number(goalSnapshot.val()) || 0) - amount);
+                    }
+                }
+                removedKeys.forEach((key) => { updates[`users/${username}/history/${key}`] = null; });
+                await update(ref(database), updates);
+
+                return `✅ Undid ${username}'s latest allowance and ${removedKeys.length - 1} linked automatic record(s). New balances: Hangout ${nextHangout} ⃁, Savings ${nextSavings} ⃁`;
+            } catch (error) {
+                return `❌ Failed to undo the latest allowance for ${username}: ${error.message}`;
             }
         }
 
@@ -18315,6 +18811,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         window.logout = function () {
             // Detach any active user listeners
             detachSelectedUserListeners();
+            if (commandPopupUnsub) {
+                try { commandPopupUnsub(); } catch (e) { }
+                commandPopupUnsub = null;
+            }
+            hideCommandPopup();
 
             localStorage.removeItem('moneyManagerUsername');
             currentUser = null;
@@ -18941,26 +19442,77 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         window.openEditTransaction = function (index) {
             const item = history[index];
             const key = historyKeys[index];
+            if (!item || !key) {
+                showNotification('Could not find that transaction', true);
+                return;
+            }
 
             document.getElementById('editTransactionId').value = key;
             document.getElementById('editTransactionType').value = item.type;
-            document.getElementById('editTransactionAmount').value = Math.abs(item.amount);
+            const isAllowance = item.type === 'Allowance';
+            const isTransfer = item.type === 'Transfer';
+            const isBucketTransaction = isAllowance || isTransfer || item.type === 'Purchase' || item.type === 'Add Money';
+            const amountInput = document.getElementById('editTransactionAmount');
+            amountInput.value = isTransfer
+                ? (Number(item.transferAmount) || Math.abs(Number(item.amount) || 0))
+                : Math.abs(Number(item.amount) || 0);
+            amountInput.disabled = !isBucketTransaction;
             document.getElementById('editTransactionNotes').value = item.notes || '';
+            document.getElementById('editTransactionDate').value = transactionDateTimeInput(item.date);
+            document.getElementById('editTransactionSubtitle').textContent = `${item.type || 'Transaction'} · Edit the details below`;
 
-            // Show/hide category based on transaction type
             const categoryGroup = document.getElementById('editTransactionCategoryGroup');
-            if (item.type === 'Purchase' || item.type === 'Add Money' || item.type === 'Transfer') {
-                categoryGroup.style.display = 'block';
-                document.getElementById('editTransactionCategory').value = item.category || 'hangout';
+            const categorySelect = document.getElementById('editTransactionCategory');
+            const categoryLabel = document.getElementById('editTransactionCategoryLabel');
+            const categoryHint = document.getElementById('editTransactionCategoryHint');
+            const keepSplitOption = categorySelect.querySelector('option[value="__keep_split__"]');
+            const transferToGroup = document.getElementById('editTransactionTransferToGroup');
+            const transferToSelect = document.getElementById('editTransactionTransferTo');
+            categoryGroup.style.display = isBucketTransaction ? 'block' : 'none';
+            if (keepSplitOption) keepSplitOption.hidden = !isAllowance;
+            transferToGroup.style.display = isTransfer ? 'block' : 'none';
+
+            if (isAllowance) {
+                const parsedSplit = parseAllowanceSplitNotes(item.notes);
+                const splitHangout = Number(item.splitHangout ?? parsedSplit.hangout) || 0;
+                const splitSavings = Number(item.splitSavings ?? parsedSplit.savings) || 0;
+                categoryLabel.textContent = 'Allowance allocation';
+                categorySelect.value = '__keep_split__';
+                categoryHint.textContent = `Current split: Hangout ${splitHangout} ⃁ · Savings ${splitSavings} ⃁. You can keep it or put the allowance in one category.`;
+            } else if (isTransfer) {
+                categoryLabel.textContent = 'Transfer from';
+                const source = item.transferFrom || item.category || 'hangout';
+                const destination = getTransactionTransferDestination(item) || (source === 'hangout' ? 'savings' : 'hangout');
+                categorySelect.value = source;
+                transferToSelect.value = destination;
+                categoryHint.textContent = 'Choose where the transfer comes from and where it goes.';
             } else {
-                categoryGroup.style.display = 'none';
+                categoryLabel.textContent = 'Category';
+                categorySelect.value = ['hangout', 'savings'].includes(item.category) ? item.category : 'hangout';
+                categoryHint.textContent = isBucketTransaction ? 'The transaction will be moved to this category.' : 'This transaction type does not change a category balance.';
             }
 
             document.getElementById('editTransactionModal').classList.add('active');
         };
 
+        function transactionDateTimeInput(value) {
+            const date = value ? new Date(value) : new Date();
+            const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
+            return new Date(safeDate.getTime() - safeDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        }
+
+        function getTransactionTransferDestination(item) {
+            if (item && ['hangout', 'savings'].includes(String(item.transferTo || '').toLowerCase())) {
+                return String(item.transferTo).toLowerCase();
+            }
+            const note = String((item && item.notes) || '');
+            const match = note.match(/\bto\s+(hangout|savings)\b/i) || note.match(/\bfrom\s+(?:hangout|savings)\s+to\s+(hangout|savings)\b/i);
+            if (match) return String(match[match.length - 1]).toLowerCase();
+            return null;
+        }
+
         // Save transaction edit
-        window.saveTransactionEdit = function () {
+        window.saveTransactionEdit = async function () {
             const key = document.getElementById('editTransactionId').value;
 
             if (key.startsWith('local_')) {
@@ -18968,48 +19520,153 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return;
             }
 
-            const amount = r2(parseFloat(document.getElementById('editTransactionAmount').value));
-            const category = document.getElementById('editTransactionCategory').value;
-            const notes = document.getElementById('editTransactionNotes').value;
+            const originalIndex = historyKeys.indexOf(key);
+            const originalItem = history[originalIndex];
+            if (!originalItem || !currentUser) {
+                showNotification('Could not find that transaction. Refresh and try again.', true);
+                return;
+            }
 
-            if (isNaN(amount) || amount < 0) {
+            const type = originalItem.type;
+            const isAllowance = type === 'Allowance';
+            const isTransfer = type === 'Transfer';
+            const isBucketTransaction = isAllowance || isTransfer || type === 'Purchase' || type === 'Add Money';
+            const amount = isBucketTransaction
+                ? r2(parseFloat(document.getElementById('editTransactionAmount').value))
+                : Math.abs(Number(originalItem.amount) || 0);
+            const categoryChoice = document.getElementById('editTransactionCategory').value;
+            const notes = document.getElementById('editTransactionNotes').value.trim();
+            const dateValue = document.getElementById('editTransactionDate').value;
+
+            if (!Number.isFinite(amount) || amount < 0) {
                 showNotification('Please enter a valid amount', true);
                 return;
             }
 
-            // Get original transaction
-            const originalIndex = historyKeys.indexOf(key);
-            const originalItem = history[originalIndex];
-
-            // Calculate the difference and update balances
-            const originalAmount = Math.abs(originalItem.amount);
-            const amountDiff = amount - originalAmount;
-
-            // Reverse the original transaction effect
-            if (originalItem.category) {
-                balances[originalItem.category] -= originalItem.amount;
+            const date = new Date(dateValue);
+            if (!dateValue || Number.isNaN(date.getTime())) {
+                showNotification('Choose a valid transaction date and time', true);
+                return;
             }
 
-            // Apply the new transaction
-            const newAmount = originalItem.amount >= 0 ? amount : -amount;
-            if (category) {
-                balances[category] += newAmount;
+            const previousBalances = balances;
+            balances = { ...balances };
+            const transactionUpdates = {
+                date: date.toISOString(),
+                notes
+            };
+
+            try {
+                if (isTransfer) {
+                    const oldFrom = originalItem.transferFrom || originalItem.category;
+                    const oldTo = getTransactionTransferDestination(originalItem);
+                    const oldTransferAmount = Number(originalItem.transferAmount) || Math.abs(Number(originalItem.amount) || 0);
+                    if (!['hangout', 'savings'].includes(oldFrom) || !['hangout', 'savings'].includes(oldTo)) {
+                        balances = previousBalances;
+                        showNotification('This transfer is missing its original category details, so it cannot be safely edited.', true);
+                        return;
+                    }
+                    if (oldFrom && balances[oldFrom] !== undefined) balances[oldFrom] += oldTransferAmount;
+                    if (oldTo && balances[oldTo] !== undefined) balances[oldTo] -= oldTransferAmount;
+
+                    const newFrom = categoryChoice;
+                    const newTo = document.getElementById('editTransactionTransferTo').value;
+                    if (!['hangout', 'savings'].includes(newFrom) || !['hangout', 'savings'].includes(newTo) || newFrom === newTo) {
+                        balances = previousBalances;
+                        showNotification('Choose two different categories for the transfer', true);
+                        return;
+                    }
+                    if ((Number(balances[newFrom]) || 0) < amount) {
+                        balances = previousBalances;
+                        showNotification(`Not enough money in ${newFrom} for that transfer`, true);
+                        return;
+                    }
+                    balances[newFrom] -= amount;
+                    balances[newTo] += amount;
+                    transactionUpdates.amount = -amount;
+                    transactionUpdates.category = newFrom;
+                    transactionUpdates.transferFrom = newFrom;
+                    transactionUpdates.transferTo = newTo;
+                    transactionUpdates.transferAmount = amount;
+
+                    if (/^Transferred\b/i.test(notes) || /^Admin command: Transferred to\b/i.test(notes)) {
+                        transactionUpdates.notes = `Transferred to ${newTo}`;
+                    }
+                } else if (isAllowance) {
+                    const parsedSplit = parseAllowanceSplitNotes(originalItem.notes);
+                    let oldHangout = Number(originalItem.splitHangout ?? parsedSplit.hangout) || 0;
+                    let oldSavings = Number(originalItem.splitSavings ?? parsedSplit.savings) || 0;
+                    if (oldHangout + oldSavings === 0 && Number(originalItem.amount) > 0) {
+                        if (originalItem.category === 'savings') oldSavings = Number(originalItem.amount);
+                        else oldHangout = Number(originalItem.amount);
+                    }
+                    reverseTransactionEffect({ ...originalItem, splitHangout: oldHangout, splitSavings: oldSavings });
+                    let nextHangout = 0;
+                    let nextSavings = 0;
+                    if (categoryChoice === '__keep_split__') {
+                        const oldSplitTotal = oldHangout + oldSavings;
+                        const hangoutShare = oldSplitTotal > 0 ? oldHangout / oldSplitTotal : 1;
+                        nextHangout = r2(amount * hangoutShare);
+                        nextSavings = r2(amount - nextHangout);
+                        transactionUpdates.category = originalItem.category || null;
+                    } else if (categoryChoice === 'hangout') {
+                        nextHangout = amount;
+                        transactionUpdates.category = 'hangout';
+                    } else if (categoryChoice === 'savings') {
+                        nextSavings = amount;
+                        transactionUpdates.category = 'savings';
+                    } else {
+                        balances = previousBalances;
+                        showNotification('Choose a valid allowance allocation', true);
+                        return;
+                    }
+                    balances.hangout += nextHangout;
+                    balances.savings += nextSavings;
+                    transactionUpdates.amount = amount;
+                    transactionUpdates.splitHangout = nextHangout;
+                    transactionUpdates.splitSavings = nextSavings;
+                    transactionUpdates.autoTransferred = null;
+                    if (notes === (originalItem.notes || '')) {
+                        if (Number(originalItem.autoTransferred) > 0) {
+                            transactionUpdates.notes = `Split: ${nextHangout}/${nextSavings}`;
+                        } else if (/Split:\s*[\d.]+\s*\/\s*[\d.]+/.test(notes)) {
+                            transactionUpdates.notes = notes.replace(/Split:\s*[\d.]+\s*\/\s*[\d.]+/, `Split: ${nextHangout}/${nextSavings}`);
+                        }
+                    }
+                } else if (type === 'Purchase' || type === 'Add Money') {
+                    const category = categoryChoice;
+                    if (!['hangout', 'savings'].includes(category)) {
+                        balances = previousBalances;
+                        showNotification('Choose Hangout or Savings', true);
+                        return;
+                    }
+                    reverseTransactionEffect(originalItem);
+                    const newAmount = type === 'Purchase' ? -amount : amount;
+                    balances[category] += newAmount;
+                    transactionUpdates.amount = newAmount;
+                    transactionUpdates.category = category;
+                }
+
+                const nextBalances = { ...balances };
+                balances = previousBalances;
+                await update(ref(database, `users/${currentUser.username}`), {
+                    [`history/${key}`]: transactionUpdates,
+                    balances: nextBalances
+                });
+
+                balances = nextBalances;
+                history[originalIndex] = { ...originalItem, ...transactionUpdates };
+                cacheUserDataLocally(currentUser.username);
+                updateUI();
+                updateTransactionsList();
+                updateCharts();
+                closeModal('editTransactionModal');
+                showNotification('Transaction updated successfully!');
+                checkHangoutLimit();
+            } catch (error) {
+                balances = previousBalances;
+                showNotification('Could not save transaction: ' + error.message, true);
             }
-
-            // Update the transaction in Firebase
-            const transactionRef = ref(database, `users/${currentUser.username}/history/${key}`);
-            update(transactionRef, {
-                amount: newAmount,
-                category: category,
-                notes: notes
-            });
-
-            // Update balances
-            saveBalances();
-            checkHangoutLimit();
-
-            closeModal('editTransactionModal');
-            showNotification('Transaction updated successfully!');
         };
 
         // Open delete modal
@@ -19320,12 +19977,14 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (autoMoved > 0) {
                 allowanceNotes += ` · Auto transfer: ${autoMoved} \u20c1 moved from Hangout to Savings (Hangout limit ${limit} reached)`;
             }
+            const allowanceBatchId = `allowance_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
             addToHistory('Allowance', total, null, allowanceNotes, null, {
                 splitHangout: appliedHangout,
                 splitSavings: appliedSavings,
+                allowanceBatchId,
                 ...(autoMoved > 0 ? { autoTransferred: autoMoved } : {})
             });
-            if (goalDep) recordGoalDeposit(goalDep);
+            if (goalDep) recordGoalDeposit(goalDep, allowanceBatchId);
 
             // Update allowance schedule for Asser
             if (currentUser.username.toLowerCase() === 'asser' && userPreferences.allowanceSchedule) {
@@ -19811,9 +20470,12 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             dep.forEach((d) => bumpGoalSaved(d.t, d.id, d.amt));
             return { dep, total };
         }
-        function recordGoalDeposit(r) {
+        function recordGoalDeposit(r, allowanceBatchId = null) {
             addToHistory('Goal Deposit', -r.total, 'savings', 'To goals: ' + r.dep.map((d) => `${d.name} ${d.amt}`).join(', '), null,
-                { goalDeposits: r.dep.map((d) => ({ t: d.t, id: d.id, amt: d.amt })) });
+                {
+                    goalDeposits: r.dep.map((d) => ({ t: d.t, id: d.id, amt: d.amt })),
+                    ...(allowanceBatchId ? { allowanceBatchId } : {})
+                });
             showNotification(`🎯 ${r.total} ⃁ moved from Savings to your goals`);
         }
         function refundToSavings(amt, name) {

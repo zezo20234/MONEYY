@@ -267,7 +267,7 @@
         let lastResponseId = null;
 
         function safeCommandText(command) {
-            return command.replace(/<[^>]+>/g, '').trimEnd() + ' ';
+            return command.replace(/<[^>]+>|\[[^\]]+\]/g, '').trimEnd() + ' ';
         }
 
         function renderCommandHelp() {

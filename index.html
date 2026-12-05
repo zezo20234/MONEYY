@@ -1846,6 +1846,27 @@
             max-height: 250px !important;
         }
 
+        .chart-info-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: rgba(102, 126, 234, 0.3);
+            border: 1px solid rgba(102, 126, 234, 0.5);
+            color: white;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            font-size: 14px;
+            cursor: pointer;
+            z-index: 10;
+            transition: all 0.2s;
+        }
+
+        .chart-info-btn:hover {
+            background: rgba(102, 126, 234, 0.5);
+            transform: scale(1.1);
+        }
+
         .heatmap-container {
             margin-bottom: 16px;
             background: rgba(255, 255, 255, 0.05);
@@ -2838,6 +2859,12 @@
 
             .chart-container {
                 height: 220px;
+            }
+
+            .chart-info-btn {
+                width: 32px;
+                height: 32px;
+                font-size: 16px;
             }
 
             .bottom-nav {
@@ -4935,7 +4962,7 @@
                 <div style="margin-bottom: 12px;">
                     <label style="font-size: 12px; color: rgba(255,255,255,0.5); margin-bottom: 8px; display: block;">Transaction Type</label>
                     <div class="filter-chips">
-                        <button class="filter-chip active" data-filter="all" data-type="all"
+                        <button class="filter-chip" data-filter="all" data-type="all"
                             onclick="applyTransactionFilter('all', 'all')">All</button>
                         <button class="filter-chip" data-filter="hangout" data-type="all"
                             onclick="applyTransactionFilter('hangout', 'all')">Hangout</button>
@@ -4943,7 +4970,7 @@
                             onclick="applyTransactionFilter('savings', 'all')">Savings</button>
                         <button class="filter-chip" data-filter="charity" data-type="all"
                             onclick="applyTransactionFilter('charity', 'all')">Charity</button>
-                        <button class="filter-chip" data-filter="all" data-type="purchase"
+                        <button class="filter-chip active" data-filter="all" data-type="purchase"
                             onclick="applyTransactionFilter('all', 'purchase')">Purchases</button>
                         <button class="filter-chip" data-filter="all" data-type="deposit"
                             onclick="applyTransactionFilter('all', 'deposit')">Deposits</button>
@@ -5009,35 +5036,45 @@
             <div class="section" id="chartsSection" style="display: none;">
                 <div class="section-title">Your Charts</div>
                 <div class="chart-container">
+                    <button class="chart-info-btn" onclick="showChartInfo('spending')">1</button>
                     <canvas id="spendingChart"></canvas>
                 </div>
-                <div class="chart-container" id="allowanceChartContainer" style="display: block;">
-                    <canvas id="allowanceChart"></canvas>
-                </div>
                 <div class="chart-container" id="balanceChartContainer" style="display: block;">
+                    <button class="chart-info-btn" onclick="showChartInfo('balance')">2</button>
                     <canvas id="balanceTrendChart"></canvas>
                 </div>
                 <div class="chart-container" id="highestBalanceChartContainer" style="display: block;">
+                    <button class="chart-info-btn" onclick="showChartInfo('highestBalance')">3</button>
                     <canvas id="highestBalanceChart"></canvas>
                 </div>
                 <div class="chart-container" id="dailySpendingChartContainer" style="display: block;">
+                    <button class="chart-info-btn" onclick="showChartInfo('dailySpending')">4</button>
                     <canvas id="dailySpendingChart"></canvas>
                 </div>
                 <div class="chart-container" id="spendingPatternsChartContainer" style="display: block;">
+                    <button class="chart-info-btn" onclick="showChartInfo('spendingPatterns')">5</button>
                     <canvas id="spendingPatternsChart"></canvas>
                 </div>
 
                 <!-- Spending Heatmap (day-of-week) -->
                 <div class="heatmap-container" id="heatmapContainer">
-                    <div class="section-title" style="font-size: 16px; margin-bottom: 10px;">🔥 Spending Heatmap</div>
+                    <div class="section-title" style="font-size: 16px; margin-bottom: 10px;">🔥 Spending Heatmap <button class="chart-info-btn" onclick="showChartInfo('heatmap')" style="font-size: 12px; padding: 2px 6px;">6</button></div>
                     <div class="heatmap-grid" id="heatmapGrid"></div>
                     <div class="card-limit" id="heatmapSummaryText" style="margin-top: 10px;">Not enough data yet</div>
                 </div>
 
-                <!-- Income vs Expense Trend -->
-                <div class="chart-container" id="incomeExpenseChartContainer" style="display: block;">
-                    <canvas id="incomeExpenseChart"></canvas>
+                <!-- Category Trend Chart -->
+                <div class="chart-container">
+                    <button class="chart-info-btn" onclick="showChartInfo('categoryTrend')">7</button>
+                    <canvas id="categoryTrendChart"></canvas>
                 </div>
+
+                <!-- Savings Growth Chart -->
+                <div class="chart-container">
+                    <button class="chart-info-btn" onclick="showChartInfo('savingsGrowth')">8</button>
+                    <canvas id="savingsGrowthChart"></canvas>
+                </div>
+
             </div>
 
             <div class="section" id="aiSection" style="display: none;">
@@ -5078,30 +5115,36 @@
 
             <div class="section" id="bugReportSection" style="display: none;">
                 <div class="section-title">🐛 Report a Bug</div>
-                <p style="color: rgba(255,255,255,0.6); font-size: 14px; margin-bottom: 20px;">
-                    Found something broken? Let Zezo know so he can fix it.
-                </p>
-                <div class="form-group">
-                    <label class="form-label">Bug Title</label>
-                    <input type="text" class="form-input" id="bugTitle" placeholder="e.g., Bottom nav not showing on desktop">
+                <div id="bugReportForm">
+                    <p style="color: rgba(255,255,255,0.6); font-size: 14px; margin-bottom: 20px;">
+                        Found something broken? Let Zezo know so he can fix it.
+                    </p>
+                    <div class="form-group">
+                        <label class="form-label">Bug Title</label>
+                        <input type="text" class="form-input" id="bugTitle" placeholder="e.g., Bottom nav not showing on desktop">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-input" id="bugDescription" rows="5" placeholder="Describe what happened, what you expected, and any steps to reproduce..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Severity</label>
+                        <select class="form-select" id="bugSeverity">
+                            <option value="low">Low - Minor annoyance</option>
+                            <option value="medium" selected>Medium - Affects functionality</option>
+                            <option value="high">High - Critical issue</option>
+                        </select>
+                    </div>
+                    <button class="modal-btn confirm" style="width: 100%; margin-top: 10px;" onclick="submitBugReport()">📤 Send Report to Zezo</button>
                 </div>
-                <div class="form-group">
-                    <label class="form-label">Description</label>
-                    <textarea class="form-input" id="bugDescription" rows="5" placeholder="Describe what happened, what you expected, and any steps to reproduce..."></textarea>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Severity</label>
-                    <select class="form-select" id="bugSeverity">
-                        <option value="low">Low - Minor annoyance</option>
-                        <option value="medium" selected>Medium - Affects functionality</option>
-                        <option value="high">High - Critical issue</option>
-                    </select>
-                </div>
-                <button class="modal-btn confirm" style="width: 100%; margin-top: 10px;" onclick="submitBugReport()">📤 Send Report to Zezo</button>
                 <div id="bugReportOutput" style="margin-top: 20px; display: none;">
-                    <label class="form-label">Your Report (Copy this and send to Zezo):</label>
+                    <label class="form-label">Your Report:</label>
                     <textarea class="form-input" id="bugReportText" rows="8" readonly style="background: rgba(0,0,0,0.3);"></textarea>
                     <button class="modal-btn cancel" style="width: 100%; margin-top: 10px;" onclick="copyBugReport()">📋 Copy to Clipboard</button>
+                </div>
+                <div id="bugReportInbox" style="margin-top: 20px; display: none;">
+                    <div class="section-title" style="margin-bottom: 12px;">📬 Bug Reports Inbox</div>
+                    <div id="bugReportsList" style="max-height: 400px; overflow-y: auto;"></div>
                 </div>
             </div>
 
@@ -5315,8 +5358,7 @@
                         • "clear history for [username]"<br><br>
                         <strong>Settings:</strong><br>
                         • "set minimum savings to 50 for [username]"<br>
-                        • "enable playstation for [username]"<br>
-                        • "disable playstation for [username]"<br><br>
+
                         <strong>Danger:</strong><br>
                         • "delete user [username]"
                     </div>
@@ -5645,9 +5687,9 @@
 
     <!-- Leftovers of the removed PlayStation bucket (never shown; keep older code from failing on a missing element) -->
     <div id="psLegacyStubs" hidden aria-hidden="true">
-        <span id="playstationBalance"></span>
+
         <input type="number" id="editPlaystation" value="0">
-        <div id="playstationSliderContainer"><span id="playstationPercentLabel"></span><span id="playstationSplit"></span><input type="range" class="slider" id="playstationSlider" min="0" max="120" step="0.01" value="0"></div>
+
         <select id="settingsEnablePlaystation"><option value="false" selected>No</option><option value="true">Yes</option></select>
         <div id="settingsPlaystationAmountGroup"><input type="number" id="settingsPlaystationAmount" disabled></div>
         <div id="budgetPlaystationPercentGroup"><input type="number" id="budgetPlaystationPercent" value="0"></div>
@@ -5766,6 +5808,7 @@
                 <div class="modal-title">Settings</div>
                 <button class="close-btn" onclick="closeModal('settingsModal')">&times;</button>
             </div>
+            <div style="text-align: center; color: rgba(255,255,255,0.5); font-size: 12px; margin-bottom: 16px;">Made in September 2026 by Zezo</div>
 
             <!-- Admin Panel (Zezo only) — first thing in Settings so it is easy to find -->
             <div class="form-group" id="adminPanelSettingsSection"
@@ -8340,7 +8383,7 @@
                 <div class="adm-stat"><span>Biggest spending day</span><b>${topDay ? `${admMoney(topDay[1])}` : '—'}</b>${topDay ? `<small>${admEsc(topDay[0])}</small>` : ''}</div>
             </div>`;
 
-            const bucketLabel = { hangout: 'Hangout', savings: 'Savings', playstation: 'PlayStation' };
+            const bucketLabel = { hangout: 'Hangout', savings: 'Savings' };
             const buckets = bucketNums.length
                 ? `<div class="adm-grid">${bucketNums.map(([k, v]) => `<div class="adm-stat"><span>${admEsc(bucketLabel[k] || admHuman(k))}</span><b>${admMoney(v)}</b></div>`).join('')}</div>`
                 : '<div class="adm-none">No buckets saved yet</div>';
@@ -8791,7 +8834,7 @@
         // which clears caches/SW and reloads to fetch the freshest files.
         // Updates are MANUAL - users must explicitly choose to update to get
         // the new version. The app won't auto-update on restart.
-        const APP_VERSION = 'Zezo UI 1.0'; // Base version of this build
+        const APP_VERSION = 'Zezo UI 3.2'; // Base version of this build
         let latestUpdateInfo = null; // { version, description, releasedAt, releasedBy }
         let updateListenerAttached = false;
 
@@ -10215,7 +10258,7 @@ Rules:
             // Calculate spending analysis
             const monthlySpending = getMonthlySpending();
             const weeklySpending = getWeeklySpending();
-            const totalBalance = balances.hangout + balances.savings + balances.playstation;
+            const totalBalance = balances.hangout + balances.savings;
             const enhancedAnalysis = getEnhancedSpendingAnalysis();
 
             // Get recent transactions
@@ -10750,7 +10793,7 @@ Use the conversation history provided to you to remember what's already been sai
             const spendingByCategory = {
                 hangout: 0,
                 savings: 0,
-                playstation: 0
+
             };
 
             history.forEach(item => {
@@ -10864,22 +10907,64 @@ Use the conversation history provided to you to remember what's already been sai
         window.checkAIWarnings = function () {
             const context = getAIContext();
             const warnings = [];
+            const weekInfo = getWeekInfo();
+            const weekEnd = getWeekEndInfo();
+            const weekBudget = getWeekBudget();
+            const currentCycle = getCurrentCycle();
 
-            // Check hangout spending
-            if (context.spendingAnalysis.hangoutRemaining < 20) {
+            // Check weekly budget status
+            if (weekBudget.left < 5 && weekBudget.left > 0) {
                 warnings.push({
-                    title: "⚠️ Low Hangout Balance",
-                    message: `You only have ${context.spendingAnalysis.hangoutRemaining} ⃁ remaining in your Hangout bucket this month. Consider your spending carefully.`,
+                    title: "⚠️ Low Weekly Budget",
+                    message: `You only have ${weekBudget.left} ⃁ left this week (${weekEnd.daysLeftWeek} days remaining). Consider saving or adjusting your spending.`,
                     action: () => {
-                        document.getElementById('aiChatInput').value = "I have very little hangout money left. What should I do?";
+                        document.getElementById('aiChatInput').value = "I'm running low on weekly budget. What should I do?";
                         sendAIMessage();
                     }
                 });
             }
 
-            // Check monthly spending rate
+            // Check if overspent this week
+            if (weekBudget.spent > weekBudget.weeklyBudget) {
+                warnings.push({
+                    title: "🚨 Over Weekly Budget",
+                    message: `You've spent ${weekBudget.spent} ⃁ this week, which is ${r2(weekBudget.spent - weekBudget.weeklyBudget)} ⃁ over your ${weekBudget.weeklyBudget} ⃁ budget. Try to cut back for the rest of the week.`,
+                    action: () => {
+                        document.getElementById('aiChatInput').value = "I overspent my weekly budget. How can I recover?";
+                        sendAIMessage();
+                    }
+                });
+            }
+
+            // Check hangout spending (this month only)
+            const thisMonthHangoutSpent = history.filter(item => {
+                if (item.type !== 'Purchase' || item.category !== 'hangout') return false;
+                const itemDate = new Date(item.date);
+                return itemDate >= currentCycle.startDate;
+            }).reduce((sum, item) => sum + Math.abs(item.amount), 0);
+
+            const thisMonthHangoutRemaining = Math.max(0, userPreferences.hangoutLimit - thisMonthHangoutSpent);
+
+            if (thisMonthHangoutRemaining < 20) {
+                warnings.push({
+                    title: "⚠️ Low Hangout Balance",
+                    message: `You only have ${thisMonthHangoutRemaining} ⃁ remaining in your Hangout bucket this month. Consider your spending carefully.`,
+                    action: () => {
+                        document.getElementById('aiChatInput').value = "I have very little hangout money left this month. What should I do?";
+                        sendAIMessage();
+                    }
+                });
+            }
+
+            // Check monthly spending rate (this month only)
             const { daysPassed, daysRemaining } = getCycleDayInfo();
-            const dailyAverage = context.spendingAnalysis.monthlySpending / daysPassed;
+            const thisMonthSpending = history.filter(item => {
+                if (item.type !== 'Purchase') return false;
+                const itemDate = new Date(item.date);
+                return itemDate >= currentCycle.startDate;
+            }).reduce((sum, item) => sum + Math.abs(item.amount), 0);
+
+            const dailyAverage = thisMonthSpending / daysPassed;
             const projectedSpending = dailyAverage * daysRemaining;
 
             if (dailyAverage > 15 && daysPassed > 10) {
@@ -10908,6 +10993,35 @@ Use the conversation history provided to you to remember what's already been sai
                 }
             }
 
+            // Check for high spending days (this week only)
+            const dailySpending = {};
+            const weekStart = getWeekStartMs();
+            const weekEndTimestamp = weekStart + (7 * 24 * 60 * 60 * 1000);
+
+            history.forEach(item => {
+                if (item.type === 'Purchase') {
+                    const itemDate = new Date(item.date).getTime();
+                    if (itemDate >= weekStart && itemDate <= weekEndTimestamp) {
+                        const date = new Date(item.date).toLocaleDateString();
+                        const amount = Math.abs(item.amount);
+                        dailySpending[date] = (dailySpending[date] || 0) + amount;
+                    }
+                }
+            });
+
+            const maxSpending = Math.max(...Object.values(dailySpending), 0);
+            if (maxSpending > 50) {
+                const maxDate = Object.entries(dailySpending).find(([date, amount]) => amount === maxSpending)?.[0];
+                warnings.push({
+                    title: "💸 High Spending Day",
+                    message: `You spent ${maxSpending} ⃁ on ${maxDate} this week - that's a lot! Consider if there were ways to save.`,
+                    action: () => {
+                        document.getElementById('aiChatInput').value = "I had a high spending day this week. What can I learn from it?";
+                        sendAIMessage();
+                    }
+                });
+            }
+
             // Show first warning if any
             if (warnings.length > 0) {
                 const warning = warnings[0];
@@ -10931,7 +11045,7 @@ Use the conversation history provided to you to remember what's already been sai
             useFixedAmounts: false,
             hangoutPercent: 50,
             savingsPercent: 37.5,
-            playstationPercent: 12.5,
+
             fixedHangoutAmount: 35,
             fixedSavingsAmount: 25,
             weeklyHangoutBudget: 4, // Number of hangout days per week
@@ -10943,12 +11057,12 @@ Use the conversation history provided to you to remember what's already been sai
             budgetAlertThreshold: 80, // Alert when budget % reached
             budgetHangoutPercent: 50, // Budget allocation for hangout
             budgetSavingsPercent: 30, // Budget allocation for savings
-            budgetPlaystationPercent: 20 // Budget allocation for playstation
+
         };
         let balances = {
             hangout: 0,
             savings: 0,
-            playstation: 0
+
         };
 
         let history = [];
@@ -11474,7 +11588,7 @@ Use the conversation history provided to you to remember what's already been sai
             balances = {
                 hangout: 0,
                 savings: 0,
-                playstation: 0
+
             };
             history = [];
             historyKeys = [];
@@ -11591,8 +11705,38 @@ Use the conversation history provided to you to remember what's already been sai
                     const historyData = snapshot.val();
                     const pendDel = getPendingDeletes(username);
                     const hKeys = Object.keys(historyData).filter(k => !pendDel.includes(k));
-                    history = hKeys.map(k => historyData[k]).reverse();
-                    historyKeys = hKeys.slice().reverse();
+
+                    // Filter to last 2 months only for main view
+                    const twoMonthsAgo = new Date();
+                    twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
+                    const cutoffTime = twoMonthsAgo.getTime();
+
+                    // Separate recent and old transactions
+                    const recentKeys = [];
+                    const oldKeys = [];
+                    const recentHistory = [];
+                    const oldHistory = [];
+
+                    hKeys.forEach(k => {
+                        const item = historyData[k];
+                        const itemDate = new Date(item.date).getTime();
+                        if (itemDate >= cutoffTime) {
+                            recentKeys.push(k);
+                            recentHistory.push(item);
+                        } else {
+                            oldKeys.push(k);
+                            oldHistory.push(item);
+                        }
+                    });
+
+                    // Use only recent transactions for main view
+                    history = recentHistory.reverse();
+                    historyKeys = recentKeys.slice().reverse();
+
+                    // Store old transactions separately for Users section
+                    window.hiddenHistory = oldHistory;
+                    window.hiddenHistoryKeys = oldKeys;
+
                     updateTransactionsList();
                     updateCharts();
                     checkMonthlyReportNotification();
@@ -11601,6 +11745,8 @@ Use the conversation history provided to you to remember what's already been sai
                 } else {
                     history = [];
                     historyKeys = [];
+                    window.hiddenHistory = [];
+                    window.hiddenHistoryKeys = [];
                     updateTransactionsList();
                     updateCharts();
                 }
@@ -11841,7 +11987,7 @@ Use the conversation history provided to you to remember what's already been sai
                     <div style="font-size:13px;opacity:.6;margin:14px 0 0;">Where should it be added?</div>
                     ${btn('hangout', '🎉 Hangout', 'linear-gradient(135deg,#2ed573,#17a85a)')}
                     ${btn('savings', '💰 Savings', 'linear-gradient(135deg,#667eea,#4a5fd0)')}
-                    ${userPreferences.enablePlaystation ? btn('playstation', '🎮 PlayStation', 'linear-gradient(135deg,#8e7cf0,#6a4fd6)') : ''}
+
                     <button onclick="smsDecline('${item.id}')" style="width:100%;padding:12px;margin-top:14px;border:1px solid rgba(255,255,255,.25);border-radius:14px;font-size:15px;color:#ff6b6b;background:transparent;cursor:pointer;">✖ Ignore — don't add it</button>
                 </div>`;
             document.body.appendChild(el);
@@ -11916,7 +12062,7 @@ Use the conversation history provided to you to remember what's already been sai
                     <div style="font-size:13px;opacity:.6;margin:14px 0 0;">Where should it come out of?</div>
                     ${btn('hangout', '🎉 Hangout', 'linear-gradient(135deg,#2ed573,#17a85a)')}
                     ${btn('savings', '💰 Savings', 'linear-gradient(135deg,#667eea,#4a5fd0)')}
-                    ${userPreferences.enablePlaystation ? btn('playstation', '🎮 PlayStation', 'linear-gradient(135deg,#8e7cf0,#6a4fd6)') : ''}
+
                     <button onclick="smsDecline('${item.id}')" style="width:100%;padding:12px;margin-top:14px;border:1px solid rgba(255,255,255,.25);border-radius:14px;font-size:15px;color:#ff6b6b;background:transparent;cursor:pointer;">✖ Decline — this was a mistake</button>
                 </div>`;
             document.body.appendChild(el);
@@ -11982,15 +12128,21 @@ Use the conversation history provided to you to remember what's already been sai
                 userPreferences.enablePlaystation = false;
                 if (currentUser) set(ref(database, `users/${currentUser.username}/preferences/enablePlaystation`), false).catch(() => { });
             }
-            if (currentUser && balances && Number(balances.playstation) > 0) {
-                balances.savings = r2((Number(balances.savings) || 0) + Number(balances.playstation));
-                balances.playstation = 0;
-                saveBalances();
-            }
-            const total = r2(balances.hangout + balances.savings + balances.playstation);
+            const total = r2(balances.hangout + balances.savings);
             document.getElementById('totalBalance').textContent = `${total} ⃁`;
             document.getElementById('hangoutBalance').textContent = `${r2(balances.hangout)} ⃁`;
             document.getElementById('savingsBalance').textContent = `${r2(balances.savings)} ⃁`;
+
+            // Calculate lifetime savings (all-time total saved)
+            const lifetimeSavings = history.reduce((total, item) => {
+                if (item.type === 'Add Money' && item.category === 'savings') {
+                    return total + Math.abs(item.amount);
+                }
+                if (item.type === 'Purchase' && item.category === 'savings') {
+                    return total - Math.abs(item.amount);
+                }
+                return total;
+            }, 0);
 
             // Update budget progress
             updateBudgetProgress();
@@ -12010,14 +12162,16 @@ Use the conversation history provided to you to remember what's already been sai
             // Check Savings minimum for Asser
             const savingsLimit = document.getElementById('savingsLimit');
             const minimumSavings = userPreferences.minimumSavings || 0;
+            const lifetimeSavingsDisplay = lifetimeSavings > 0 ? ` | Lifetime: ${r2(lifetimeSavings)} ⃁` : '';
+
             if (minimumSavings > 0) {
                 if (balances.savings < minimumSavings) {
-                    savingsLimit.innerHTML = `<span class="limit-warning">⚠️ Below minimum! ${r2(minimumSavings - balances.savings)} ⃁ below required ${minimumSavings} ⃁</span>`;
+                    savingsLimit.innerHTML = `<span class="limit-warning">⚠️ Below minimum! ${r2(minimumSavings - balances.savings)} ⃁ below required ${minimumSavings} ⃁${lifetimeSavingsDisplay}</span>`;
                 } else {
-                    savingsLimit.textContent = `Min: ${minimumSavings} ⃁ (${r2(balances.savings - minimumSavings)} ⃁ available)`;
+                    savingsLimit.textContent = `Min: ${minimumSavings} ⃁ (${r2(balances.savings - minimumSavings)} ⃁ available)${lifetimeSavingsDisplay}`;
                 }
             } else {
-                savingsLimit.textContent = 'Flexible savings';
+                savingsLimit.textContent = `Flexible savings${lifetimeSavingsDisplay}`;
             }
 
             // Allowance timing is shared by everyone (Week counter + Allowance day pop-up),
@@ -12028,7 +12182,7 @@ Use the conversation history provided to you to remember what's already been sai
             // Update edit modal with current values
             document.getElementById('editHangout').placeholder = r2(balances.hangout);
             document.getElementById('editSavings').placeholder = r2(balances.savings);
-            document.getElementById('editPlaystation').placeholder = r2(balances.playstation);
+
 
             // Savings goal ring (and goal-reached celebration)
             updateSavingsGoalWidget(true);
@@ -12036,7 +12190,7 @@ Use the conversation history provided to you to remember what's already been sai
 
         // Transaction filter state
         let currentFilterCategory = 'all';
-        let currentFilterType = 'all';
+        let currentFilterType = 'purchase';
         let currentFilterTag = 'all';
         let currentFilterDate = 'all';
 
@@ -12338,19 +12492,29 @@ Use the conversation history provided to you to remember what's already been sai
             const spendingByCategory = {
                 hangout: 0,
                 savings: 0,
-                playstation: 0
+
             };
 
             const allowanceOverTime = [];
             const totalAllowance = [];
             let cumulativeAllowance = 0;
 
+            // Filter to last 3 months for charts (except spending chart which is this month only)
+            const threeMonthsAgoCharts = new Date();
+            threeMonthsAgoCharts.setMonth(threeMonthsAgoCharts.getMonth() - 3);
+            const cutoffTimeCharts = threeMonthsAgoCharts.getTime();
+
+            // Calendar month start (for charts that need this month only)
+            const now = new Date();
+            const calendarMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+            const calendarMonthStartTime = calendarMonthStart.getTime();
+
             history.forEach(item => {
+                const itemDate = new Date(item.date).getTime();
+                if (itemDate < cutoffTimeCharts) return; // Skip old transactions
+
                 if (item.type === 'Purchase') {
-                    const itemDate = new Date(item.date);
-                    if (isDateInCycle(itemDate, { startDate: currentCycle.startDate, endDate: null })) {
-                        spendingByCategory[item.category] += Math.abs(item.amount);
-                    }
+                    spendingByCategory[item.category] += Math.abs(item.amount);
                 }
                 if (item.type === 'Allowance') {
                     cumulativeAllowance += item.amount;
@@ -12362,15 +12526,31 @@ Use the conversation history provided to you to remember what's already been sai
                 }
             });
 
+            // Spending Chart - This month only (calendar month, not financial cycle)
+            const spendingByCategoryThisMonth = {
+                hangout: 0,
+                savings: 0,
+
+            };
+
+            history.forEach(item => {
+                if (item.type === 'Purchase' && item.category && spendingByCategoryThisMonth[item.category] !== undefined) {
+                    const itemDate = new Date(item.date).getTime();
+                    if (itemDate >= calendarMonthStartTime) {
+                        spendingByCategoryThisMonth[item.category] += Math.abs(item.amount);
+                    }
+                }
+            });
+
             // Spending Chart - Enhanced
             const spendingCtx = document.getElementById('spendingChart').getContext('2d');
             if (spendingChart) {
                 spendingChart.destroy();
             }
 
-            const hasSpending = spendingByCategory.hangout > 0 || spendingByCategory.savings > 0;
+            const hasSpending = spendingByCategoryThisMonth.hangout > 0 || spendingByCategoryThisMonth.savings > 0;
             const spendingData = hasSpending ?
-                [spendingByCategory.hangout, spendingByCategory.savings] :
+                [spendingByCategoryThisMonth.hangout, spendingByCategoryThisMonth.savings] :
                 [1, 1]; // Placeholder if no spending
             const spendingLabels = hasSpending ?
                 ['Hangout', 'Savings'] :
@@ -12413,7 +12593,7 @@ Use the conversation history provided to you to remember what's already been sai
                         },
                         title: {
                             display: true,
-                            text: `This month (${currentCycle.label})`,
+                            text: `Spending This Month (${calendarMonthStart.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })})`,
                             color: 'white',
                             font: { size: 16, weight: 'bold' },
                             padding: { bottom: 12 }
@@ -12430,91 +12610,8 @@ Use the conversation history provided to you to remember what's already been sai
                                     const value = context.parsed || 0;
                                     const total = context.dataset.data.reduce((a, b) => a + b, 0);
                                     const percentage = ((value / total) * 100).toFixed(1);
-                                    return `${label}: ${value} ⃁ (${percentage}%)`;
+                                    return `Spent on ${label}: ${value.toFixed(2)} ⃁ (${percentage}%)`;
                                 }
-                            }
-                        }
-                    }
-                }
-            });
-
-            // Allowance Chart - Enhanced
-            const allowanceCtx = document.getElementById('allowanceChart').getContext('2d');
-            if (allowanceChart) {
-                allowanceChart.destroy();
-            }
-
-            const recentAllowance = allowanceOverTime.slice(-8);
-            const allowanceLabels = recentAllowance.map(a => a.date);
-            const allowanceAmounts = recentAllowance.map(a => a.amount);
-            const cumulativeAmounts = recentAllowance.map(a => a.cumulative);
-
-            allowanceChart = new Chart(allowanceCtx, {
-                type: 'bar',
-                data: {
-                    labels: allowanceLabels.length > 0 ? allowanceLabels : ['No data yet'],
-                    datasets: [
-                        {
-                            label: 'Allowance',
-                            data: allowanceAmounts.length > 0 ? allowanceAmounts : [0],
-                            backgroundColor: 'rgba(102, 126, 234, 0.8)',
-                            borderColor: 'rgba(102, 126, 234, 1)',
-                            borderWidth: 2,
-                            borderRadius: 8,
-                            borderSkipped: false
-                        },
-                        {
-                            label: 'Total Saved',
-                            data: cumulativeAmounts.length > 0 ? cumulativeAmounts : [0],
-                            backgroundColor: 'rgba(46, 213, 115, 0.6)',
-                            borderColor: 'rgba(46, 213, 115, 1)',
-                            borderWidth: 2,
-                            borderRadius: 8,
-                            borderSkipped: false
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            display: true,
-                            position: 'top',
-                            labels: {
-                                color: 'white',
-                                font: { size: 12, weight: '600' },
-                                usePointStyle: true,
-                                pointStyle: 'circle'
-                            }
-                        },
-                        tooltip: {
-                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
-                            titleFont: { size: 14, weight: 'bold' },
-                            bodyFont: { size: 13 },
-                            padding: 12,
-                            cornerRadius: 8
-                        }
-                    },
-                    scales: {
-                        x: {
-                            ticks: {
-                                color: 'rgba(255,255,255,0.7)',
-                                font: { size: 11 }
-                            },
-                            grid: {
-                                color: 'rgba(255,255,255,0.1)',
-                                drawBorder: false
-                            }
-                        },
-                        y: {
-                            ticks: {
-                                color: 'rgba(255,255,255,0.7)',
-                                font: { size: 11 }
-                            },
-                            grid: {
-                                color: 'rgba(255,255,255,0.1)',
-                                drawBorder: false
                             }
                         }
                     }
@@ -12527,28 +12624,50 @@ Use the conversation history provided to you to remember what's already been sai
                 balanceChart.destroy();
             }
 
-            // Get balance history from transactions
+            // Get balance history from transactions - this month only
             const balanceHistory = [];
-            let runningBalance = 0;
-            const reversedHistory = [...history].reverse(); // Get chronological order
 
-            reversedHistory.forEach(item => {
-                if (item.category) {
-                    runningBalance += item.amount;
-                } else if (item.type === 'Allowance') {
-                    runningBalance += item.amount;
+            // Filter to this calendar month only (reuse calendarMonthStartTime from above)
+            const thisMonthHistory = history.filter(item => {
+                const itemDate = new Date(item.date).getTime();
+                return itemDate >= calendarMonthStartTime;
+            });
+
+            let runningBalance = balances.hangout + balances.savings;
+            const reversedHistory = [...thisMonthHistory].reverse(); // Get chronological order
+
+            // Work backwards from current balance, only add points when balance changes
+            let lastBalance = null;
+            for (let i = reversedHistory.length - 1; i >= 0; i--) {
+                const item = reversedHistory[i];
+
+                // Only add point if balance changed
+                if (lastBalance === null || Math.abs(runningBalance - lastBalance) > 0.01) {
+                    balanceHistory.unshift({
+                        date: new Date(item.date).toLocaleDateString(),
+                        balance: runningBalance
+                    });
+                    lastBalance = runningBalance;
                 }
-                balanceHistory.push({
-                    date: new Date(item.date).toLocaleDateString(),
-                    balance: runningBalance
-                });
-            });
 
-            // Add current balance
-            balanceHistory.push({
-                date: 'Today',
-                balance: balances.hangout + balances.savings + balances.playstation
-            });
+                // Reverse the transaction effect
+                if (item.category === 'hangout' || item.category === 'savings') {
+                    runningBalance -= item.amount;
+                } else if (item.type === 'Allowance' || item.type === 'Add Money') {
+                    runningBalance -= item.amount;
+                } else if (item.type === 'Purchase') {
+                    // Purchases reduce balance, so add back
+                    runningBalance += Math.abs(item.amount);
+                }
+            }
+
+            // Add current balance (only if different from last point)
+            if (lastBalance === null || Math.abs((balances.hangout + balances.savings) - lastBalance) > 0.01) {
+                balanceHistory.push({
+                    date: 'Today',
+                    balance: balances.hangout + balances.savings
+                });
+            }
 
             balanceChart = new Chart(balanceCtx, {
                 type: 'line',
@@ -12575,6 +12694,13 @@ Use the conversation history provided to you to remember what's already been sai
                         legend: {
                             display: false
                         },
+                        title: {
+                            display: true,
+                            text: `Balance Trend (This Month - ${calendarMonthStart.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })})`,
+                            color: 'white',
+                            font: { size: 16, weight: 'bold' },
+                            padding: { bottom: 12 }
+                        },
                         tooltip: {
                             backgroundColor: 'rgba(0, 0, 0, 0.8)',
                             titleFont: { size: 14, weight: 'bold' },
@@ -12583,7 +12709,7 @@ Use the conversation history provided to you to remember what's already been sai
                             cornerRadius: 8,
                             callbacks: {
                                 label: function (context) {
-                                    return `Balance: ${context.parsed.y} ⃁`;
+                                    return `Balance: ${context.parsed.y.toFixed(2)} ⃁`;
                                 }
                             }
                         }
@@ -12619,9 +12745,27 @@ Use the conversation history provided to you to remember what's already been sai
                 highestBalanceChart.destroy();
             }
 
-            // Calculate highest balance ever
-            const highestBalance = Math.max(...balanceHistory.map(b => b.balance));
-            const highestBalanceDate = balanceHistory.find(b => b.balance === highestBalance)?.date || 'Unknown';
+            // Calculate highest balance all-time
+            let allTimeHighestBalance = balances.hangout + balances.savings;
+            let allTimeHighestBalanceDate = 'Today';
+            let highestRunningBalance = balances.hangout + balances.savings;
+
+            const allHistoryReversed = [...history].reverse();
+            for (const item of allHistoryReversed) {
+                if (highestRunningBalance > allTimeHighestBalance) {
+                    allTimeHighestBalance = highestRunningBalance;
+                    allTimeHighestBalanceDate = new Date(item.date).toLocaleDateString();
+                }
+
+                // Reverse the transaction effect
+                if (item.category === 'hangout' || item.category === 'savings') {
+                    highestRunningBalance -= item.amount;
+                } else if (item.type === 'Allowance' || item.type === 'Add Money') {
+                    highestRunningBalance -= item.amount;
+                } else if (item.type === 'Purchase') {
+                    highestRunningBalance += Math.abs(item.amount);
+                }
+            }
 
             highestBalanceChart = new Chart(highestBalanceCtx, {
                 type: 'bar',
@@ -12629,7 +12773,7 @@ Use the conversation history provided to you to remember what's already been sai
                     labels: ['Highest Balance Ever'],
                     datasets: [{
                         label: 'Amount',
-                        data: [highestBalance],
+                        data: [allTimeHighestBalance],
                         backgroundColor: 'rgba(0, 245, 212, 0.8)',
                         borderColor: 'rgba(0, 245, 212, 1)',
                         borderWidth: 2,
@@ -12646,7 +12790,7 @@ Use the conversation history provided to you to remember what's already been sai
                         },
                         title: {
                             display: true,
-                            text: `Highest Balance: ${highestBalance} ⃁ on ${highestBalanceDate}`,
+                            text: `Highest Balance: ${allTimeHighestBalance.toFixed(2)} ⃁ on ${allTimeHighestBalanceDate}`,
                             color: 'white',
                             font: { size: 16, weight: 'bold' },
                             padding: { bottom: 20 }
@@ -12659,7 +12803,7 @@ Use the conversation history provided to you to remember what's already been sai
                             cornerRadius: 8,
                             callbacks: {
                                 label: function (context) {
-                                    return `Highest Balance: ${context.parsed.y} ⃁`;
+                                    return `Highest Balance: ${allTimeHighestBalance.toFixed(2)} ⃁`;
                                 }
                             }
                         }
@@ -12688,13 +12832,17 @@ Use the conversation history provided to you to remember what's already been sai
                 dailySpendingChart.destroy();
             }
 
-            // Calculate daily spending
+            // Calculate daily spending (last 3 months only - cutoffTimeCharts already defined above)
             const dailySpendingData = {};
+
             history.forEach(item => {
                 if (item.type === 'Purchase') {
-                    const date = new Date(item.date).toLocaleDateString();
-                    const amount = Math.abs(item.amount);
-                    dailySpendingData[date] = (dailySpendingData[date] || 0) + amount;
+                    const itemDate = new Date(item.date).getTime();
+                    if (itemDate >= cutoffTimeCharts) {
+                        const date = new Date(item.date).toLocaleDateString();
+                        const amount = Math.abs(item.amount);
+                        dailySpendingData[date] = (dailySpendingData[date] || 0) + amount;
+                    }
                 }
             });
 
@@ -12743,7 +12891,7 @@ Use the conversation history provided to you to remember what's already been sai
                             cornerRadius: 8,
                             callbacks: {
                                 label: function (context) {
-                                    return `Spending: ${context.parsed.y} ⃁`;
+                                    return `Spending: ${context.parsed.y.toFixed(2)} ⃁`;
                                 }
                             }
                         }
@@ -12773,40 +12921,63 @@ Use the conversation history provided to you to remember what's already been sai
                 }
             });
 
-            // Spending Patterns Chart (Month-over-Month Comparison)
+            // Spending Patterns Chart (This Month vs Last 2 Months)
             const spendingPatternsCtx = document.getElementById('spendingPatternsChart').getContext('2d');
             if (spendingPatternsChart) {
                 spendingPatternsChart.destroy();
             }
 
-            // Spending by financial month (last 6 cycles, including custom months)
-            const chartCycles = getChartCycles(6);
-            const monthlySpendingData = {};
-            chartCycles.forEach(c => {
-                monthlySpendingData[c.label] = 0;
-            });
+            // Calculate spending for this month and last 2 months
+            let thisMonthSpending = 0;
+            let lastMonthSpending = 0;
+            let twoMonthsAgoSpending = 0;
 
+            // This month
             history.forEach(item => {
-                if (item.type !== 'Purchase') return;
-                const itemDate = new Date(item.date);
-                for (const c of chartCycles) {
-                    if (isDateInCycle(itemDate, c)) {
-                        monthlySpendingData[c.label] += Math.abs(item.amount);
-                        break;
+                if (item.type === 'Purchase') {
+                    const itemDate = new Date(item.date).getTime();
+                    if (itemDate >= calendarMonthStartTime) {
+                        thisMonthSpending += Math.abs(item.amount);
                     }
                 }
             });
 
-            const monthLabels = chartCycles.map(c => getCycleChartLabel(c));
-            const monthValues = chartCycles.map(c => monthlySpendingData[c.label] || 0);
+            // Last month
+            const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 1);
+            const lastMonthStartTime = lastMonthStart.getTime();
+            const lastMonthEndTime = lastMonthEnd.getTime();
 
-            // Calculate month-over-month change
-            const momChanges = [];
-            for (let i = 1; i < monthValues.length; i++) {
-                const change = monthValues[i] - monthValues[i - 1];
-                const percentChange = monthValues[i - 1] > 0 ? ((change / monthValues[i - 1]) * 100).toFixed(1) : 0;
-                momChanges.push(percentChange);
-            }
+            history.forEach(item => {
+                if (item.type === 'Purchase') {
+                    const itemDate = new Date(item.date).getTime();
+                    if (itemDate >= lastMonthStartTime && itemDate < lastMonthEndTime) {
+                        lastMonthSpending += Math.abs(item.amount);
+                    }
+                }
+            });
+
+            // 2 months ago
+            const twoMonthsAgoStart = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+            const twoMonthsAgoEnd = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            const twoMonthsAgoStartTime = twoMonthsAgoStart.getTime();
+            const twoMonthsAgoEndTime = twoMonthsAgoEnd.getTime();
+
+            history.forEach(item => {
+                if (item.type === 'Purchase') {
+                    const itemDate = new Date(item.date).getTime();
+                    if (itemDate >= twoMonthsAgoStartTime && itemDate < twoMonthsAgoEndTime) {
+                        twoMonthsAgoSpending += Math.abs(item.amount);
+                    }
+                }
+            });
+
+            const monthLabels = [
+                twoMonthsAgoStart.toLocaleDateString('en-US', { month: 'short' }),
+                lastMonthStart.toLocaleDateString('en-US', { month: 'short' }),
+                calendarMonthStart.toLocaleDateString('en-US', { month: 'short' })
+            ];
+            const monthValues = [twoMonthsAgoSpending, lastMonthSpending, thisMonthSpending];
 
             spendingPatternsChart = new Chart(spendingPatternsCtx, {
                 type: 'line',
@@ -12835,7 +13006,7 @@ Use the conversation history provided to you to remember what's already been sai
                         },
                         title: {
                             display: true,
-                            text: 'Spending Patterns (Financial Months)',
+                            text: 'Spending This Month vs Last 2 Months',
                             color: 'white',
                             font: { size: 16, weight: 'bold' },
                             padding: { bottom: 20 }
@@ -12851,14 +13022,13 @@ Use the conversation history provided to you to remember what's already been sai
                                     const value = context.parsed.y;
                                     const index = context.dataIndex;
                                     let momText = '';
-                                    if (index > 0) {
-                                        const prevValue = monthValues[index - 1];
-                                        const change = value - prevValue;
-                                        const percentChange = prevValue > 0 ? ((change / prevValue) * 100).toFixed(1) : 0;
+                                    if (index === 2 && lastMonthSpending > 0) {
+                                        const change = thisMonthSpending - lastMonthSpending;
+                                        const percentChange = ((change / lastMonthSpending) * 100).toFixed(1);
                                         const trend = change >= 0 ? '📈' : '📉';
                                         momText = `\n${trend} ${percentChange}% vs last month`;
                                     }
-                                    return `Spending: ${value} ⃁${momText}`;
+                                    return `Spending: ${value.toFixed(2)} ⃁${momText}`;
                                 }
                             }
                         }
@@ -12888,15 +13058,16 @@ Use the conversation history provided to you to remember what's already been sai
                 }
             });
 
-            // New: heatmap, income vs expense trend, category alerts, forecast
+            // New: heatmap, category alerts, forecast, new charts
             updateSpendingHeatmap();
-            updateIncomeExpenseChart();
             updateCategoryBudgetAlerts();
             updateExpenseForecast();
+            updateCategoryTrendChart();
+            updateSavingsGrowthChart();
         }
 
         // ===== Spending Heatmap (feature 8) =====
-        // Shows total spending per day-of-week across all logged purchases.
+        // Shows total spending per day-of-week for this month and last month only.
         function updateSpendingHeatmap() {
             const grid = document.getElementById('heatmapGrid');
             const summaryEl = document.getElementById('heatmapSummaryText');
@@ -12906,12 +13077,22 @@ Use the conversation history provided to you to remember what's already been sai
             const totals = [0, 0, 0, 0, 0, 0, 0];
             let purchaseCount = 0;
 
+            // Filter to this month and last month only
+            const now = new Date();
+            const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+            const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            const lastMonthStartTime = lastMonthStart.getTime();
+
             history.forEach(item => {
                 if (item.type === 'Purchase') {
-                    const d = new Date(item.date);
-                    if (!isNaN(d)) {
-                        totals[d.getDay()] += Math.abs(item.amount);
-                        purchaseCount++;
+                    const itemDate = new Date(item.date).getTime();
+                    // Only include if from this month or last month
+                    if (itemDate >= lastMonthStartTime) {
+                        const d = new Date(item.date);
+                        if (!isNaN(d)) {
+                            totals[d.getDay()] += Math.abs(item.amount);
+                            purchaseCount++;
+                        }
                     }
                 }
             });
@@ -12948,15 +13129,226 @@ Use the conversation history provided to you to remember what's already been sai
                 : 'Not enough data yet';
         }
 
+        // ===== Category Trend Chart (new) =====
+        // Shows spending in each category over the last 3 months
+        let categoryTrendChart = null;
+        function updateCategoryTrendChart() {
+            const canvasEl = document.getElementById('categoryTrendChart');
+            if (!canvasEl) return;
+            const ctx = canvasEl.getContext('2d');
+            if (categoryTrendChart) categoryTrendChart.destroy();
+
+            // Get last 3 months data
+            const months = [];
+            const now = new Date();
+            for (let i = 2; i >= 0; i--) {
+                const monthStart = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                const monthEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+                months.push({
+                    label: monthStart.toLocaleDateString('en-US', { month: 'short' }),
+                    start: monthStart.getTime(),
+                    end: monthEnd.getTime(),
+                    hangout: 0,
+                    savings: 0,
+    
+                });
+            }
+
+            history.forEach(item => {
+                if (item.type === 'Purchase' && item.category) {
+                    const itemDate = new Date(item.date).getTime();
+                    for (const month of months) {
+                        if (itemDate >= month.start && itemDate < month.end) {
+                            if (month[item.category] !== undefined) {
+                                month[item.category] += Math.abs(item.amount);
+                            }
+                            break;
+                        }
+                    }
+                }
+            });
+
+            categoryTrendChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: months.map(m => m.label),
+                    datasets: [
+                        {
+                            label: 'Hangout',
+                            data: months.map(m => m.hangout),
+                            borderColor: 'rgba(102, 126, 234, 1)',
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                            fill: false,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Savings',
+                            data: months.map(m => m.savings),
+                            borderColor: 'rgba(46, 213, 115, 1)',
+                            backgroundColor: 'rgba(46, 213, 115, 0.1)',
+                            fill: false,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'PlayStation',
+
+                            borderColor: 'rgba(255, 107, 107, 1)',
+                            backgroundColor: 'rgba(255, 107, 107, 0.1)',
+                            fill: false,
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        title: {
+                            display: true,
+                            text: 'Category Spending Trend (Last 3 Months)',
+                            color: 'white',
+                            font: { size: 16, weight: 'bold' },
+                            padding: { bottom: 20 }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            titleFont: { size: 14, weight: 'bold' },
+                            bodyFont: { size: 13 },
+                            padding: 12,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function (context) {
+                                    return `${context.dataset.label}: ${context.parsed.y.toFixed(2)} ⃁`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: 'rgba(255,255,255,0.7)', font: { size: 11 } },
+                            grid: { color: 'rgba(255,255,255,0.1)', drawBorder: false }
+                        },
+                        y: {
+                            ticks: { color: 'rgba(255,255,255,0.7)', font: { size: 11 } },
+                            grid: { color: 'rgba(255,255,255,0.1)', drawBorder: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ===== Savings Growth Chart (new) =====
+        // Shows how savings balance has grown over time
+        let savingsGrowthChart = null;
+        function updateSavingsGrowthChart() {
+            const canvasEl = document.getElementById('savingsGrowthChart');
+            if (!canvasEl) return;
+            const ctx = canvasEl.getContext('2d');
+            if (savingsGrowthChart) savingsGrowthChart.destroy();
+
+            // Calculate savings history over last 3 months
+            const savingsHistory = [];
+            const threeMonthsAgo = new Date();
+            threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+            const cutoffTime = threeMonthsAgo.getTime();
+
+            let currentSavings = balances.savings;
+            const savingsTransactions = history.filter(item => {
+                const itemDate = new Date(item.date).getTime();
+                return itemDate >= cutoffTime && (item.category === 'savings' || item.type === 'Add Money' || item.type === 'Purchase');
+            }).reverse();
+
+            savingsHistory.push({
+                date: 'Today',
+                savings: currentSavings
+            });
+
+            for (const item of savingsTransactions) {
+                if (item.category === 'savings' || item.type === 'Add Money') {
+                    currentSavings -= Math.abs(item.amount);
+                } else if (item.type === 'Purchase' && item.category === 'savings') {
+                    currentSavings += Math.abs(item.amount);
+                }
+                savingsHistory.push({
+                    date: new Date(item.date).toLocaleDateString(),
+                    savings: currentSavings
+                });
+            }
+
+            savingsHistory.reverse();
+
+            savingsGrowthChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: savingsHistory.map(s => s.date),
+                    datasets: [{
+                        label: 'Savings Balance',
+                        data: savingsHistory.map(s => s.savings),
+                        borderColor: 'rgba(46, 213, 115, 1)',
+                        backgroundColor: 'rgba(46, 213, 115, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: 'rgba(46, 213, 115, 1)',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        title: {
+                            display: true,
+                            text: 'Savings Growth (Last 3 Months)',
+                            color: 'white',
+                            font: { size: 16, weight: 'bold' },
+                            padding: { bottom: 20 }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            titleFont: { size: 14, weight: 'bold' },
+                            bodyFont: { size: 13 },
+                            padding: 12,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function (context) {
+                                    return `Savings: ${context.parsed.y.toFixed(2)} ⃁`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: 'rgba(255,255,255,0.7)', font: { size: 11 } },
+                            grid: { color: 'rgba(255,255,255,0.1)', drawBorder: false }
+                        },
+                        y: {
+                            min: 0,
+                            ticks: { color: 'rgba(255,255,255,0.7)', font: { size: 11 } },
+                            grid: { color: 'rgba(255,255,255,0.1)', drawBorder: false }
+                        }
+                    }
+                }
+            });
+        }
+
         // ===== Income vs Expense Trend (feature 9) =====
-        // Allowance vs spending totals per financial month (last 6 cycles).
+        // Allowance vs spending totals per financial month (last 3 cycles).
         function updateIncomeExpenseChart() {
             const canvasEl = document.getElementById('incomeExpenseChart');
             if (!canvasEl) return;
             const ctx = canvasEl.getContext('2d');
             if (incomeExpenseChart) incomeExpenseChart.destroy();
 
-            const chartCycles = getChartCycles(6);
+            const chartCycles = getChartCycles(3);
             const months = chartCycles.map(c => ({
                 cycle: c,
                 label: getCycleChartLabel(c),
@@ -13004,9 +13396,7 @@ Use the conversation history provided to you to remember what's already been sai
                     maintainAspectRatio: false,
                     plugins: {
                         legend: {
-                            display: true,
-                            position: 'top',
-                            labels: { color: 'white', font: { size: 12, weight: '600' }, usePointStyle: true, pointStyle: 'circle' }
+                            display: false
                         },
                         tooltip: {
                             backgroundColor: 'rgba(0, 0, 0, 0.8)',
@@ -13024,12 +13414,63 @@ Use the conversation history provided to you to remember what's already been sai
             });
         }
 
+        // ===== Chart Info Function =====
+        window.showChartInfo = function(chartType) {
+            const info = {
+                spending: {
+                    title: 'Spending This Month',
+                    description: 'Shows how much you spent in each category THIS CALENDAR MONTH only (1st to end of month).',
+                    timeRange: 'Current calendar month only'
+                },
+                balance: {
+                    title: 'Balance Trend',
+                    description: 'Shows your total balance changes THIS CALENDAR MONTH only. Only shows dots when balance actually changes.',
+                    timeRange: 'Current calendar month only'
+                },
+                highestBalance: {
+                    title: 'Highest Balance',
+                    description: 'Shows your highest balance achieved ALL TIME.',
+                    timeRange: 'All time'
+                },
+                dailySpending: {
+                    title: 'Highest Spending Day',
+                    description: 'Shows your top 7 highest spending days in the last 3 months.',
+                    timeRange: 'Last 3 months'
+                },
+                spendingPatterns: {
+                    title: 'Spending This Month vs Last 2 Months',
+                    description: 'Compares your total spending this month vs last 2 months with percentage change.',
+                    timeRange: 'This month and last 2 months only'
+                },
+                heatmap: {
+                    title: 'Spending Heatmap',
+                    description: 'Shows which days of the week you spend the most on THIS MONTH and LAST MONTH only.',
+                    timeRange: 'This month and last month only'
+                },
+                categoryTrend: {
+                    title: 'Category Spending Trend',
+                    description: 'Shows spending in each category (Hangout, Savings, PlayStation) over the last 3 months.',
+                    timeRange: 'Last 3 months'
+                },
+                savingsGrowth: {
+                    title: 'Savings Growth',
+                    description: 'Shows how your savings balance has grown over the last 3 months.',
+                    timeRange: 'Last 3 months'
+                }
+            };
+
+            const chartInfo = info[chartType];
+            if (chartInfo) {
+                alert(`📊 ${chartInfo.title}\n\n${chartInfo.description}\n\n📅 Time Range: ${chartInfo.timeRange}`);
+            }
+        };
+
         // ===== Category-Specific Alerts (feature 10) =====
         // Uses the existing per-category budget % (Settings → Monthly Budget Planning)
         // to warn when a category's spend-this-month crosses the alert threshold.
         function getMonthlySpendingByCategory() {
             const firstDayOfMonth = getCurrentCycle().startDate;
-            const totals = { hangout: 0, savings: 0, playstation: 0 };
+            const totals = { hangout: 0, savings: 0 };
             history.forEach(item => {
                 if (item.type === 'Purchase' && item.category) {
                     const d = new Date(item.date);
@@ -13045,8 +13486,8 @@ Use the conversation history provided to you to remember what's already been sai
         // Auto is the default for everyone: the monthly budget is the usual allowance and each
         // category's budget is that category's share of it, so it updates by itself whenever the
         // income or split changes. Custom keeps the numbers the user typed in Settings.
-        const BUDGET_LEGACY_DEFAULTS = { target: 140, hangout: 50, savings: 30, playstation: 20 };
-        const BUDGET_CATEGORY_LABELS = { hangout: 'Hangout', savings: 'Savings', playstation: 'PlayStation' };
+        const BUDGET_LEGACY_DEFAULTS = { target: 140, hangout: 50, savings: 30 };
+        const BUDGET_CATEGORY_LABELS = { hangout: 'Hangout', savings: 'Savings' };
 
         function budgetNum(v, fallback) {
             return (v === undefined || v === null || v === '' || isNaN(Number(v))) ? fallback : Number(v);
@@ -13063,16 +13504,16 @@ Use the conversation history provided to you to remember what's already been sai
             return differs(p.monthlyBudgetTarget, d.target)
                 || differs(p.budgetHangoutPercent, d.hangout)
                 || differs(p.budgetSavingsPercent, d.savings)
-                || differs(p.budgetPlaystationPercent, d.playstation);
+
         }
 
         function makeBudgetPlan(mode, target, amounts, psOn) {
-            const cats = ['hangout', 'savings', 'playstation'].map(key => {
+            const cats = ['hangout', 'savings'].map(key => {
                 const amount = Math.max(0, Math.round(amounts[key] || 0));
                 return {
                     key,
                     label: BUDGET_CATEGORY_LABELS[key],
-                    enabled: key !== 'playstation' || !!psOn,
+                    enabled: true,
                     amount,
                     pct: target > 0 ? Math.round(amount / target * 1000) / 10 : 0
                 };
@@ -13086,7 +13527,7 @@ Use the conversation history provided to you to remember what's already been sai
             const psOn = plan.cats[2].enabled;
             const s = psOn ? Math.round(plan.cats[1].pct) : Math.max(0, 100 - h);
             const ps = psOn ? Math.max(0, 100 - h - s) : 0;
-            return { hangout: h, savings: Math.max(0, psOn ? Math.min(s, 100 - h) : s), playstation: ps };
+            return { hangout: h, savings: s };
         }
 
         function getAutoBudgetPlan() {
@@ -13104,12 +13545,12 @@ Use the conversation history provided to you to remember what's already been sai
             const pct = {
                 hangout: budgetNum(p.budgetHangoutPercent, d.hangout),
                 savings: budgetNum(p.budgetSavingsPercent, d.savings),
-                playstation: psOn ? budgetNum(p.budgetPlaystationPercent, d.playstation) : 0
+    
             };
             return makeBudgetPlan('custom', target, {
                 hangout: target * pct.hangout / 100,
                 savings: target * pct.savings / 100,
-                playstation: target * pct.playstation / 100
+    
             }, psOn);
         }
 
@@ -13122,7 +13563,7 @@ Use the conversation history provided to you to remember what's already been sai
             userPreferences.monthlyBudgetTarget = plan.target;
             userPreferences.budgetHangoutPercent = w.hangout;
             userPreferences.budgetSavingsPercent = w.savings;
-            userPreferences.budgetPlaystationPercent = w.playstation;
+
             userPreferences.budgetMode = 'custom';
         }
 
@@ -13293,7 +13734,7 @@ Use the conversation history provided to you to remember what's already been sai
 
                 const username = currentUser.username;
                 const updates = {};
-                updates[`users/${username}/balances`] = backup.balances || { hangout: 0, savings: 0, playstation: 0 };
+                updates[`users/${username}/balances`] = backup.balances || { hangout: 0, savings: 0 };
                 updates[`users/${username}/preferences`] = backup.preferences || userPreferences;
                 updates[`users/${username}/history`] = backup.history || null;
                 updates[`users/${username}/goals`] = backup.goals || null;
@@ -13749,6 +14190,14 @@ Use the conversation history provided to you to remember what's already been sai
                     document.getElementById('bugReportOutput').style.display = 'none';
                 }
             }
+            if (tab === 'bugReport') {
+                const isZezo = currentUser && currentUser.username.toLowerCase() === 'zezo';
+                const form = document.getElementById('bugReportForm');
+                const inbox = document.getElementById('bugReportInbox');
+                if (form) form.style.display = isZezo ? 'none' : 'block';
+                if (inbox) inbox.style.display = isZezo ? 'block' : 'none';
+                if (isZezo) loadBugReports();
+            }
             if (tab === 'rewards') renderRewards();
             if (tab === 'goals') renderGoalsTab();
             if (tab === 'home') autoGenerateWeeklyOverview();
@@ -13771,7 +14220,7 @@ Use the conversation history provided to you to remember what's already been sai
         };
 
         // Bug Report functions
-        window.submitBugReport = function () {
+        window.submitBugReport = async function () {
             const title = document.getElementById('bugTitle').value.trim();
             const description = document.getElementById('bugDescription').value.trim();
             const severity = document.getElementById('bugSeverity').value;
@@ -13785,26 +14234,28 @@ Use the conversation history provided to you to remember what's already been sai
             const timestamp = now.toISOString();
             const user = currentUser ? currentUser.username : 'Unknown';
 
-            const report = `🐛 BUG REPORT
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            const report = {
+                title,
+                description,
+                severity,
+                user,
+                timestamp,
+                status: 'new'
+            };
 
-Title: ${title}
-Severity: ${severity.toUpperCase()}
-Reported by: ${user}
-Date: ${timestamp}
+            // Save to Firebase for Zezo to see
+            try {
+                const bugReportsRef = ref(database, 'bugReports');
+                await push(bugReportsRef, report);
+                showNotification('✅ Bug report sent to Zezo!');
 
-Description:
-${description}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
-
-            document.getElementById('bugReportText').value = report;
-            document.getElementById('bugReportOutput').style.display = 'block';
-            showNotification('Report generated! Copy and send to Zezo');
-
-            // Clear form
-            document.getElementById('bugTitle').value = '';
-            document.getElementById('bugDescription').value = '';
+                // Clear form
+                document.getElementById('bugTitle').value = '';
+                document.getElementById('bugDescription').value = '';
+            } catch (error) {
+                console.error('Error saving bug report:', error);
+                showNotification('Failed to send report. Please try again.', true);
+            }
         };
 
         window.copyBugReport = function () {
@@ -13812,6 +14263,64 @@ ${description}
             text.select();
             document.execCommand('copy');
             showNotification('Copied to clipboard!');
+        };
+
+        // Load bug reports for Zezo
+        function loadBugReports() {
+            if (!currentUser || currentUser.username.toLowerCase() !== 'zezo') return;
+
+            const bugReportsRef = ref(database, 'bugReports');
+            onValue(bugReportsRef, (snapshot) => {
+                const reportsList = document.getElementById('bugReportsList');
+                const inbox = document.getElementById('bugReportInbox');
+
+                if (!reportsList || !inbox) return;
+
+                inbox.style.display = 'block';
+
+                if (!snapshot.exists()) {
+                    reportsList.innerHTML = '<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">📭 No new mail</div>';
+                    return;
+                }
+
+                const reports = Object.entries(snapshot.val())
+                    .map(([id, report]) => ({ id, ...report }))
+                    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+                if (reports.length === 0) {
+                    reportsList.innerHTML = '<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">📭 No new mail</div>';
+                    return;
+                }
+
+                reportsList.innerHTML = reports.map(report => `
+                    <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 16px; margin-bottom: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px;">
+                            <div style="font-weight: 700; color: rgba(255,255,255,0.95);">${report.title}</div>
+                            <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${new Date(report.timestamp).toLocaleDateString()}</div>
+                        </div>
+                        <div style="font-size: 12px; color: rgba(255,255,255,0.6); margin-bottom: 8px;">
+                            <span style="color: var(--accent-1, #00f5d4);">${report.user}</span> • ${report.severity.toUpperCase()}
+                        </div>
+                        <div style="font-size: 13px; color: rgba(255,255,255,0.8); line-height: 1.5; margin-bottom: 12px;">${report.description}</div>
+                        <div style="display: flex; gap: 8px;">
+                            <button class="modal-btn cancel" style="padding: 6px 12px; font-size: 12px;" onclick="markBugReportResolved('${report.id}')">✅ Completed</button>
+                            <button class="modal-btn cancel" style="padding: 6px 12px; font-size: 12px;" onclick="deleteBugReport('${report.id}')">🗑️ Delete</button>
+                        </div>
+                    </div>
+                `).join('');
+            });
+        }
+
+        window.markBugReportResolved = function (id) {
+            set(ref(database, `bugReports/${id}/status`), 'resolved')
+                .then(() => showNotification('Report marked as resolved'))
+                .catch(() => showNotification('Failed to update report', true));
+        };
+
+        window.deleteBugReport = function (id) {
+            remove(ref(database, `bugReports/${id}`))
+                .then(() => showNotification('Report deleted'))
+                .catch(() => showNotification('Failed to delete report', true));
         };
 
         // Weekly AI Overview
@@ -13832,16 +14341,16 @@ ${description}
 
             // Get data using correct functions
             const weekInfo = getWeekInfo();
-            const weekEnd = getWeekEndInfo();
+            const weekEndInfo = getWeekEndInfo();
             const weekBudget = getWeekBudget();
 
             const balanceData = {
                 hangout: balances.hangout || 0,
                 savings: balances.savings || 0,
-                playstation: balances.playstation || 0
+
             };
 
-            const basicSummary = `📊 **Weekly Summary**<br><br>Week ${weekInfo.week}: ${weekEnd.daysLeftWeek} days left<br>Hangout: ${balanceData.hangout} ⃁ (Spent: ${weekBudget.spent} ⃁, Left: ${weekBudget.left} ⃁)<br>Savings: ${balanceData.savings} ⃁`;
+            const basicSummary = `📊 **Weekly Summary**<br><br>Week ${weekInfo.week}: ${weekEndInfo.daysLeftWeek} days left<br>Hangout: ${balanceData.hangout} ⃁ (Spent: ${weekBudget.spent} ⃁, Left: ${weekBudget.left} ⃁)<br>Savings: ${balanceData.savings} ⃁`;
 
             // Show basic data immediately
             contentEl.innerHTML = basicSummary;
@@ -13864,38 +14373,55 @@ ${description}
 
                         const context = {
                             weekNumber: weekInfo.week,
-                            daysLeftWeek: weekEnd.daysLeftWeek,
-                            weekEndLabel: weekEnd.endLabel,
+                            daysLeftWeek: weekEndInfo.daysLeftWeek,
+                            weekEndLabel: weekEndInfo.endLabel,
                             hangoutBalance: balanceData.hangout,
                             hangoutLimit: userPreferences.hangoutLimit,
                             hangoutSpent: weekBudget.spent,
                             hangoutLeft: weekBudget.left,
                             weeklyBudget: weekBudget.weeklyBudget,
                             savingsBalance: balanceData.savings,
-                            totalBalance: balanceData.hangout + balanceData.savings + balanceData.playstation,
-                            thisMonthSpending: getMonthlySpending(),
+                            totalBalance: balanceData.hangout + balanceData.savings,
                             recentTransactions: (() => {
                                 // Filter transactions to current week only
                                 const weekStart = getWeekStartMs();
-                                const weekEnd = weekStart + (7 * 24 * 60 * 60 * 1000);
+                                const weekEndTimestamp = weekStart + (7 * 24 * 60 * 60 * 1000);
                                 return history.filter(t => {
                                     const tDate = new Date(t.date || t.timestamp || 0).getTime();
-                                    return tDate >= weekStart && tDate <= weekEnd;
+                                    return tDate >= weekStart && tDate <= weekEndTimestamp;
                                 }).slice(-5).map(t => ({
                                     item: t.item || t.description || 'Unknown',
                                     amount: t.amount || 0,
                                     type: t.type || 'unknown',
                                     date: t.date || 'unknown'
                                 }));
+                            })(),
+                            thisWeekSpending: (() => {
+                                const weekStart = getWeekStartMs();
+                                const weekEndTimestamp = weekStart + (7 * 24 * 60 * 60 * 1000);
+                                return history.filter(item => {
+                                    if (item.type !== 'Purchase') return false;
+                                    const itemDate = new Date(item.date).getTime();
+                                    return itemDate >= weekStart && itemDate <= weekEndTimestamp;
+                                }).reduce((sum, item) => sum + Math.abs(item.amount), 0);
+                            })(),
+                            thisMonthSpending: (() => {
+                                const currentCycle = getCurrentCycle();
+                                return history.filter(item => {
+                                    if (item.type !== 'Purchase') return false;
+                                    const itemDate = new Date(item.date);
+                                    return itemDate >= currentCycle.startDate;
+                                }).reduce((sum, item) => sum + Math.abs(item.amount), 0);
                             })()
                         };
 
-                        const prompt = `You are a helpful financial assistant analyzing this user's weekly budget. Give a DETAILED, friendly overview (4-6 sentences) covering:
+                        const prompt = `You are a helpful financial assistant analyzing this user's weekly and monthly budget. Give a DETAILED, friendly overview (4-6 sentences) covering:
 
 1. Their weekly budget status (on track, overspending, or under budget)
 2. What they spent most on this week (look at recent transactions)
 3. Advice for the next few days (spending tips, saving ideas)
 4. Next week's outlook
+5. This month's spending status
 
 Data:
 - Week ${context.weekNumber} of month
@@ -13904,11 +14430,12 @@ Data:
 - Spent this week: ${context.hangoutSpent} ⃁
 - Left to spend: ${context.hangoutLeft} ⃁
 - Weekly budget: ${context.weeklyBudget} ⃁
+- This week total spending: ${context.thisWeekSpending} ⃁
+- This month total spending: ${context.thisMonthSpending} ⃁
 - Savings: ${context.savingsBalance} ⃁
 - Total balance: ${context.totalBalance} ⃁
-- This month spent: ${context.thisMonthSpending} ⃁
 
-Recent transactions: ${JSON.stringify(context.recentTransactions)}
+Recent transactions (this week): ${JSON.stringify(context.recentTransactions)}
 
 Be specific, mention actual amounts and categories. Be encouraging but honest. No markdown, just a friendly paragraph.`;
 
@@ -15692,7 +16219,7 @@ If you genuinely cannot find any tasks on the page, respond with exactly: []`;
                 case 'Purchase':
                     if (category === 'hangout') return '🛍️';
                     if (category === 'savings') return '💰';
-                    if (category === 'playstation') return '🎮';
+
                     return '🛍️';
                 default: return '🧾';
             }
@@ -16529,7 +17056,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 `<span class="ac-chip"><i style="background:var(--accent-1,#00f5d4)"></i>Savings ${s.savings}</span>`
             ];
             if (userPreferences.enablePlaystation) {
-                chips.push(`<span class="ac-chip"><i style="background:var(--accent-3,#667eea)"></i>PlayStation ${s.playstation}</span>`);
+
             }
             document.getElementById('acUsualChips').innerHTML = chips.join('');
             document.getElementById('allowanceChoiceModal').classList.add('active');
@@ -16540,7 +17067,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const total = getUsualAllowanceAmount();
             const s = computeAllowanceSplit(total, 'normal');
             closeModal('allowanceChoiceModal');
-            commitAllowance(total, s.hangout, s.savings, s.playstation);
+            commitAllowance(total, s.hangout, s.savings, 0);
         };
 
         window.openDifferentAllowance = function () {
@@ -16603,7 +17130,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 showNotification('Please login first', true);
                 return;
             }
-            const totalBalance = r2((balances.hangout || 0) + (balances.savings || 0) + (balances.playstation || 0));
+            const totalBalance = r2((balances.hangout || 0) + (balances.savings || 0));
             document.getElementById('currentTotalBalanceDisplay').textContent = `${totalBalance} ⃁`;
             document.getElementById('exactMoneyAmount').value = '';
             document.getElementById('setExactMoneyModal').classList.add('active');
@@ -16622,7 +17149,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return;
             }
 
-            const currentTotal = r2((balances.hangout || 0) + (balances.savings || 0) + (balances.playstation || 0));
+            const currentTotal = r2((balances.hangout || 0) + (balances.savings || 0));
             const difference = r2(exactAmount - currentTotal);
 
             if (difference === 0) {
@@ -16731,7 +17258,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
 
             // Set balance for user
-            const balanceMatch = cmd.match(/set\s+(hangout|savings|playstation)\s+for\s+(\w+)\s+to\s+(\d+)/i);
+            const balanceMatch = cmd.match(/set\s+(hangout|savings)\s+for\s+(\w+)\s+to\s+(\d+)/i);
             if (balanceMatch) {
                 const category = balanceMatch[1];
                 const username = balanceMatch[2];
@@ -16740,7 +17267,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
 
             // Add to balance
-            const addBalanceMatch = cmd.match(/add\s+(\d+)\s+to\s+(hangout|savings|playstation)\s+for\s+(\w+)/i);
+            const addBalanceMatch = cmd.match(/add\s+(\d+)\s+to\s+(hangout|savings)\s+for\s+(\w+)/i);
             if (addBalanceMatch) {
                 const amount = parseFloat(addBalanceMatch[1]);
                 const category = addBalanceMatch[2];
@@ -16749,7 +17276,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
 
             // Subtract from balance
-            const subBalanceMatch = cmd.match(/subtract\s+(\d+)\s+from\s+(hangout|savings|playstation)\s+for\s+(\w+)/i);
+            const subBalanceMatch = cmd.match(/subtract\s+(\d+)\s+from\s+(hangout|savings)\s+for\s+(\w+)/i);
             if (subBalanceMatch) {
                 const amount = parseFloat(subBalanceMatch[1]);
                 const category = subBalanceMatch[2];
@@ -16841,8 +17368,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return await cmdSetMinSavings(username, min);
             }
 
-            // Enable/disable playstation
-            const psMatch = cmd.match(/(enable|disable)\s+playstation\s+for\s+(\w+)/i);
+
             if (psMatch) {
                 const action = psMatch[1];
                 const username = psMatch[2];
@@ -17131,7 +17657,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 }
 
                 const balances = snapshot.val();
-                return `✅ ${username}'s balances:\n• Hangout: ${balances.hangout || 0} ⃁\n• Savings: ${balances.savings || 0} ⃁\n• PlayStation: ${balances.playstation || 0} ⃁`;
+                return `✅ ${username}'s balances:\n• Hangout: ${balances.hangout || 0} ⃁\n• Savings: ${balances.savings || 0} ⃁`;
             } catch (error) {
                 return `❌ Failed to get balance: ${error.message}`;
             }
@@ -17266,7 +17792,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                         balances = {
                             hangout: 0,
                             savings: 0,
-                            playstation: 0
+            
                         };
                         history = [];
                         historyKeys = [];
@@ -17299,7 +17825,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                                 enablePlaystation: false,
                                 hangoutPercent: 50,
                                 savingsPercent: 37.5,
-                                playstationPercent: 12.5,
+                    
                                 minimumSavings: 0,
                                 allowanceSchedule: null
                             };
@@ -17410,7 +17936,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                         balances = {
                             hangout: 0,
                             savings: 0,
-                            playstation: 0
+            
                         };
                         history = [];
                         historyKeys = [];
@@ -17448,7 +17974,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                                 enablePlaystation: false,
                                 hangoutPercent: 50,
                                 savingsPercent: 37.5,
-                                playstationPercent: 12.5,
+                    
                                 minimumSavings: 0,
                                 allowanceSchedule: null
                             };
@@ -17476,7 +18002,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 enablePlaystation: false,
                 hangoutPercent: 50,
                 savingsPercent: 37.5,
-                playstationPercent: 12.5,
+    
                 minimumSavings: 0,
                 allowanceSchedule: null,
                 rankFirstThreshold: 40
@@ -17484,7 +18010,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             balances = {
                 hangout: 0,
                 savings: 0,
-                playstation: 0
+
             };
             history = [];
             historyKeys = [];
@@ -17514,7 +18040,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             document.getElementById('totalBalance').textContent = '0 ⃁';
             document.getElementById('hangoutBalance').textContent = '0 ⃁';
             document.getElementById('savingsBalance').textContent = '0 ⃁';
-            document.getElementById('playstationBalance').textContent = '0 ⃁';
+
             document.getElementById('allowanceCountdown').style.display = 'none';
 
             document.getElementById('authSection').classList.add('active');
@@ -17670,7 +18196,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 useFixedAmounts: false,
                 hangoutPercent: h,
                 savingsPercent: swState.ps ? s : 100 - h,
-                playstationPercent: p,
+
                 hangoutLimit: (userPreferences && userPreferences.hangoutLimit) || 140,
                 weeklyHangoutBudget: 4,
                 hangoutBudgetPerDay: 15,
@@ -17706,7 +18232,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 document.getElementById('monthlyBudgetTarget').value = budgetNum(userPreferences.monthlyBudgetTarget, d.target);
                 document.getElementById('budgetHangoutPercent').value = budgetNum(userPreferences.budgetHangoutPercent, d.hangout);
                 document.getElementById('budgetSavingsPercent').value = budgetNum(userPreferences.budgetSavingsPercent, d.savings);
-                document.getElementById('budgetPlaystationPercent').value = budgetNum(userPreferences.budgetPlaystationPercent, d.playstation);
+
                 budgetCustomPrefilled = true;
             }
 
@@ -17816,15 +18342,13 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const income = Math.round(parseFloat(incomeEl.value) || 0);
             if (!(income > 0)) return getAutoBudgetPlan();
             const hangout = Math.min(Math.max(parseFloat(hEl.value) || 0, 0), income);
-            let savings, playstation;
+            let savings;
             if (psOn) {
                 savings = Math.min(Math.max(parseFloat(sEl.value) || 0, 0), income - hangout);
-                playstation = income - hangout - savings;
             } else {
                 savings = income - hangout;
-                playstation = 0;
             }
-            return makeBudgetPlan('auto', income, { hangout, savings, playstation }, psOn);
+            return makeBudgetPlan('auto', income, { hangout, savings }, false);
         }
 
         window.renderBudgetSettings = function () {
@@ -17868,7 +18392,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 document.getElementById('monthlyBudgetTarget').value = plan.target;
                 document.getElementById('budgetHangoutPercent').value = w.hangout;
                 document.getElementById('budgetSavingsPercent').value = w.savings;
-                document.getElementById('budgetPlaystationPercent').value = w.playstation;
+
                 budgetCustomPrefilled = true;
             }
             renderBudgetSettings();
@@ -17909,14 +18433,14 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 target: budgetNum(userPreferences.monthlyBudgetTarget, bd.target),
                 hangout: budgetNum(userPreferences.budgetHangoutPercent, bd.hangout),
                 savings: budgetNum(userPreferences.budgetSavingsPercent, bd.savings),
-                playstation: budgetNum(userPreferences.budgetPlaystationPercent, bd.playstation)
+
             };
             const budgetMode = budgetDraftMode === 'custom' ? 'custom' : 'auto';
             if (budgetMode === 'custom') {
                 const t = parseFloat(document.getElementById('monthlyBudgetTarget').value);
                 const h = parseFloat(document.getElementById('budgetHangoutPercent').value);
                 const s = parseFloat(document.getElementById('budgetSavingsPercent').value);
-                const ps = enablePlaystation ? parseFloat(document.getElementById('budgetPlaystationPercent').value) : budgetVals.playstation;
+                const ps = 0;
                 if (!(t > 0)) {
                     showNotification('Enter your monthly budget target', true);
                     return;
@@ -17933,7 +18457,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 budgetVals.target = Math.round(t);
                 budgetVals.hangout = Math.round(h * 10) / 10;
                 budgetVals.savings = Math.round(s * 10) / 10;
-                budgetVals.playstation = Math.round(ps * 10) / 10;
+
             }
             const alertRaw = parseInt(document.getElementById('budgetAlertThreshold').value);
             const budgetAlertThreshold = isNaN(alertRaw) ? 80 : Math.min(100, Math.max(50, alertRaw));
@@ -17950,7 +18474,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 budgetAlertThreshold,
                 budgetHangoutPercent: budgetVals.hangout,
                 budgetSavingsPercent: budgetVals.savings,
-                budgetPlaystationPercent: budgetVals.playstation
+
             };
 
             // Monthly income = the usual allowance used by the one-tap "Usual" option
@@ -18002,11 +18526,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 const sp = enablePlaystation ? Math.round(fixedSavings / income * 1000) / 10 : Math.round((100 - hp) * 10) / 10;
                 newPreferences.hangoutPercent = hp;
                 newPreferences.savingsPercent = sp;
-                newPreferences.playstationPercent = enablePlaystation ? Math.round((100 - hp - sp) * 10) / 10 : 0;
+    
             } else {
                 newPreferences.hangoutPercent = userPreferences.hangoutPercent != null ? userPreferences.hangoutPercent : 50;
                 newPreferences.savingsPercent = userPreferences.savingsPercent != null ? userPreferences.savingsPercent : 37.5;
-                newPreferences.playstationPercent = enablePlaystation ? (userPreferences.playstationPercent != null ? userPreferences.playstationPercent : 12.5) : 0;
+    
             }
 
             userPreferences = newPreferences;
@@ -18061,13 +18585,13 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         // Update UI based on user preferences
         function updateUIForPreferences() {
             // Show/hide PlayStation card based on preference
-            const psCard = document.querySelector('.balance-card.playstation');
+
             if (psCard) {
                 psCard.style.display = userPreferences.enablePlaystation ? 'block' : 'none';
             }
 
             // Show/hide PlayStation slider based on preference
-            const psSliderContainer = document.getElementById('playstationSliderContainer');
+
             if (psSliderContainer) {
                 psSliderContainer.style.display = userPreferences.enablePlaystation ? 'block' : 'none';
             }
@@ -18076,11 +18600,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (userPreferences.useFixedAmounts) {
                 document.getElementById('hangoutPercentLabel').textContent = `${userPreferences.fixedHangoutAmount} ⃁`;
                 document.getElementById('savingsPercentLabel').textContent = `${userPreferences.fixedSavingsAmount} ⃁`;
-                document.getElementById('playstationPercentLabel').textContent = 'Remaining';
+
             } else {
                 document.getElementById('hangoutPercentLabel').textContent = `${userPreferences.hangoutPercent}%`;
                 document.getElementById('savingsPercentLabel').textContent = `${userPreferences.savingsPercent}%`;
-                document.getElementById('playstationPercentLabel').textContent = `${userPreferences.playstationPercent}%`;
+
             }
 
             // Update limit display
@@ -18090,7 +18614,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
 
             // Update PlayStation options in dropdowns
-            const psOptions = document.querySelectorAll('option[value="playstation"]');
+
             psOptions.forEach(option => {
                 option.style.display = userPreferences.enablePlaystation ? 'block' : 'none';
             });
@@ -18239,20 +18763,19 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             switch (item.type) {
                 case 'Allowance': {
                     // Prefer the structured split fields recorded since this fix.
-                    // Fall back to parsing the older "Split: h/s/p" notes text for
+                    // Fall back to parsing the older "Split: h/s" notes text for
                     // entries created before this fix existed.
                     let h = item.splitHangout;
                     let s = item.splitSavings;
-                    let p = item.splitPlaystation;
                     if (h === undefined || s === undefined) {
                         const parsed = parseAllowanceSplitNotes(item.notes);
                         h = parsed.hangout;
                         s = parsed.savings;
-                        p = parsed.playstation;
+
                     }
                     balances.hangout -= (h || 0);
                     balances.savings -= (s || 0);
-                    balances.playstation -= (p || 0);
+
                     break;
                 }
                 case 'Transfer': {
@@ -18297,13 +18820,13 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         // Parses legacy "Split: 35/25" or "Split: 50/37.5/12.5" notes text from
         // Allowance entries created before structured split fields existed.
         function parseAllowanceSplitNotes(notes) {
-            const result = { hangout: 0, savings: 0, playstation: 0 };
+            const result = { hangout: 0, savings: 0 };
             if (!notes) return result;
             const match = notes.match(/Split:\s*([\d.]+)\/([\d.]+)(?:\/([\d.]+))?/);
             if (match) {
                 result.hangout = parseFloat(match[1]) || 0;
                 result.savings = parseFloat(match[2]) || 0;
-                result.playstation = parseFloat(match[3]) || 0;
+
             }
             return result;
         }
@@ -18374,7 +18897,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         // Always adds up exactly to the total (last bucket takes the rounding).
         function computeAllowanceSplit(total, mode) {
             const p = userPreferences;
-            let hangout, savings, playstation;
+            let hangout, savings;
             const isZezoSaving = mode === 'saving' && currentUser && currentUser.username.toLowerCase() === 'zezo';
 
             if (isZezoSaving) {
@@ -18382,40 +18905,39 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 if (p.useFixedAmounts) {
                     hangout = p.fixedHangoutAmount || 35;
                     const baseSavings = p.fixedSavingsAmount || 25;
-                    playstation = 0;
+
                     savings = r2(total - hangout);
                     if (savings < baseSavings) savings = baseSavings; // safety floor
                 } else {
                     hangout = r2(total * ((p.hangoutPercent != null ? p.hangoutPercent : 50) / 100));
-                    playstation = 0;
+
                     savings = r2(total - hangout);
                 }
             } else if (p.useFixedAmounts) {
                 hangout = p.fixedHangoutAmount || 35;
                 savings = p.fixedSavingsAmount || 25;
                 if (p.enablePlaystation) {
-                    playstation = r2(total - hangout - savings);
+
                 } else {
-                    playstation = 0;
+
                     savings = r2(total - hangout);
                 }
             } else {
                 hangout = r2(total * ((p.hangoutPercent != null ? p.hangoutPercent : 50) / 100));
                 if (p.enablePlaystation) {
                     savings = r2(total * ((p.savingsPercent != null ? p.savingsPercent : 37.5) / 100));
-                    playstation = r2(total - hangout - savings);
+
                 } else {
-                    playstation = 0;
+
                     savings = r2(total - hangout);
                 }
             }
 
             // Guard against negatives when a small total doesn't cover the fixed amounts
             if (hangout > total) hangout = total;
-            if (playstation < 0) { savings += playstation; playstation = 0; }
             if (savings < 0) { hangout += savings; savings = 0; }
             if (hangout < 0) hangout = 0;
-            return { hangout: r2(hangout), savings: r2(savings), playstation: r2(playstation) };
+            return { hangout: r2(hangout), savings: r2(savings) };
         }
 
         // Fill the sliders in the "Different" modal from the usual split
@@ -18423,18 +18945,15 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const total = r2(parseFloat(document.getElementById('allowanceAmount').value));
             if (isNaN(total) || total <= 0) return;
 
-            const { hangout, savings, playstation } = computeAllowanceSplit(total, allowanceMode);
+            const { hangout, savings } = computeAllowanceSplit(total, allowanceMode);
 
             document.getElementById('hangoutSlider').max = total;
             document.getElementById('savingsSlider').max = total;
-            document.getElementById('playstationSlider').max = total;
             document.getElementById('hangoutSlider').value = hangout;
             document.getElementById('savingsSlider').value = savings;
-            document.getElementById('playstationSlider').value = playstation;
 
             document.getElementById('hangoutSplit').textContent = `${hangout} ${'\u20c1'}`;
             document.getElementById('savingsSplit').textContent = `${savings} ${'\u20c1'}`;
-            document.getElementById('playstationSplit').textContent = `${playstation} ${'\u20c1'}`;
         };
 
         // Update allowance split display
@@ -18442,11 +18961,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const total = r2(parseFloat(document.getElementById('allowanceAmount').value)) || 120;
             const hangout = r2(parseFloat(document.getElementById('hangoutSlider').value));
             const savings = r2(parseFloat(document.getElementById('savingsSlider').value));
-            const playstation = r2(parseFloat(document.getElementById('playstationSlider').value));
+
 
             document.getElementById('hangoutSplit').textContent = `${hangout} ⃁`;
             document.getElementById('savingsSplit').textContent = `${savings} ⃁`;
-            document.getElementById('playstationSplit').textContent = `${playstation} ⃁`;
+
         };
 
         // Add allowance (from the "Different" modal)
@@ -18459,30 +18978,21 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const total = r2(parseFloat(document.getElementById('allowanceAmount').value));
             const hangout = r2(parseFloat(document.getElementById('hangoutSlider').value));
             const savings = r2(parseFloat(document.getElementById('savingsSlider').value));
-            const playstation = r2(parseFloat(document.getElementById('playstationSlider').value));
+
 
             if (isNaN(total) || total <= 0) {
                 showNotification('Please enter a valid amount', true);
                 return;
             }
 
-            commitAllowance(total, hangout, savings, playstation);
+            commitAllowance(total, hangout, savings, 0);
         };
 
         // Shared by "Usual" (one tap) and "Different": actually adds the money.
-        function commitAllowance(total, hangout, savings, playstation) {
-            // Use the split values, but skip PlayStation if disabled
+        function commitAllowance(total, hangout, savings) {
             balances.hangout += hangout;
             balances.savings += savings;
-            let appliedPlaystation = 0;
-            if (userPreferences.enablePlaystation) {
-                balances.playstation += playstation;
-                appliedPlaystation = playstation;
-            } else {
-                // If PlayStation is disabled, add that amount to savings instead
-                balances.savings += playstation;
-            }
-            let appliedSavings = savings + (userPreferences.enablePlaystation ? 0 : playstation);
+            let appliedSavings = savings;
             let appliedHangout = hangout;
 
             // Hangout limit: if this allowance pushes Hangout over the limit, the
@@ -18503,14 +19013,13 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const goalDep = applyGoalContributions(); // takes goal money from Savings (max 85%)
             saveBalances();
             playMoneySound();
-            let allowanceNotes = `Split: ${hangout}/${savings}${userPreferences.enablePlaystation ? '/' + playstation : ''}`;
+            let allowanceNotes = `Split: ${hangout}/${savings}`;
             if (autoMoved > 0) {
                 allowanceNotes += ` · Auto transfer: ${autoMoved} \u20c1 moved from Hangout to Savings (Hangout limit ${limit} reached)`;
             }
             addToHistory('Allowance', total, null, allowanceNotes, null, {
                 splitHangout: appliedHangout,
                 splitSavings: appliedSavings,
-                splitPlaystation: appliedPlaystation,
                 ...(autoMoved > 0 ? { autoTransferred: autoMoved } : {})
             });
             if (goalDep) recordGoalDeposit(goalDep);
@@ -18845,7 +19354,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             const hangout = r2(parseFloat(document.getElementById('editHangout').value));
             const savings = r2(parseFloat(document.getElementById('editSavings').value));
-            const playstation = 0;
+
 
             if (isNaN(hangout) || isNaN(savings) ||
                 hangout < 0 || savings < 0) {
@@ -18855,14 +19364,12 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             const oldHangout = balances.hangout;
             const oldSavings = balances.savings;
-            const oldPlaystation = balances.playstation;
 
             balances.hangout = hangout;
             balances.savings = savings;
-            balances.playstation = playstation;
 
             saveBalances();
-            addToHistory('Manual Edit', 0, null, `Changed balances: ${oldHangout}→${hangout}, ${oldSavings}→${savings}, ${oldPlaystation}→${playstation}`);
+            addToHistory('Manual Edit', 0, null, `Changed balances: ${oldHangout}→${hangout}, ${oldSavings}→${savings}`);
             checkHangoutLimit();
             closeModal('editModal');
             showNotification('Balances updated');
@@ -19628,7 +20135,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             // Calculate this report's month spending
             let currentMonthSpending = 0;
-            let currentMonthByCategory = { hangout: 0, savings: 0, playstation: 0 };
+            let currentMonthByCategory = { hangout: 0, savings: 0 };
             let currentMonthTransactions = [];
 
             history.forEach(item => {
@@ -19647,7 +20154,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             // Calculate the prior month's spending, if we have one on record
             let lastMonthSpending = 0;
-            let lastMonthByCategory = { hangout: 0, savings: 0, playstation: 0 };
+            let lastMonthByCategory = { hangout: 0, savings: 0 };
 
             if (prevCycle) {
                 history.forEach(item => {
@@ -19737,8 +20244,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 <div style="margin-bottom: 20px;">
                     <h4 style="font-size: 16px; font-weight: 700; margin-bottom: 12px; color: rgba(255,255,255,0.95);">Spending by Category</h4>
                     ${sortedCategories.map(([category, amount]) => {
-                        const categoryNames = { hangout: 'Hangout', savings: 'Savings', playstation: 'PlayStation' };
-                        const categoryColors = { hangout: 'var(--accent-3, #667eea)', savings: '#2ed573', playstation: '#ff6b6b' };
+                        const categoryNames = { hangout: 'Hangout', savings: 'Savings' };
+                        const categoryColors = { hangout: 'var(--accent-3, #667eea)', savings: '#2ed573' };
                         const percent = currentMonthSpending > 0 ? (amount / currentMonthSpending * 100).toFixed(0) : 0;
                         return `
                             <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.1);">
@@ -19834,12 +20341,12 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const historyRef = ref(database, `users/${username}/history`);
             const goalsRef = ref(database, `users/${username}/goals`);
 
-            let userBalances = { hangout: 0, savings: 0, playstation: 0 };
+            let userBalances = { hangout: 0, savings: 0 };
             let userHistory = [];
             let userGoals = [];
 
             const renderUserDetails = () => {
-                const totalBalance = userBalances.hangout + userBalances.savings + userBalances.playstation;
+                const totalBalance = userBalances.hangout + userBalances.savings;
 
                 // Calculate highest balance for this user
                 let highestBalance = 0;
@@ -19963,6 +20470,32 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                                 </div>
                             `;
                         }).join('') : '<div style="color: rgba(255,255,255,0.5);">No goals</div>'}
+
+                        <h4 style="font-size: 18px; font-weight: 700; margin: 20px 0 16px; color: rgba(255,255,255,0.95);">Hidden Transactions (Older than 2 months)</h4>
+                        <div style="max-height: 300px; overflow-y: auto;">
+                            ${userHistory.filter(item => {
+                                const itemDate = new Date(item.date).getTime();
+                                const twoMonthsAgo = new Date();
+                                twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
+                                return itemDate < twoMonthsAgo.getTime();
+                            }).length > 0 ? userHistory.filter(item => {
+                                const itemDate = new Date(item.date).getTime();
+                                const twoMonthsAgo = new Date();
+                                twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
+                                return itemDate < twoMonthsAgo.getTime();
+                            }).map(item => `
+                                <div class="history-item" style="opacity: 0.6;">
+                                    <div class="history-info">
+                                        <div class="history-type">${item.emoji ? item.emoji + ' ' : ''}${historyTypeLabel(item)}</div>
+                                        <div class="history-date">${new Date(item.date).toLocaleDateString()}</div>
+                                        ${item.notes ? `<div style="font-size: 12px; color: rgba(255,255,255,0.5);">${item.notes}</div>` : ''}
+                                    </div>
+                                    <div class="history-amount ${item.amount >= 0 ? 'positive' : 'negative'}">
+                                        ${item.amount >= 0 ? '+' : ''}${item.amount} ⃁
+                                    </div>
+                                </div>
+                            `).join('') : '<div style="color: rgba(255,255,255,0.5);">No hidden transactions</div>'}
+                        </div>
                     </div>
                 `;
             };
@@ -19974,7 +20507,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 get(historyRef),
                 get(goalsRef)
             ]).then(([balancesSnap, historySnap, goalsSnap]) => {
-                userBalances = balancesSnap.exists() ? balancesSnap.val() : { hangout: 0, savings: 0, playstation: 0 };
+                userBalances = balancesSnap.exists() ? balancesSnap.val() : { hangout: 0, savings: 0 };
                 userHistory = historySnap.exists() ? Object.values(historySnap.val()).reverse() : [];
                 userGoals = goalsSnap.exists() ? Object.values(goalsSnap.val()) : [];
                 renderUserDetails();

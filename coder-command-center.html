@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coder Command Center</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            color: #0f0;
+            font-family: 'Courier New', monospace;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: #0f0;
+            margin-bottom: 10px;
+            font-size: 24px;
+        }
+
+        .subtitle {
+            color: #0a0;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .warning {
+            background: rgba(255, 0, 0, 0.1);
+            border: 1px solid #f00;
+            color: #f00;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 12px;
+        }
+
+        .status {
+            margin-bottom: 20px;
+            padding: 10px;
+            background: rgba(0, 255, 0, 0.1);
+            border: 1px solid #0f0;
+            border-radius: 8px;
+        }
+
+        .status.connected {
+            color: #0f0;
+        }
+
+        .status.disconnected {
+            color: #f00;
+            border-color: #f00;
+            background: rgba(255, 0, 0, 0.1);
+        }
+
+        .command-input {
+            width: 100%;
+            background: #111;
+            border: 1px solid #0f0;
+            color: #0f0;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .command-input:focus {
+            outline: none;
+            border-color: #0ff;
+        }
+
+        .command-input::placeholder {
+            color: #0a0;
+        }
+
+        .btn {
+            background: #0f0;
+            color: #000;
+            border: none;
+            padding: 12px 24px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 8px;
+            margin-right: 10px;
+        }
+
+        .btn:hover {
+            background: #0ff;
+        }
+
+        .btn-danger {
+            background: #f00;
+            color: #fff;
+        }
+
+        .btn-danger:hover {
+            background: #ff0;
+            color: #000;
+        }
+
+        .output {
+            background: #111;
+            border: 1px solid #0a0;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            min-height: 200px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-size: 12px;
+        }
+
+        .output-line {
+            margin-bottom: 5px;
+            padding: 5px;
+            border-bottom: 1px solid #0a0;
+        }
+
+        .output-line.success {
+            color: #0f0;
+        }
+
+        .output-line.error {
+            color: #f00;
+        }
+
+        .output-line.info {
+            color: #0ff;
+        }
+
+        .output-line.pending {
+            color: #ff0;
+        }
+
+        .commands-help {
+            background: #111;
+            border: 1px solid #0a0;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-size: 12px;
+        }
+
+        .commands-help h3 {
+            color: #0f0;
+            margin-bottom: 10px;
+        }
+
+        .commands-help code {
+            color: #0ff;
+        }
+
+        .commands-help .category {
+            color: #ff0;
+            margin-top: 10px;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🖥️ CODER COMMAND CENTER</h1>
+        <div class="subtitle">Execute commands with Zezo approval</div>
+
+        <div class="warning">
+            ⚠️ WARNING: All commands require Zezo approval before execution.<br>
+            This gives Zezo full control over what changes are made to the database.<br>
+            Commands can delete users, modify balances, and change data permanently.
+        </div>
+
+        <div class="status" id="connectionStatus">
+            🔌 Connecting to Firebase...
+        </div>
+
+        <div>
+            <input type="text" class="command-input" id="commandInput"
+                placeholder="Enter command (e.g., delete user Asser, set balance hangout for Asser to 100)"
+                onkeypress="if(event.key === 'Enter') executeCommand()">
+        </div>
+
+        <div>
+            <button class="btn" onclick="executeCommand()">⚡ Execute Command</button>
+            <button class="btn btn-danger" onclick="clearOutput()">🗑️ Clear Output</button>
+        </div>
+
+        <div class="output" id="output">
+            <div class="output-line info">Ready. Type a command and press Enter.</div>
+        </div>
+
+        <div class="commands-help">
+            <h3>📋 Available Commands</h3>
+
+            <div class="category">👤 User Management</div>
+            <code>delete user [username]</code> - Completely delete user from Firebase<br>
+            <code>reset [username]</code> - Same as delete user<br>
+            <code>list users</code> - List all users in Firebase<br>
+
+            <div class="category">💰 Balance Management</div>
+            <code>set [hangout|savings] for [username] to [amount]</code> - Set balance<br>
+            <code>add [amount] to [hangout|savings] for [username]</code> - Add to balance<br>
+            <code>subtract [amount] from [hangout|savings] for [username]</code> - Subtract from balance<br>
+            <code>get balance for [username]</code> - Get user's balance<br>
+
+            <div class="category">🎁 Allowance & Transfers</div>
+            <code>give [username] [amount] allowance</code> - Give allowance<br>
+            <code>transfer [amount] from [hangout|savings] to [hangout|savings] for [username]</code> - Transfer<br>
+
+            <div class="category">🎯 Goals</div>
+            <code>add goal [name] with target [amount] for [username]</code> - Add goal<br>
+            <code>delete goal [name] for [username]</code> - Delete goal<br>
+
+            <div class="category">📊 Points</div>
+            <code>add [amount] points to [username]</code> - Add points<br>
+            <code>remove [amount] points from [username]</code> - Remove points<br>
+            <code>get points for [username]</code> - Get points<br>
+
+            <div class="category">🗑️ Data Management</div>
+            <code>clear history for [username]</code> - Clear transaction history<br>
+            <code>delete last transaction for [username]</code> - Delete last transaction<br>
+
+            <div class="category">⚙️ Settings</div>
+            <code>set minimum savings to [amount] for [username]</code> - Set minimum savings<br>
+            <code>set hangout limit to [amount]</code> - Set hangout limit<br>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getDatabase, ref, set, get, push, onValue } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCugS0qHKstGZArd5vEBzm-DaLZAIDugo",
+            authDomain: "money-e560a.firebaseapp.com",
+            databaseURL: "https://money-e560a-default-rtdb.firebaseio.com",
+            projectId: "money-e560a",
+            storageBucket: "money-e560a.firebasestorage.app",
+            messagingSenderId: "1039530694028",
+            appId: "1:1039530694028:web:5b6c9d3e4f5a6b7c8d9e0f"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+
+        const statusEl = document.getElementById('connectionStatus');
+        const outputEl = document.getElementById('output');
+        const commandInput = document.getElementById('commandInput');
+
+        // Check connection
+        const connectedRef = ref(database, '.info/connected');
+        onValue(connectedRef, (snap) => {
+            if (snap.val() === true) {
+                statusEl.textContent = '✅ Connected to Firebase';
+                statusEl.className = 'status connected';
+            } else {
+                statusEl.textContent = '❌ Disconnected from Firebase';
+                statusEl.className = 'status disconnected';
+            }
+        });
+
+        // Listen for command responses
+        onValue(ref(database, 'coderCommands/response'), (snap) => {
+            const data = snap.val();
+            if (data) {
+                addOutput(data.status === 'approved' ? 'success' : 'error',
+                    `Command ${data.status}: ${data.message}`);
+                // Clear the response after reading
+                set(ref(database, 'coderCommands/response'), null);
+            }
+        });
+
+        function addOutput(type, message) {
+            const line = document.createElement('div');
+            line.className = `output-line ${type}`;
+            const time = new Date().toLocaleTimeString();
+            line.textContent = `[${time}] ${message}`;
+            outputEl.appendChild(line);
+            outputEl.scrollTop = outputEl.scrollHeight;
+        }
+
+        window.executeCommand = async function() {
+            const command = commandInput.value.trim();
+            if (!command) {
+                addOutput('error', 'Please enter a command');
+                return;
+            }
+
+            addOutput('pending', `Sending command: ${command}`);
+            addOutput('info', 'Waiting for Zezo approval...');
+
+            try {
+                // Send command to Firebase for approval
+                const commandRef = ref(database, 'coderCommands/pending');
+                await set(commandRef, {
+                    command: command,
+                    timestamp: Date.now(),
+                    status: 'pending'
+                });
+
+                addOutput('info', 'Command sent to Zezo for approval');
+                commandInput.value = '';
+            } catch (error) {
+                addOutput('error', `Failed to send command: ${error.message}`);
+            }
+        };
+
+        window.clearOutput = function() {
+            outputEl.innerHTML = '<div class="output-line info">Output cleared.</div>';
+        };
+    </script>
+</body>
+</html>

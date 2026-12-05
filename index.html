@@ -1837,7 +1837,7 @@
             margin-bottom: 16px;
             background: rgba(255, 255, 255, 0.05);
             border-radius: 16px;
-            padding: 12px;
+            padding: 35px 12px 12px 12px;
             border: 1px solid rgba(255, 255, 255, 0.1);
             position: relative;
         }
@@ -1848,18 +1848,22 @@
 
         .chart-info-btn {
             position: absolute;
-            top: 8px;
-            right: 8px;
+            top: 4px;
+            right: 4px;
             background: rgba(102, 126, 234, 0.3);
             border: 1px solid rgba(102, 126, 234, 0.5);
             color: white;
             border-radius: 50%;
-            width: 28px;
-            height: 28px;
-            font-size: 14px;
+            width: 22px;
+            height: 22px;
+            font-size: 11px;
             cursor: pointer;
             z-index: 10;
             transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
         }
 
         .chart-info-btn:hover {
@@ -2672,24 +2676,32 @@
             }
 
             .section-title {
-                font-size: 22px;
-                margin-bottom: 20px;
+                font-size: 18px;
+                margin-bottom: 16px;
             }
 
             .chart-container {
                 height: 250px;
-                padding: 8px;
+                padding: 30px 8px 8px 8px;
             }
 
             .bottom-nav {
                 bottom: 12px;
-                padding: 5px 10px;
-                padding-bottom: calc(5px + env(safe-area-inset-bottom));
+                padding: 6px 12px;
+                padding-bottom: calc(6px + env(safe-area-inset-bottom));
+                display: flex;
+                flex-direction: row;
+                justify-content: space-around;
+                align-items: center;
             }
 
             .bottom-nav-item {
-                padding: 7px 10px;
-                min-width: 55px;
+                padding: 4px 8px;
+                min-width: 40px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 2px;
             }
 
             .bottom-nav-icon {
@@ -2869,21 +2881,29 @@
 
             .bottom-nav {
                 bottom: 10px;
-                padding: 4px 8px;
-                padding-bottom: calc(4px + env(safe-area-inset-bottom));
+                padding: 6px 12px;
+                padding-bottom: calc(6px + env(safe-area-inset-bottom));
+                display: flex;
+                flex-direction: row;
+                justify-content: space-around;
+                align-items: center;
             }
 
             .bottom-nav-item {
-                padding: 6px 8px;
-                min-width: 50px;
+                padding: 4px 8px;
+                min-width: 40px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 2px;
             }
 
             .bottom-nav-icon {
-                font-size: 15px;
+                font-size: 18px;
             }
 
             .bottom-nav-label {
-                font-size: 8px;
+                font-size: 10px;
             }
         }
 
@@ -5058,7 +5078,7 @@
 
                 <!-- Spending Heatmap (day-of-week) -->
                 <div class="heatmap-container" id="heatmapContainer">
-                    <div class="section-title" style="font-size: 16px; margin-bottom: 10px;">🔥 Spending Heatmap <button class="chart-info-btn" onclick="showChartInfo('heatmap')" style="font-size: 12px; padding: 2px 6px;">6</button></div>
+                    <div class="section-title" style="font-size: 16px; margin-bottom: 10px; position: relative; padding-right: 35px;">🔥 Spending Heatmap <button class="chart-info-btn" onclick="showChartInfo('heatmap')">6</button></div>
                     <div class="heatmap-grid" id="heatmapGrid"></div>
                     <div class="card-limit" id="heatmapSummaryText" style="margin-top: 10px;">Not enough data yet</div>
                 </div>
@@ -6203,9 +6223,9 @@
                         </div>
 
                     <div style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed rgba(255,255,255,0.18);">
-                        <label class="form-label" style="color:#ff6b6b;">🧹 Hard Refresh (Zezo only)</label>
+                        <label class="form-label" style="color:#ff6b6b;">🧹 Hard Refresh & Clear Cache</label>
                         <small style="color: rgba(255,255,255,0.5); display:block; margin: 4px 0 10px;">Clears this
-                            device's cached app files and reloads. You stay logged in and your data is kept.</small>
+                            device's cached app files and reloads. You stay logged in and your data is kept. (Disabled when offline)</small>
                         <button type="button" class="modal-btn confirm" id="hardRefreshBtn"
                             style="background: linear-gradient(135deg, #ff6b6b 0%, #ee5253 100%); width:100%;"
                             onclick="hardRefreshApp()">Hard Refresh &amp; Clear Cache</button>
@@ -8557,6 +8577,11 @@
                     ? 'Ask me anything about your money...'
                     : "You're offline — AI chat will be back once you're connected";
             }
+
+            const hardRefreshBtn = document.getElementById('hardRefreshBtn');
+            if (hardRefreshBtn) {
+                hardRefreshBtn.disabled = !isOnline;
+            }
         }
 
         function setupConnectivityMonitor() {
@@ -8834,7 +8859,7 @@
         // which clears caches/SW and reloads to fetch the freshest files.
         // Updates are MANUAL - users must explicitly choose to update to get
         // the new version. The app won't auto-update on restart.
-        const APP_VERSION = 'Zezo UI 3.2'; // Base version of this build
+        const APP_VERSION = 'Zezo UI 3.3'; // Base version of this build
         let latestUpdateInfo = null; // { version, description, releasedAt, releasedBy }
         let updateListenerAttached = false;
 
@@ -9319,8 +9344,8 @@ Rules:
         };
 
         window.hardRefreshApp = async function () {
-            if (!currentUser || currentUser.username.toLowerCase() !== 'zezo') {
-                showNotification('Only Zezo can do this', true);
+            if (!navigator.onLine) {
+                showNotification('Cannot clear cache while offline', true);
                 return;
             }
             if (!confirm('Clear the cache and reload the app?')) return;
@@ -13849,8 +13874,12 @@ Use the conversation history provided to you to remember what's already been sai
             }
             return rewardEarnedTotal() - rewardSpentTotal();
         }
-        function rewardCacheKey() { return currentUser ? `mm_rewards_${currentUser.username}` : null; }
-        function rewardCacheSave() { try { const k = rewardCacheKey(); if (k) localStorage.setItem(k, JSON.stringify(rewardsState)); } catch (e) { } }
+        function rewardCacheSave() {
+            if (!currentUser) return;
+            try {
+                set(ref(database, `users/${currentUser.username}/rewards`), rewardsState);
+            } catch (e) { }
+        }
 
         // Earning status right now (also used to explain why a purchase got no point).
         function rewardStatus() {
@@ -13991,16 +14020,11 @@ Use the conversation history provided to you to remember what's already been sai
         };
 
         function rewardListen(username) {
-            try {
-                const cached = JSON.parse(localStorage.getItem(`mm_rewards_${username}`) || 'null');
-                if (cached) rewardsState = { owned: cached.owned || {}, equipped: cached.equipped || {} };
-            } catch (e) { }
             renderRewardHeader();
             onValue(ref(database, `users/${username}/rewards`), (snap) => {
                 if (!currentUser || currentUser.username !== username) return;
                 const v = snap.val() || {};
                 rewardsState = { owned: v.owned || {}, equipped: v.equipped || {} };
-                rewardCacheSave();
                 renderRewardHeader();
                 const sec = document.getElementById('rewardsSection');
                 if (sec && sec.style.display !== 'none') renderRewards();

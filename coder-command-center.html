@@ -218,6 +218,24 @@
             🔌 Connecting to Firebase...
         </div>
 
+        <script>
+            (() => {
+                const statusEl = document.getElementById('connectionStatus');
+                if (window.location.protocol === 'file:') {
+                    statusEl.textContent = '⚠️ Open Command Center with start-command-center.cmd so Firebase can load over HTTP.';
+                    statusEl.className = 'status disconnected';
+                    return;
+                }
+
+                window.__moneyCommandCenterConnectionTimer = setTimeout(() => {
+                    if (statusEl.textContent.includes('Connecting')) {
+                        statusEl.textContent = '❌ Firebase did not respond. Check your internet connection and reload this page.';
+                        statusEl.className = 'status disconnected';
+                    }
+                }, 12000);
+            })();
+        </script>
+
         <div>
             <input type="text" class="command-input" id="commandInput"
                 placeholder="Type / to browse commands (e.g. /balance get Zezo)"
@@ -252,8 +270,9 @@
             databaseURL: "https://money-e560a-default-rtdb.firebaseio.com",
             projectId: "money-e560a",
             storageBucket: "money-e560a.firebasestorage.app",
-            messagingSenderId: "1039530694028",
-            appId: "1:1039530694028:web:5b6c9d3e4f5a6b7c8d9e0f"
+            messagingSenderId: "477551627159",
+            appId: "1:477551627159:web:b19f853905331f71ee92d2",
+            measurementId: "G-YYQD2E5J7J"
         };
 
         const app = initializeApp(firebaseConfig);
@@ -346,6 +365,7 @@
         // Check connection
         const connectedRef = ref(database, '.info/connected');
         onValue(connectedRef, (snap) => {
+            clearTimeout(window.__moneyCommandCenterConnectionTimer);
             if (snap.val() === true) {
                 statusEl.textContent = '✅ Connected to Firebase';
                 statusEl.className = 'status connected';

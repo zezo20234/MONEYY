@@ -5407,7 +5407,8 @@
                         • "clear history for [username]"<br><br>
 
                         <strong>Popups:</strong><br>
-                        • "/popup normal all [message]" or "/popup normal [username] [message]"<br>
+                        • "/popup normal all [message]" or "/popup normal all-except-zezo [message]"<br>
+                        • "/popup normal [username] [message]"<br>
                         • "/popup yes-no all [question]"<br>
                         • "/popup short-answer all [question]"<br>
                         • "/popup list", "/popup responses [id]", "/popup close [id]"<br><br>
@@ -17703,7 +17704,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (/^help$/i.test(cmd)) return formatCommandHelp();
             if (/^list\s+users$/i.test(cmd)) return await cmdListUsers();
 
-            const popupCreateMatch = cmd.match(/^popup\s+(normal|yes-no|short-answer)\s+(all|\w+)\s+([\s\S]+)$/i);
+            const popupCreateMatch = cmd.match(/^popup\s+(normal|yes-no|short-answer)\s+(all-except-zezo|all|\w+)\s+([\s\S]+)$/i);
             if (popupCreateMatch) {
                 return await cmdCreatePopup(popupCreateMatch[1].toLowerCase(), popupCreateMatch[2], popupCreateMatch[3]);
             }
@@ -17967,12 +17968,16 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 const cleanMessage = String(message || '').trim();
                 if (!cleanMessage || cleanMessage.length > 1000) return '❌ Popup text must be between 1 and 1000 characters';
                 const cleanTarget = String(target || '').trim();
+                const audience = cleanTarget.toLowerCase();
                 let recipients = [];
-                if (/^all$/i.test(cleanTarget)) {
+                if (['all', 'all-except-zezo'].includes(audience)) {
                     const base = String(database.app.options.databaseURL).replace(/\/$/, '');
                     const response = await fetch(`${base}/users.json?shallow=true`);
                     if (!response.ok) throw new Error(`Could not load user list (${response.status})`);
                     recipients = Object.keys((await response.json()) || {});
+                    if (audience === 'all-except-zezo') {
+                        recipients = recipients.filter((username) => username.toLowerCase() !== 'zezo');
+                    }
                     if (!recipients.length) return '❌ There are no users to receive the popup';
                 } else {
                     const userSnapshot = await get(ref(database, `users/${cleanTarget}`));
@@ -17983,7 +17988,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 const createdAt = Date.now();
                 const popup = {
                     type,
-                    target: /^all$/i.test(cleanTarget) ? 'all' : cleanTarget,
+                    target: audience === 'all' || audience === 'all-except-zezo' ? audience : cleanTarget,
                     message: cleanMessage,
                     status: 'active',
                     createdAt,
@@ -17996,7 +18001,9 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     writes[`users/${username}/commandPopups/${popupRef.key}`] = mailboxPopup;
                 });
                 await update(ref(database), writes);
-                return `✅ Popup created (${popupRef.key}) for ${popup.target === 'all' ? 'all users' : popup.target}. Type: ${type}. Use /popup responses ${popupRef.key} to view replies or /popup close ${popupRef.key} to close it.`;
+                const audienceLabel = popup.target === 'all' ? 'all users'
+                    : popup.target === 'all-except-zezo' ? 'all users except Zezo' : popup.target;
+                return `✅ Popup created (${popupRef.key}) for ${audienceLabel}. Type: ${type}. Use /popup responses ${popupRef.key} to view replies or /popup close ${popupRef.key} to close it.`;
             } catch (error) {
                 return `❌ Failed to create popup: ${error.message}`;
             }

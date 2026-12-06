@@ -66,6 +66,7 @@ All popup creation and close commands still go through Zezo approval. Popup repl
 
 - `/update schedule <JSON payload>` schedules a release for every user and sends the Discord announcement when it publishes. The command is Zezo-only and still waits for Zezo approval.
 - `/update publish <JSON payload>` publishes a release for every user now and sends the Discord announcement. It refuses a version older than the current release.
+- `/update republish <version> <announcement>` reminds users still behind the live version and sends another Discord announcement. Users already on that version do not see a duplicate update popup.
 - `/update cancel` cancels the pending release, also through Zezo approval.
 - Payload fields: `version`, `sendAt` (ISO date/time with a timezone offset), `slides` (1–6 objects with `icon`, `title`, and `body`), and `announcement`.
 - Example: `/update schedule {"version":"4.5","sendAt":"2026-12-06T16:15:00+03:00","slides":[{"icon":"🏠","title":"Home choices","body":"Choose which balance card and shortcut appear first."}],"announcement":"🚀 **{version}** is here! Open Money and tap the update pop-up to see what is new."}`

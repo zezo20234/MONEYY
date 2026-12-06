@@ -4812,7 +4812,7 @@
         #startupSplash {
             position: fixed;
             inset: 0;
-            z-index: 2147483000;
+            z-index: 2147483647;
             display: grid;
             place-content: center;
             justify-items: center;
@@ -4847,12 +4847,12 @@
             border: 2px solid rgba(0, 245, 212, .82);
             border-radius: 50%;
             box-shadow: 0 0 18px rgba(0, 245, 212, .28), inset 0 0 14px rgba(0, 245, 212, .12);
-            animation: startupRingPulse 2.1s ease-out infinite;
+            animation: startupRingPulse 2s ease-out infinite;
             z-index: -1;
         }
 
-        .startup-splash-ring:nth-child(2) { animation-delay: .7s; }
-        .startup-splash-ring:nth-child(3) { animation-delay: 1.4s; }
+        .startup-splash-ring:nth-child(2) { animation-delay: .66s; }
+        .startup-splash-ring:nth-child(3) { animation-delay: 1.32s; }
 
         .startup-splash-logo {
             width: 82px;
@@ -4860,7 +4860,7 @@
             object-fit: cover;
             border-radius: 22px;
             box-shadow: 0 0 30px rgba(0, 217, 245, .32);
-            animation: startupLogoPulse 2.1s ease-in-out infinite;
+            animation: startupLogoPulse 2s ease-in-out infinite;
         }
 
         @keyframes startupRingPulse {
@@ -18093,6 +18093,30 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
         }
 
+        async function cmdRepublishAppUpdate(versionInput, announcementText) {
+            if (!admIsZezo()) return '❌ Only Zezo can republish app updates.';
+            const version = normalizeUpdateVersion(String(versionInput || ''));
+            const latestRef = ref(database, 'appUpdates/latest');
+            const latestSnap = await get(latestRef);
+            if (!latestSnap.exists() || latestSnap.val().version !== version) {
+                return '❌ Republish must use the exact version that is currently live.';
+            }
+            const scheduledSnap = await get(ref(database, 'appUpdates/scheduled'));
+            if (scheduledSnap.exists()) return '❌ A new update is already scheduled; wait for it or cancel it first.';
+
+            const current = latestSnap.val();
+            const announcement = String(announcementText || '').trim().slice(0, 1900);
+            if (!announcement) return '❌ Add the Discord announcement text.';
+            await set(latestRef, Object.assign({}, current, { releasedAt: Date.now() }));
+            showNotification(`${version} update reminder sent.`);
+            try {
+                await postUpdateToDiscord(announcement);
+                return `✅ Re-sent ${version} to app users still on an older version and sent another Discord announcement. Users already on ${version} will not see a duplicate update popup.`;
+            } catch (error) {
+                return `⚠️ Re-sent ${version} to app users still on an older version, but the Discord post failed: ${error.message}`;
+            }
+        }
+
         async function parseAndExecuteCommand(command) {
             console.log('parseAndExecuteCommand called with:', command);
             const cmd = normalizeCommand(command); // keep username case; slash commands share the same executor
@@ -18124,6 +18148,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (scheduleUpdateMatch) return await cmdScheduleAppUpdate(scheduleUpdateMatch[1]);
             const publishUpdateMatch = cmd.match(/^publish\s+app\s+update\s+([\s\S]+)$/i);
             if (publishUpdateMatch) return await cmdPublishAppUpdate(publishUpdateMatch[1]);
+            const republishUpdateMatch = cmd.match(/^republish\s+app\s+update\s+(\S+)\s+([\s\S]+)$/i);
+            if (republishUpdateMatch) return await cmdRepublishAppUpdate(republishUpdateMatch[1], republishUpdateMatch[2]);
             if (/^cancel\s+scheduled\s+app\s+update$/i.test(cmd)) return await cmdCancelScheduledAppUpdate();
 
             if (/^help$/i.test(cmd)) return formatCommandHelp();
@@ -22300,15 +22326,18 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const splash = document.getElementById('startupSplash');
             if (!splash) return;
             let hidden = false;
+            const visibleFrom = Date.now();
+            const minimumVisibleMs = 2200;
             const hide = () => {
                 if (hidden) return;
                 hidden = true;
                 splash.classList.add('is-hidden');
                 setTimeout(() => splash.remove(), 450);
             };
-            if (document.readyState === 'complete') setTimeout(hide, 650);
-            else window.addEventListener('load', () => setTimeout(hide, 650), { once: true });
-            setTimeout(hide, 4000);
+            const hideAfterMinimum = () => setTimeout(hide, Math.max(0, minimumVisibleMs - (Date.now() - visibleFrom)));
+            if (document.readyState === 'complete') hideAfterMinimum();
+            else window.addEventListener('load', hideAfterMinimum, { once: true });
+            setTimeout(hide, 5000);
         })();
 
         init();

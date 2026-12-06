@@ -2,6 +2,7 @@
 // Each entry maps to a command the main app's executor actually supports.
 export const COMMAND_CATALOG = [
     { syntax: '/help', description: 'Show this command list', natural: 'help' },
+    { syntax: '/batch <JSON list of slash commands>', description: 'Ask once to approve or reject 2–10 commands that run in order', natural: 'batch {JSON list of 2–10 slash commands}', destructive: true },
     { syntax: '/users list', description: 'List account names', natural: 'list users' },
     { syntax: '/user inspect <username>', description: 'View balances, preferences, goals, and recent transactions', natural: 'inspect user {username}' },
     { syntax: '/history list <username> [limit|all]', description: 'View a user\'s transactions', natural: 'list transactions for {username} [limit|all]' },
@@ -20,6 +21,7 @@ export const COMMAND_CATALOG = [
     { syntax: '/popup normal <all|all-except-zezo|username> <message>', description: 'Send a message popup with a five-second dismiss delay', natural: 'popup normal {all|all-except-zezo|username} {message}', destructive: true },
     { syntax: '/popup yes-no <all|all-except-zezo|username> <message>', description: 'Ask a yes/no question and collect responses', natural: 'popup yes-no {all|all-except-zezo|username} {message}', destructive: true },
     { syntax: '/popup short-answer <all|all-except-zezo|username> <question>', description: 'Ask a short-answer question and collect typed responses', natural: 'popup short-answer {all|all-except-zezo|username} {question}', destructive: true },
+    { syntax: '/rate-us launch <all|all-except-zezo|username>', description: 'Ask for a 1–5 rating and feedback, then show a thank-you popup', natural: 'launch rate us for {all|all-except-zezo|username}', destructive: true },
     { syntax: '/popup list', description: 'List popup messages, audiences, and status' },
     { syntax: '/popup responses <id>', description: 'View responses to a popup' },
     { syntax: '/popup close <id>', description: 'Close a popup so no more responses are accepted', destructive: true },
@@ -54,6 +56,18 @@ export function normalizeCommand(input) {
         if (args.length < count) throw new Error(`Usage: ${usage}`);
     };
     if (lowerRoot === 'help' && !action) return 'help';
+    if (lowerRoot === 'batch') {
+        const rawBatch = text.replace(/^\/batch\s*/i, '');
+        let items;
+        try { items = JSON.parse(rawBatch); }
+        catch { throw new Error('Use /batch followed by a JSON list of slash commands, for example: /batch ["/balance get Zezo", "/users list"]'); }
+        if (!Array.isArray(items) || items.length < 2 || items.length > 10 || items.some((item) => typeof item !== 'string' || !item.trim().startsWith('/'))) {
+            throw new Error('A batch needs 2–10 slash commands in a JSON list.');
+        }
+        const normalized = items.map((item) => normalizeCommand(item.trim()));
+        if (normalized.some((item) => /^batch\s/i.test(item))) throw new Error('Nested batches are not allowed.');
+        return `batch ${JSON.stringify(normalized)}`;
+    }
     if (lowerRoot === 'users' && lowerAction === 'list') return 'list users';
     if (lowerRoot === 'user' && lowerAction === 'inspect') {
         need(1, '/user inspect <username>'); return `inspect user ${args[0]}`;
@@ -94,6 +108,10 @@ export function normalizeCommand(input) {
         if (['responses', 'close'].includes(lowerAction)) {
             need(1, `/popup ${lowerAction} <id>`); return `popup ${lowerAction} ${args[0]}`;
         }
+    }
+    if (lowerRoot === 'rate-us' && lowerAction === 'launch') {
+        need(1, '/rate-us launch <all|all-except-zezo|username>');
+        return `launch rate us ${args[0]}`;
     }
     if (lowerRoot === 'transfer') {
         need(4, '/transfer <amount> <from> <to> <username>'); return `transfer ${args[0]} from ${args[1]} to ${args[2]} for ${args[3]}`;

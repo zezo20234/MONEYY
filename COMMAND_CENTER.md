@@ -34,6 +34,14 @@ node tools/coder.js --submit-only "/users list"
 
 The normal form waits up to two minutes for approval and prints the result. `--submit-only` queues the command and exits, while the main app still asks for approval. The helper only writes to `coderCommands/pending`; it does not directly modify user records. Do not re-submit just because the wait times out: check the app first, since the approval may still be open.
 
+To request one approval for several commands, use `/batch` with a JSON list of 2–10 slash commands, for example:
+
+```powershell
+node tools/coder.js --submit-only '/batch ["/balance get Zezo", "/users list"]'
+```
+
+Zezo sees every command together and can approve or reject the whole batch. Approved commands run in order and stop at the first error; successful commands before an error are not rolled back. Nested batches are not allowed.
+
 ## Deploy
 
 Keep `command-catalog.js` beside `index.html` and `coder-command-center.html`, and include `tools/coder.js` for local terminal use. Deploy the HTML pages and catalog file together so the browser imports resolve.
@@ -47,7 +55,9 @@ Use `/allowance undo-last <username>` (or `undo last allowance for <username>`) 
 - Popup audience can be `all`, `all-except-zezo`, or one exact username.
 - `/popup normal <audience> <message>` sends a message with a Dismiss button locked for five seconds.
 - `/popup yes-no <audience> <question>` collects Yes/No responses; `/popup short-answer <audience> <question>` collects a typed reply of up to 240 characters. Answer and Dismiss buttons stay locked for five seconds.
+- `/rate-us launch <audience>` asks for a 1–5 rating with optional “why” and app-idea text boxes. After a user submits a rating, Money shows a thank-you popup. Use `/popup responses <id>` to see each user's rating and feedback.
 - `/popup list`, `/popup responses <id>`, and `/popup close <id>` let you review and close popups. Closing one keeps its saved responses available.
+- The standalone Command Center also has a **Popup History & Replies** view with each popup's audience, recipients, confirmed views, dismissals, and answers. New views record when the popup opened; older popups with a response count as seen.
 - `/user inspect <username>` shows balances, safe settings, goals, and recent activity. `/history list <username> [limit|all]` shows full transaction details (100 by default, up to 500 by number, or all up to 1000).
 
 All popup creation and close commands still go through Zezo approval. Popup replies are stored under the popup so the Command Center can read them.

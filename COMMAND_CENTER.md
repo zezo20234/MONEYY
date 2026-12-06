@@ -62,6 +62,15 @@ Use `/allowance undo-last <username>` (or `undo last allowance for <username>`) 
 
 All popup creation and close commands still go through Zezo approval. Popup replies are stored under the popup so the Command Center can read them.
 
+## Scheduled app updates
+
+- `/update schedule <JSON payload>` schedules a release for every user and sends the Discord announcement when it publishes. The command is Zezo-only and still waits for Zezo approval.
+- `/update publish <JSON payload>` publishes a release for every user now and sends the Discord announcement. It refuses a version older than the current release.
+- `/update cancel` cancels the pending release, also through Zezo approval.
+- Payload fields: `version`, `sendAt` (ISO date/time with a timezone offset), `slides` (1–6 objects with `icon`, `title`, and `body`), and `announcement`.
+- Example: `/update schedule {"version":"4.5","sendAt":"2026-12-06T16:15:00+03:00","slides":[{"icon":"🏠","title":"Home choices","body":"Choose which balance card and shortcut appear first."}],"announcement":"🚀 **{version}** is here! Open Money and tap the update pop-up to see what is new."}`
+- This uses the existing `appUpdates/scheduled` delivery path. Schedule after deploying the release files; users who install the update reload the currently deployed app.
+
 ## Current coverage
 
-The catalog mirrors operations implemented by the app: user listing/inspection/deletion/reset, balances, savings, allowance (including undoing the latest allowance and linked automatic effects), transfers, financial week and hangout limit, goals, full transaction history review, popup creation/review/close, points, minimum savings, and a global AI on/off switch. The global switch is stored at `appSettings/aiDisabled` and blocks AI requests from app versions that include this change. Deploy the updated `index.html` and `command-catalog.js` so each device can use these commands. It intentionally does not offer arbitrary database path writes.
+The catalog mirrors operations implemented by the app: user listing/inspection/deletion/reset, balances, savings, allowance (including undoing the latest allowance and linked automatic effects), transfers, financial week and hangout limit, goals, full transaction history review, popup creation/review/close, scheduled app updates, points, minimum savings, and a global AI on/off switch. The global switch is stored at `appSettings/aiDisabled` and blocks AI requests from app versions that include this change. Deploy the updated `index.html` and `command-catalog.js` so each device can use these commands. It intentionally does not offer arbitrary database path writes.

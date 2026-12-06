@@ -25,6 +25,9 @@ export const COMMAND_CATALOG = [
     { syntax: '/popup list', description: 'List popup messages, audiences, and status' },
     { syntax: '/popup responses <id>', description: 'View responses to a popup' },
     { syntax: '/popup close <id>', description: 'Close a popup so no more responses are accepted', destructive: true },
+    { syntax: '/update schedule <JSON payload>', description: 'Schedule a version update for everyone and post its announcement to Discord at the chosen Riyadh time', natural: 'schedule app update {JSON payload}', destructive: true },
+    { syntax: '/update publish <JSON payload>', description: 'Publish a version update to everyone now and post its Discord announcement', natural: 'publish app update {JSON payload}', destructive: true },
+    { syntax: '/update cancel', description: 'Cancel the scheduled app update before it publishes', natural: 'cancel scheduled app update', destructive: true },
     { syntax: '/transfer <amount> <from> <to> <username>', description: 'Move money between balance categories', natural: 'transfer {amount} from {from} to {to} for {username}' },
     { syntax: '/week set <1-4>', description: 'Set the current financial week', natural: 'reset week to {week}', destructive: true },
     { syntax: '/hangout-limit set <amount>', description: 'Set the global hangout limit', natural: 'set hangout limit to {amount}', destructive: true },
@@ -113,6 +116,21 @@ export function normalizeCommand(input) {
         need(1, '/rate-us launch <all|all-except-zezo|username>');
         return `launch rate us ${args[0]}`;
     }
+    if (lowerRoot === 'update' && lowerAction === 'schedule') {
+        const payload = text.replace(/^\/update\s+schedule\s*/i, '').trim();
+        if (!payload.startsWith('{')) throw new Error('Use /update schedule followed by a JSON object with version, sendAt, slides, and announcement.');
+        try { JSON.parse(payload); }
+        catch { throw new Error('The update payload must be valid JSON.'); }
+        return `schedule app update ${payload}`;
+    }
+    if (lowerRoot === 'update' && lowerAction === 'publish') {
+        const payload = text.replace(/^\/update\s+publish\s*/i, '').trim();
+        if (!payload.startsWith('{')) throw new Error('Use /update publish followed by a JSON object with version, slides, and announcement.');
+        try { JSON.parse(payload); }
+        catch { throw new Error('The update payload must be valid JSON.'); }
+        return `publish app update ${payload}`;
+    }
+    if (lowerRoot === 'update' && lowerAction === 'cancel') return 'cancel scheduled app update';
     if (lowerRoot === 'transfer') {
         need(4, '/transfer <amount> <from> <to> <username>'); return `transfer ${args[0]} from ${args[1]} to ${args[2]} for ${args[3]}`;
     }

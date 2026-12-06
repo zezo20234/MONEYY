@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -5769,7 +5770,7 @@
                     </div>
                     <label class="form-label" for="commandPopupRatingWhy">Why did you choose that score?</label>
                     <textarea class="form-input" id="commandPopupRatingWhy" rows="2" maxlength="240" placeholder="Tell us why (optional)" style="resize:vertical; min-height:70px; margin-bottom:12px;"></textarea>
-                    <label class="form-label" for="commandPopupRatingIdea">What would you like us to add or change?</label>
+                    <label class="form-label" for="commandPopupRatingIdea">Think carefully: what would you like to see added to the app?</label>
                     <textarea class="form-input" id="commandPopupRatingIdea" rows="2" maxlength="240" placeholder="Share an idea (optional)" style="resize:vertical; min-height:70px;"></textarea>
                 </div>
                 <div class="modal-actions" style="flex-wrap:wrap;">
@@ -18522,7 +18523,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     recipients = [cleanTarget];
                 }
 
-                const message = 'Rate Money from 1 to 5. Why did you choose that score? What would you like us to add or change?';
+                const message = 'Rate Money from 1 to 5. Tell us why you chose that score, and think carefully about what you would like to see added to the app.';
                 const thankYouMessage = 'Thank you for using Money! We\'re glad you\'re here. Your ideas help us make Money better. Let\'s keep saving together!';
                 const popupRef = push(ref(database, 'commandPopups/active'));
                 const createdAt = Date.now();

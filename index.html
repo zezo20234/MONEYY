@@ -6102,6 +6102,15 @@
                         style="flex:1; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"
                         onclick="openCommandCenter()">🎮 Command Center</button>
                 </div>
+                <label style="display:flex; align-items:flex-start; gap:10px; margin-top:14px; cursor:pointer;">
+                    <input type="checkbox" id="alwaysAllowCommandsToggle"
+                        onchange="setAlwaysAllowCommands(this.checked)"
+                        disabled style="width:18px; height:18px; margin-top:2px; accent-color:#ff6b6b;">
+                    <span>
+                        <strong style="display:block; color:#fff;">Always allow commands</strong>
+                        <small style="display:block; color:rgba(255,255,255,.6); margin-top:3px;">When on, Command Center requests execute automatically. When off, Zezo must approve each request.</small>
+                    </span>
+                </label>
             </div>
 
             <!-- Appearance section -->
@@ -8924,24 +8933,100 @@
 
         // ===== Coder Command Listener (Zezo only) =====
         let pendingCoderCommand = null;
+        let alwaysAllowCommands = false;
+        let coderCommandListenersAttached = false;
+        let autoApprovingCoderRequestId = null;
+        let latestPendingCoderCommand = null;
         let commandPopupUnsub = null;
         let commandPopupTimer = null;
         let currentCommandPopup = null;
         let commandPopupData = {};
 
         function setupCoderCommandListener() {
+            if (coderCommandListenersAttached) return;
+            coderCommandListenersAttached = true;
+
+            onValue(ref(database, 'appSettings/alwaysAllowCommands'), (snap) => {
+                alwaysAllowCommands = snap.val() === true;
+                const toggle = document.getElementById('alwaysAllowCommandsToggle');
+                if (toggle) {
+                    toggle.checked = alwaysAllowCommands;
+                    toggle.disabled = false;
+                }
+                if (alwaysAllowCommands && latestPendingCoderCommand) {
+                    handlePendingCoderCommand(latestPendingCoderCommand);
+                }
+            });
+
             const pendingRef = ref(database, 'coderCommands/pending');
             onValue(pendingRef, (snap) => {
                 const data = snap.val();
-                if (data && data.status === 'pending') {
-                    // Only show modal if current user is Zezo
-                    if (isZezoUser()) {
-                        pendingCoderCommand = data;
-                        showCoderCommandModal(data.command);
-                    }
-                }
+                latestPendingCoderCommand = data && data.status === 'pending' ? data : null;
+                if (latestPendingCoderCommand) handlePendingCoderCommand(latestPendingCoderCommand);
             });
         }
+
+        function coderCommandRequestKey(data) {
+            return String(data?.requestId || data?.timestamp || data?.command || 'pending');
+        }
+
+        function handlePendingCoderCommand(data) {
+            if (!data || data.status !== 'pending' || !isZezoUser()) return;
+            const requestKey = coderCommandRequestKey(data);
+            if (alwaysAllowCommands) {
+                if (autoApprovingCoderRequestId === requestKey) return;
+                autoApprovingCoderRequestId = requestKey;
+                pendingCoderCommand = data;
+                Promise.resolve(window.approveCoderCommand())
+                    .catch(error => console.error('Automatic command execution failed:', error))
+                    .finally(() => {
+                        if (autoApprovingCoderRequestId === requestKey) autoApprovingCoderRequestId = null;
+                    });
+                return;
+            }
+            if (pendingCoderCommand && coderCommandRequestKey(pendingCoderCommand) === requestKey) return;
+            pendingCoderCommand = data;
+            showCoderCommandModal(data.command);
+        }
+
+        async function checkPendingCoderCommandForZezo() {
+            if (!isZezoUser()) return;
+            try {
+                const snap = await get(ref(database, 'coderCommands/pending'));
+                const data = snap.val();
+                latestPendingCoderCommand = data && data.status === 'pending' ? data : null;
+                if (latestPendingCoderCommand) handlePendingCoderCommand(latestPendingCoderCommand);
+            } catch (error) {
+                console.warn('Could not check for a pending coder command:', error);
+            }
+        }
+
+        window.setAlwaysAllowCommands = async function(enabled) {
+            if (!isZezoUser()) {
+                const toggle = document.getElementById('alwaysAllowCommandsToggle');
+                if (toggle) toggle.checked = false;
+                return;
+            }
+            const toggle = document.getElementById('alwaysAllowCommandsToggle');
+            if (toggle) toggle.disabled = true;
+            try {
+                await set(ref(database, 'appSettings/alwaysAllowCommands'), enabled === true);
+                alwaysAllowCommands = enabled === true;
+                if (toggle) toggle.checked = alwaysAllowCommands;
+                showNotification(alwaysAllowCommands
+                    ? '✅ Command Center requests will run automatically'
+                    : '✅ Zezo approval is required for each command');
+                if (alwaysAllowCommands && latestPendingCoderCommand) {
+                    handlePendingCoderCommand(latestPendingCoderCommand);
+                }
+            } catch (error) {
+                console.error('Could not save command approval setting:', error);
+                if (toggle) toggle.checked = !enabled;
+                showNotification('❌ Could not save this setting: ' + error.message, true);
+            } finally {
+                if (toggle) toggle.disabled = false;
+            }
+        };
 
         function setupCommandPopupListener(username) {
             if (commandPopupUnsub) {
@@ -12220,6 +12305,7 @@ Use the conversation history provided to you to remember what's already been sai
 
             const username = currentUser.username;
             setupCommandPopupListener(username);
+            if (isZezoUser()) checkPendingCoderCommandForZezo();
 
             // Record this as activity, and restore the Discord webhook on new devices
             markUserActive(username);

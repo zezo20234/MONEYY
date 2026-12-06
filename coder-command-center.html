@@ -218,7 +218,15 @@
         .popup-recipient-name { color:#0ff; font-weight:bold; }
         .popup-recipient-state { color:#9c9; margin:4px 0; font-size:12px; }
         .popup-recipient-answer { white-space:pre-wrap; color:#eee; font-size:12px; }
-        @media (max-width:700px) { .popup-history-grid { grid-template-columns:1fr; } .popup-history-list { max-height:36vh; } }
+        .activity-toolbar { display:flex; gap:10px; margin:14px 0; }
+        .activity-toolbar input { flex:1; min-width:0; background:#111; border:1px solid #0a0; border-radius:7px; padding:10px; color:#0f0; font:inherit; }
+        .activity-toolbar select { background:#111; border:1px solid #0a0; border-radius:7px; padding:10px; color:#0f0; font:inherit; }
+        .activity-list { max-height:70vh; overflow:auto; }
+        .activity-entry { background:#101610; border:1px solid #173117; border-radius:7px; padding:12px; margin:9px 0; overflow-wrap:anywhere; }
+        .activity-entry strong { color:#0ff; }
+        .activity-meta { color:#9c9; font-size:11px; margin:5px 0; }
+        .activity-details { color:#ddd; font-size:12px; white-space:pre-wrap; margin-top:7px; }
+        @media (max-width:700px) { .popup-history-grid { grid-template-columns:1fr; } .popup-history-list { max-height:36vh; } .activity-toolbar { flex-direction:column; } }
     </style>
 </head>
 <body>
@@ -257,6 +265,7 @@
         <div class="view-switch">
             <button class="btn" type="button" onclick="showCommandConsole()">⌨️ Command Console</button>
             <button class="btn" type="button" onclick="openPopupHistory()">📬 Popup History & Replies</button>
+            <button class="btn" type="button" onclick="openActivityHistory()">📜 Activity History</button>
         </div>
 
         <div class="console-view" id="consoleView">
@@ -292,6 +301,28 @@
                 <div class="popup-history-detail" id="popupHistoryDetail">Select a popup to see its recipients and replies.</div>
             </div>
         </section>
+        <section class="history-view" id="activityHistoryView" hidden>
+            <button class="btn" type="button" onclick="showCommandConsole()">← Back to Command Console</button>
+            <h2 style="color:#0f0; margin:18px 0 8px;">📜 Activity History</h2>
+            <p class="help-note">Everything done in the app: purchases, transfers, allowance, goals, shared goals, edits, deletions, settings changes, and Command Center / admin commands.</p>
+            <div class="activity-toolbar">
+                <input id="activityHistoryFilter" type="search" placeholder="Filter by user, action, category, or note" oninput="renderActivityHistory()">
+                <select id="activityHistoryUser" onchange="renderActivityHistory()" aria-label="Filter by user"><option value="">All users</option></select>
+                <select id="activityHistoryKind" onchange="renderActivityHistory()" aria-label="Filter by kind">
+                    <option value="">Everything</option>
+                    <option value="purchase">Purchases</option>
+                    <option value="income">Add money / allowance</option>
+                    <option value="transfer">Transfers</option>
+                    <option value="goal">Goals &amp; shared goals</option>
+                    <option value="edit">Edits</option>
+                    <option value="delete">Deletions</option>
+                    <option value="command">Commands</option>
+                    <option value="settings">Settings</option>
+                </select>
+                <button class="btn" type="button" onclick="openActivityHistory()">↻ Refresh</button>
+            </div>
+            <div class="activity-list" id="activityHistoryList" aria-live="polite">Choose Activity History to load events.</div>
+        </section>
     </div>
 
     <script type="module">
@@ -320,10 +351,118 @@
         let activeSuggestion = -1;
         let lastResponseId = null;
         let popupHistorySelectedId = null;
+        let activityHistoryEntries = [];
 
         window.showCommandConsole = function () {
             document.getElementById('popupHistoryView').hidden = true;
+            document.getElementById('activityHistoryView').hidden = true;
             document.getElementById('consoleView').hidden = false;
+        };
+
+        window.openActivityHistory = async function () {
+            document.getElementById('consoleView').hidden = true;
+            document.getElementById('popupHistoryView').hidden = true;
+            document.getElementById('activityHistoryView').hidden = false;
+            const list = document.getElementById('activityHistoryList');
+            list.textContent = 'Loading activity history…';
+            try {
+                const [usersSnapshot, auditSnapshot] = await Promise.all([
+                    get(ref(database, 'users')),
+                    get(ref(database, 'appAuditLog'))
+                ]);
+                const users = usersSnapshot.val() || {};
+                const entries = [];
+                const knownTransactionIds = new Set();
+                for (const [username, user] of Object.entries(users)) {
+                    for (const [transactionId, transaction] of Object.entries(user?.history || {})) {
+                        if (!transaction || typeof transaction !== 'object') continue;
+                        const amount = Number(transaction.amount);
+                        const type = transaction.type || (amount < 0 ? 'Purchase' : 'Add Money');
+                        const when = new Date(transaction.date || 0).getTime();
+                        knownTransactionIds.add(transactionId);
+                        entries.push({
+                            username, action: 'Transaction', summary: `${type} · ${Math.abs(amount) || 0} SAR · ${transaction.category || 'No category'}`,
+                            timestamp: Number.isFinite(when) ? when : 0, transactionId,
+                            details: transaction.notes || ''
+                        });
+                    }
+                }
+                for (const [id, event] of Object.entries(auditSnapshot.val() || {})) {
+                    if (!event || typeof event !== 'object') continue;
+                    if (event.action === 'transaction_added' && knownTransactionIds.has(event.transactionId)) continue;
+                    entries.push({ ...event, id });
+                }
+                activityHistoryEntries = entries.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+                renderActivityHistory();
+            } catch (error) {
+                list.textContent = `Could not load activity history: ${error.message}`;
+            }
+        };
+
+        function activityKinds(entry) {
+            const text = `${entry.action || ''} ${entry.summary || ''}`.toLowerCase();
+            const kinds = new Set();
+            if (/purchase/.test(text)) kinds.add('purchase');
+            if (/add money|allowance|income/.test(text)) kinds.add('income');
+            if (/transfer/.test(text) && !/shared_goal/.test(text)) kinds.add('transfer');
+            if (/goal/.test(text)) kinds.add('goal');
+            if (/edit/.test(text)) kinds.add('edit');
+            if (/delet|removed|left/.test(text)) kinds.add('delete');
+            if (/command/.test(text)) kinds.add('command');
+            if (/settings|preferences/.test(text)) kinds.add('settings');
+            return kinds;
+        }
+
+        function describeChange(before, after) {
+            const keys = [...new Set([...Object.keys(before || {}), ...Object.keys(after || {})])];
+            return keys.filter((k) => JSON.stringify((before || {})[k]) !== JSON.stringify((after || {})[k]))
+                .map((k) => `${k}: ${before && k in before ? JSON.stringify(before[k]) : '—'}  →  ${after && k in after ? JSON.stringify(after[k]) : '—'}`)
+                .join('\n');
+        }
+
+        window.renderActivityHistory = function () {
+            const list = document.getElementById('activityHistoryList');
+            if (!list) return;
+            const query = String(document.getElementById('activityHistoryFilter')?.value || '').trim().toLowerCase();
+            const userSelect = document.getElementById('activityHistoryUser');
+            const kindFilter = document.getElementById('activityHistoryKind')?.value || '';
+            if (userSelect && userSelect.options.length - 1 !== new Set(activityHistoryEntries.map((e) => e.username).filter(Boolean)).size) {
+                const current = userSelect.value;
+                const names = [...new Set(activityHistoryEntries.map((e) => e.username).filter(Boolean))].sort();
+                userSelect.replaceChildren(new Option('All users', ''), ...names.map((n) => new Option(n, n)));
+                userSelect.value = names.includes(current) ? current : '';
+            }
+            const userFilter = userSelect?.value || '';
+            const filtered = activityHistoryEntries.filter((entry) =>
+                (!userFilter || entry.username === userFilter) &&
+                (!kindFilter || activityKinds(entry).has(kindFilter)) &&
+                JSON.stringify(entry).toLowerCase().includes(query));
+            list.replaceChildren();
+            if (!filtered.length) {
+                list.textContent = query ? 'No activity matches that filter.' : 'No activity has been recorded yet.';
+                return;
+            }
+            for (const entry of filtered) {
+                const card = document.createElement('article');
+                card.className = 'activity-entry';
+                const title = document.createElement('strong');
+                title.textContent = entry.summary || entry.action || 'Activity';
+                const meta = document.createElement('div');
+                meta.className = 'activity-meta';
+                const date = new Date(Number(entry.timestamp) || 0);
+                meta.textContent = `${entry.username || 'Unknown user'} · ${entry.action || 'Activity'} · ${Number(entry.timestamp) ? date.toLocaleString() : 'Unknown date'}${entry.transactionId ? ` · transaction ${entry.transactionId}` : ''}`;
+                card.append(title, meta);
+                let details = entry.details || '';
+                if (!details && (entry.before || entry.after)) details = describeChange(entry.before, entry.after) || 'No field changes recorded.';
+                if (!details && entry.command) details = `Command: ${entry.command}${entry.result ? `\nResult: ${entry.result}` : ''}`;
+                if (details) {
+                    const body = document.createElement('div');
+                    body.className = 'activity-details';
+                    body.textContent = typeof details === 'string' ? details : JSON.stringify(details, null, 2);
+                    card.appendChild(body);
+                }
+                list.appendChild(card);
+            }
         };
 
         function popupDate(value) {
@@ -341,6 +480,7 @@
 
         window.openPopupHistory = async function () {
             document.getElementById('consoleView').hidden = true;
+            document.getElementById('activityHistoryView').hidden = true;
             document.getElementById('popupHistoryView').hidden = false;
             const list = document.getElementById('popupHistoryList');
             const detail = document.getElementById('popupHistoryDetail');

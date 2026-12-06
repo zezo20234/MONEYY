@@ -1,8 +1,9 @@
-const CACHE_NAME = 'money-manager-v16';
+const CACHE_NAME = 'money-manager-v17';
 const urlsToCache = [
     './',
     './index.html',
     './manifest.json',
+    './command-catalog.js',
     './RIYAL.png',
     './icon-192.png',
     './icon-512.png'
@@ -15,7 +16,7 @@ self.addEventListener('install', event => {
     event.waitUntil(
         caches.open(CACHE_NAME)
             .then(cache => {
-                return cache.addAll(urlsToCache);
+                return Promise.all(urlsToCache.map(u => cache.add(u).catch(() => { })));
             })
     );
 });
@@ -25,11 +26,13 @@ self.addEventListener('install', event => {
 // cache-first as before.
 self.addEventListener('fetch', event => {
     if (event.request.method !== 'GET') return;
-    const isPage = event.request.mode === 'navigate' || event.request.destination === 'document';
+    const sameOrigin = new URL(event.request.url).origin === self.location.origin;
+    const isPage = event.request.mode === 'navigate' || event.request.destination === 'document' || (sameOrigin && (event.request.destination === 'script' || /\.(js|mjs)(\?|$)/.test(event.request.url)));
     if (isPage) {
         event.respondWith(
             fetch(event.request)
                 .then(response => {
+                    if (!response || !response.ok) return response;
                     const copy = response.clone();
                     caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => { });
                     return response;

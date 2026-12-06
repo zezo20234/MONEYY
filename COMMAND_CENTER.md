@@ -58,6 +58,7 @@ Use `/allowance undo-last <username>` (or `undo last allowance for <username>`) 
 - `/rate-us launch <audience>` asks for a 1–5 rating with optional “why” and app-idea text boxes. After a user submits a rating, Money shows a thank-you popup. Use `/popup responses <id>` to see each user's rating and feedback.
 - `/popup list`, `/popup responses <id>`, and `/popup close <id>` let you review and close popups. Closing one keeps its saved responses available.
 - The standalone Command Center also has a **Popup History & Replies** view with each popup's audience, recipients, confirmed views, dismissals, and answers. New views record when the popup opened; older popups with a response count as seen.
+- The **Activity History** view shows everything done in the app across all users: purchases, add money, allowance, transfers, balance edits, goal and shared-goal changes, transaction edits (with a field-by-field before → after), deletions, settings changes, account resets, and every command run from the Command Center or admin console. Filter by user, kind, or free text. Events are recorded in `appAuditLog` by the main app, so deploy the updated `index.html` for new event types to appear.
 - `/user inspect <username>` shows balances, safe settings, goals, and recent activity. `/history list <username> [limit|all]` shows full transaction details (100 by default, up to 500 by number, or all up to 1000).
 
 All popup creation and close commands still go through Zezo approval. Popup replies are stored under the popup so the Command Center can read them.

@@ -5411,6 +5411,8 @@
                         • "/popup normal [username] [message]"<br>
                         • "/popup yes-no all [question]"<br>
                         • "/popup short-answer all [question]"<br>
+                        • "/rate-us launch all-except-zezo"<br>
+                        • "/batch [\"/balance get Zezo\", \"/users list\"]" (one approval for 2–10 commands)<br>
                         • "/popup list", "/popup responses [id]", "/popup close [id]"<br><br>
                         <strong>Settings:</strong><br>
                         • "set minimum savings to 50 for [username]"<br>
@@ -5585,8 +5587,8 @@
                     <button class="close-btn" onclick="closeCoderCommandModal()">&times;</button>
                 </div>
                 <div style="background: rgba(255,107,107,0.1); border: 1px solid #ff6b6b; border-radius: 12px; padding: 15px; margin-bottom: 20px;">
-                    <label class="form-label" style="color: #ff6b6b;">⚠️ Pending Command</label>
-                    <div id="coderCommandText" style="font-family: 'Courier New', monospace; font-size: 14px; color: white; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.3); border-radius: 8px;"></div>
+                    <label class="form-label" id="coderCommandPendingLabel" style="color: #ff6b6b;">⚠️ Pending Command</label>
+                    <div id="coderCommandText" style="font-family: 'Courier New', monospace; font-size: 14px; color: white; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 50vh; overflow: auto; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.3); border-radius: 8px;"></div>
                     <small style="color: rgba(255,255,255,0.6); display: block; margin-top: 10px;">This command was sent from the Coder Command Center. Review it carefully before approving.</small>
                 </div>
                 <div class="modal-actions">
@@ -5605,6 +5607,20 @@
                 <div id="commandPopupShortAnswerArea" style="display:none; margin-bottom:16px;">
                     <label class="form-label" for="commandPopupAnswer">Your answer</label>
                     <textarea class="form-input" id="commandPopupAnswer" rows="3" maxlength="240" placeholder="Type a short answer" style="resize:vertical; min-height:90px;"></textarea>
+                </div>
+                <div id="commandPopupRatingArea" style="display:none; margin-bottom:16px;">
+                    <div class="form-label" id="commandPopupRatingLabel">Rate Money from 1 to 5</div>
+                    <div role="radiogroup" aria-labelledby="commandPopupRatingLabel" style="display:flex; gap:8px; margin:8px 0 14px;">
+                        <button type="button" class="modal-btn cancel" id="commandPopupRating1" aria-label="1 out of 5" aria-pressed="false" onclick="selectCommandPopupRating(1)">1</button>
+                        <button type="button" class="modal-btn cancel" id="commandPopupRating2" aria-label="2 out of 5" aria-pressed="false" onclick="selectCommandPopupRating(2)">2</button>
+                        <button type="button" class="modal-btn cancel" id="commandPopupRating3" aria-label="3 out of 5" aria-pressed="false" onclick="selectCommandPopupRating(3)">3</button>
+                        <button type="button" class="modal-btn cancel" id="commandPopupRating4" aria-label="4 out of 5" aria-pressed="false" onclick="selectCommandPopupRating(4)">4</button>
+                        <button type="button" class="modal-btn cancel" id="commandPopupRating5" aria-label="5 out of 5" aria-pressed="false" onclick="selectCommandPopupRating(5)">5</button>
+                    </div>
+                    <label class="form-label" for="commandPopupRatingWhy">Why did you choose that score?</label>
+                    <textarea class="form-input" id="commandPopupRatingWhy" rows="2" maxlength="240" placeholder="Tell us why (optional)" style="resize:vertical; min-height:70px; margin-bottom:12px;"></textarea>
+                    <label class="form-label" for="commandPopupRatingIdea">What would you like us to add or change?</label>
+                    <textarea class="form-input" id="commandPopupRatingIdea" rows="2" maxlength="240" placeholder="Share an idea (optional)" style="resize:vertical; min-height:70px;"></textarea>
                 </div>
                 <div class="modal-actions" style="flex-wrap:wrap;">
                     <button type="button" class="modal-btn cancel" id="commandPopupDismiss" onclick="dismissCommandPopup()" disabled>Dismiss (5s)</button>
@@ -8722,6 +8738,7 @@
         let commandPopupUnsub = null;
         let commandPopupTimer = null;
         let currentCommandPopup = null;
+        let commandPopupData = {};
 
         function setupCoderCommandListener() {
             const pendingRef = ref(database, 'coderCommands/pending');
@@ -8743,9 +8760,12 @@
                 commandPopupUnsub = null;
             }
             hideCommandPopup();
+            commandPopupData = {};
             commandPopupUnsub = onValue(ref(database, `users/${username}/commandPopups`), (snap) => {
                 if (!currentUser || currentUser.username !== username) return;
                 const data = snap.val() || {};
+                commandPopupData = data;
+                if (currentCommandPopup && currentCommandPopup.submitting) return;
                 const eligible = Object.entries(data)
                     .filter(([, popup]) => popup && popup.status !== 'closed' && !popup.response)
                     .sort((a, b) => (Number(a[1].createdAt) || 0) - (Number(b[1].createdAt) || 0));
@@ -8758,25 +8778,52 @@
 
         function showCommandPopup(id, popup) {
             currentCommandPopup = { id, popup, availableAt: Date.now() + 5000 };
+            if (currentUser && !popup.shownAt) {
+                popup.shownAt = Date.now();
+                update(ref(database, `users/${currentUser.username}/commandPopups/${id}`), { shownAt: popup.shownAt })
+                    .catch((error) => console.warn('Could not record popup view:', error));
+            }
             document.getElementById('commandPopupTitle').textContent = popup.type === 'yes-no'
                 ? 'Please answer yes or no'
-                : popup.type === 'short-answer' ? 'Question' : 'Message';
+                : popup.type === 'short-answer' ? 'Question' : popup.type === 'rating' ? 'Rate Money' : 'Message';
             document.getElementById('commandPopupMessage').textContent = popup.message || '';
             document.getElementById('commandPopupShortAnswerArea').style.display = popup.type === 'short-answer' ? 'block' : 'none';
+            document.getElementById('commandPopupRatingArea').style.display = popup.type === 'rating' ? 'block' : 'none';
             document.getElementById('commandPopupNo').style.display = popup.type === 'yes-no' ? 'inline-flex' : 'none';
             document.getElementById('commandPopupYes').style.display = popup.type === 'yes-no' ? 'inline-flex' : 'none';
-            document.getElementById('commandPopupSubmit').style.display = popup.type === 'short-answer' ? 'inline-flex' : 'none';
+            document.getElementById('commandPopupSubmit').style.display = ['short-answer', 'rating'].includes(popup.type) ? 'inline-flex' : 'none';
+            document.getElementById('commandPopupSubmit').textContent = popup.type === 'rating' ? 'Send rating' : 'Send answer';
             document.getElementById('commandPopupAnswer').value = '';
+            document.getElementById('commandPopupRatingWhy').value = '';
+            document.getElementById('commandPopupRatingIdea').value = '';
+            currentCommandPopup.rating = 0;
+            for (let rating = 1; rating <= 5; rating++) {
+                const button = document.getElementById(`commandPopupRating${rating}`);
+                button.setAttribute('aria-pressed', 'false');
+                button.classList.remove('confirm');
+            }
             document.getElementById('commandPopupModal').classList.add('active');
             refreshCommandPopupLock();
             commandPopupTimer = setInterval(refreshCommandPopupLock, 200);
         }
 
+        window.selectCommandPopupRating = function (rating) {
+            if (!currentCommandPopup || currentCommandPopup.popup.type !== 'rating' || Date.now() < currentCommandPopup.availableAt) return;
+            const value = Number(rating);
+            if (!Number.isInteger(value) || value < 1 || value > 5) return;
+            currentCommandPopup.rating = value;
+            for (let item = 1; item <= 5; item++) {
+                const button = document.getElementById(`commandPopupRating${item}`);
+                button.setAttribute('aria-pressed', item === value ? 'true' : 'false');
+                button.classList.toggle('confirm', item === value);
+            }
+        };
+
         function refreshCommandPopupLock() {
             if (!currentCommandPopup) return;
             const remaining = Math.max(0, Math.ceil((currentCommandPopup.availableAt - Date.now()) / 1000));
             const locked = remaining > 0;
-            ['commandPopupDismiss', 'commandPopupNo', 'commandPopupYes', 'commandPopupSubmit'].forEach((id) => {
+            ['commandPopupDismiss', 'commandPopupNo', 'commandPopupYes', 'commandPopupSubmit', 'commandPopupRating1', 'commandPopupRating2', 'commandPopupRating3', 'commandPopupRating4', 'commandPopupRating5'].forEach((id) => {
                 const button = document.getElementById(id);
                 if (button && button.style.display !== 'none') button.disabled = locked;
             });
@@ -8795,12 +8842,20 @@
         }
 
         window.dismissCommandPopup = async function () {
-            if (!currentCommandPopup || Date.now() < currentCommandPopup.availableAt) return;
+            if (!currentCommandPopup || currentCommandPopup.submitting || Date.now() < currentCommandPopup.availableAt) return;
             await saveCommandPopupResponse('dismissed');
         };
 
+        function showNextCommandPopup() {
+            if (!currentUser) return;
+            const eligible = Object.entries(commandPopupData || {})
+                .filter(([, popup]) => popup && popup.status !== 'closed' && !popup.response)
+                .sort((a, b) => (Number(a[1].createdAt) || 0) - (Number(b[1].createdAt) || 0));
+            if (eligible.length) showCommandPopup(eligible[0][0], eligible[0][1]);
+        }
+
         window.submitCommandPopup = async function (answer) {
-            if (!currentCommandPopup || Date.now() < currentCommandPopup.availableAt) return;
+            if (!currentCommandPopup || currentCommandPopup.submitting || Date.now() < currentCommandPopup.availableAt) return;
             if (currentCommandPopup.popup.type === 'short-answer') {
                 answer = document.getElementById('commandPopupAnswer').value.trim();
                 if (!answer) {
@@ -8812,21 +8867,57 @@
                     return;
                 }
             }
+            if (currentCommandPopup.popup.type === 'rating') {
+                const rating = Number(currentCommandPopup.rating);
+                if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+                    showNotification('Choose a rating from 1 to 5 first', true);
+                    return;
+                }
+                const reason = document.getElementById('commandPopupRatingWhy').value.trim();
+                const idea = document.getElementById('commandPopupRatingIdea').value.trim();
+                await saveCommandPopupResponse({ rating, reason, idea });
+                return;
+            }
             if (currentCommandPopup.popup.type === 'yes-no' && !['yes', 'no'].includes(answer)) return;
             await saveCommandPopupResponse(answer);
         };
 
         async function saveCommandPopupResponse(answer) {
-            if (!currentCommandPopup || !currentUser) return;
+            if (!currentCommandPopup || currentCommandPopup.submitting || !currentUser) return;
             const { id, popup } = currentCommandPopup;
             const username = currentUser.username;
             try {
-                await set(ref(database, `users/${username}/commandPopups/${id}/response`), {
-                    answer,
-                    respondedAt: Date.now()
-                });
-                if (currentCommandPopup && currentCommandPopup.id === id) hideCommandPopup();
+                currentCommandPopup.submitting = true;
+                const response = popup.type === 'rating' && answer && typeof answer === 'object'
+                    ? { ...answer, respondedAt: Date.now() }
+                    : { answer, respondedAt: Date.now() };
+                await set(ref(database, `users/${username}/commandPopups/${id}/response`), response);
+                commandPopupData[id] = { ...(commandPopupData[id] || popup), response };
+                if (popup.type === 'rating' && popup.thankYouMessage) {
+                    const followUpRef = push(ref(database, 'commandPopups/active'));
+                    const followUpId = followUpRef.key;
+                    const createdAt = Date.now();
+                    const followUp = {
+                        type: 'normal',
+                        target: username,
+                        message: popup.thankYouMessage,
+                        status: 'active',
+                        createdAt,
+                        createdBy: 'Money feedback follow-up',
+                        recipients: [username],
+                        followsUpTo: id
+                    };
+                    const mailboxPopup = { type: 'normal', message: popup.thankYouMessage, status: 'active', createdAt };
+                    await update(ref(database), {
+                        [`commandPopups/active/${followUpId}`]: followUp,
+                        [`users/${username}/commandPopups/${followUpId}`]: mailboxPopup
+                    });
+                    commandPopupData[followUpId] = mailboxPopup;
+                }
+                hideCommandPopup();
+                showNextCommandPopup();
             } catch (error) {
+                if (currentCommandPopup && currentCommandPopup.id === id) currentCommandPopup.submitting = false;
                 showNotification('Could not send your response: ' + error.message, true);
             }
         }
@@ -8834,7 +8925,21 @@
         function showCoderCommandModal(command) {
             const modal = document.getElementById('coderCommandModal');
             const commandText = document.getElementById('coderCommandText');
-            if (commandText) commandText.textContent = command;
+            let displayText = command;
+            let isBatch = false;
+            const batchMatch = String(command || '').match(/^batch\s+(\[[\s\S]*\])$/i);
+            if (batchMatch) {
+                try {
+                    const commands = JSON.parse(batchMatch[1]);
+                    if (Array.isArray(commands)) {
+                        isBatch = true;
+                        displayText = commands.map((item, index) => `${index + 1}. ${item}`).join('\n');
+                    }
+                } catch (error) { console.warn('Could not format batch for approval display:', error); }
+            }
+            if (commandText) commandText.textContent = displayText;
+            const pendingLabel = document.getElementById('coderCommandPendingLabel');
+            if (pendingLabel) pendingLabel.textContent = isBatch ? '⚠️ Pending Batch — one decision for every command' : '⚠️ Pending Command';
             if (modal) modal.classList.add('active');
             showNotification('🖥️ New coder command pending approval');
         }
@@ -17697,6 +17802,27 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         async function parseAndExecuteCommand(command) {
             console.log('parseAndExecuteCommand called with:', command);
             const cmd = normalizeCommand(command); // keep username case; slash commands share the same executor
+            const batchMatch = cmd.match(/^batch\s+([\s\S]+)$/i);
+            if (batchMatch) {
+                let commands;
+                try { commands = JSON.parse(batchMatch[1]); }
+                catch { return '❌ Invalid batch data'; }
+                if (!Array.isArray(commands) || commands.length < 2 || commands.length > 10 || commands.some((item) => typeof item !== 'string' || /^batch\s/i.test(item))) {
+                    return '❌ A batch must contain 2–10 supported commands and cannot contain another batch';
+                }
+                const results = [];
+                for (let index = 0; index < commands.length; index++) {
+                    const result = await parseAndExecuteCommand(commands[index]);
+                    results.push(`${index + 1}. ${commands[index]}\n${result}`);
+                    if (String(result).startsWith('❌')) {
+                        for (let remaining = index + 1; remaining < commands.length; remaining++) {
+                            results.push(`${remaining + 1}. ${commands[remaining]}\nNot run because an earlier command failed.`);
+                        }
+                        return `Batch stopped after an error. Earlier successful commands are not rolled back.\n\n${results.join('\n\n')}`;
+                    }
+                }
+                return `✅ Batch completed (${commands.length} commands).\n\n${results.join('\n\n')}`;
+            }
             if (/^get\s+ai\s+status$/i.test(cmd)) return await cmdGetGlobalAIStatus();
             if (/^disable\s+ai\s+for\s+all$/i.test(cmd)) return await cmdSetGlobalAI(false);
             if (/^enable\s+ai\s+for\s+all$/i.test(cmd)) return await cmdSetGlobalAI(true);
@@ -17708,6 +17834,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (popupCreateMatch) {
                 return await cmdCreatePopup(popupCreateMatch[1].toLowerCase(), popupCreateMatch[2], popupCreateMatch[3]);
             }
+            const rateUsMatch = cmd.match(/^launch rate us (all-except-zezo|all|\w+)$/i);
+            if (rateUsMatch) return await cmdLaunchRateUs(rateUsMatch[1]);
             if (/^popup\s+list$/i.test(cmd)) return await cmdListPopups();
             const popupResponsesMatch = cmd.match(/^popup\s+responses\s+([\w-]+)$/i);
             if (popupResponsesMatch) return await cmdGetPopupResponses(popupResponsesMatch[1]);
@@ -17963,6 +18091,54 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
         }
 
+        async function cmdLaunchRateUs(target) {
+            try {
+                const cleanTarget = String(target || '').trim();
+                const audience = cleanTarget.toLowerCase();
+                let recipients = [];
+                if (['all', 'all-except-zezo'].includes(audience)) {
+                    const base = String(database.app.options.databaseURL).replace(/\/$/, '');
+                    const response = await fetch(`${base}/users.json?shallow=true`);
+                    if (!response.ok) throw new Error(`Could not load user list (${response.status})`);
+                    recipients = Object.keys((await response.json()) || {});
+                    if (audience === 'all-except-zezo') {
+                        recipients = recipients.filter((username) => username.toLowerCase() !== 'zezo');
+                    }
+                    if (!recipients.length) return '❌ There are no users to receive the rating popup';
+                } else {
+                    const userSnapshot = await get(ref(database, `users/${cleanTarget}`));
+                    if (!userSnapshot.exists()) return `❌ User ${cleanTarget} was not found`;
+                    recipients = [cleanTarget];
+                }
+
+                const message = 'Rate Money from 1 to 5. Why did you choose that score? What would you like us to add or change?';
+                const thankYouMessage = 'Thank you for using Money! We\'re glad you\'re here. Your ideas help us make Money better. Let\'s keep saving together!';
+                const popupRef = push(ref(database, 'commandPopups/active'));
+                const createdAt = Date.now();
+                const popup = {
+                    type: 'rating',
+                    target: audience === 'all' || audience === 'all-except-zezo' ? audience : cleanTarget,
+                    message,
+                    thankYouMessage,
+                    status: 'active',
+                    createdAt,
+                    createdBy: currentUser ? currentUser.username : 'Command Center',
+                    recipients
+                };
+                const mailboxPopup = { type: 'rating', message, thankYouMessage, status: 'active', createdAt };
+                const writes = { [`commandPopups/active/${popupRef.key}`]: popup };
+                recipients.forEach((username) => {
+                    writes[`users/${username}/commandPopups/${popupRef.key}`] = mailboxPopup;
+                });
+                await update(ref(database), writes);
+                const audienceLabel = popup.target === 'all' ? 'all users'
+                    : popup.target === 'all-except-zezo' ? 'all users except Zezo' : popup.target;
+                return `✅ Rating popup ${popupRef.key} created for ${audienceLabel}. It asks for a 1–5 rating, why, and an app idea, then shows the thank-you popup. Use /popup responses ${popupRef.key} to review replies.`;
+            } catch (error) {
+                return `❌ Failed to create rating popup: ${error.message}`;
+            }
+        }
+
         async function cmdCreatePopup(type, target, message) {
             try {
                 const cleanMessage = String(message || '').trim();
@@ -18035,7 +18211,9 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 }));
                 const responses = snapshots.filter(([, response]) => response);
                 const lines = responses.map(([username, response]) => {
-                    const answer = response && response.answer !== undefined ? String(response.answer) : 'Dismissed';
+                    const answer = response && response.rating !== undefined
+                        ? `${response.rating}/5 | Why: ${String(response.reason || '(not answered)')} | Idea: ${String(response.idea || '(not answered)')}`
+                        : response && response.answer !== undefined ? String(response.answer) : 'Dismissed';
                     const time = response && response.respondedAt ? new Date(response.respondedAt).toLocaleString() : '';
                     return `• ${username}: ${answer}${time ? ` (${time})` : ''}`;
                 });
@@ -18822,6 +19000,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 try { commandPopupUnsub(); } catch (e) { }
                 commandPopupUnsub = null;
             }
+            commandPopupData = {};
             hideCommandPopup();
 
             localStorage.removeItem('moneyManagerUsername');
@@ -20441,6 +20620,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         const gEsc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const gSaved = (o) => r2(Number(o && o.saved) || 0);
         const gTotal = (g) => r2(Object.values(g.members || {}).reduce((s, m) => s + gSaved(m), 0));
+        const gWholeSaved = (g) => Object.values(g.members || {}).reduce((s, m) => s + Math.max(0, Math.floor(Number(m && m.saved) || 0)), 0);
         const gMe = () => (currentUser ? currentUser.username : null);
         const maxFromSavings = () => Math.max(0, Math.floor(balances.savings * GOAL_CAP));
         const gPath = (t, id) => t === 'p' ? `users/${gMe()}/goals/${id}` : `sharedGoals/${id}/members/${gMe()}`;
@@ -20455,7 +20635,40 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return g ? { name: g.name, need: Math.max(0, g.amount - gSaved(g)), per: Number(g.perAllowance) || 0, paused: !!g.paused } : null;
             }
             const g = sharedGoals.find((x) => x.id === id);
-            return g ? { name: g.name, need: Math.max(0, g.amount - gTotal(g)), per: Number((g.members[gMe()] || {}).perAllowance) || 0, paused: false } : null;
+            return g ? { name: g.name, need: g.completed ? 0 : Math.max(0, g.amount - gTotal(g)), per: Number((g.members[gMe()] || {}).perAllowance) || 0, paused: false } : null;
+        }
+
+        function gPaymentSplit(goal) {
+            const members = goal && goal.members ? goal.members : {};
+            const names = Object.keys(members);
+            const amount = Math.max(0, Math.floor(Number(goal && goal.amount) || 0));
+            if (!names.length || amount <= 0) return { names, shares: {}, available: {}, totalAvailable: 0, enough: false, remainderOwner: null };
+            const remainderOwner = names.find((name) => name.toLowerCase() === 'zezo') || (names.includes(goal.owner) ? goal.owner : names[0]);
+            const base = Math.floor(amount / names.length);
+            const shares = Object.fromEntries(names.map((name) => [name, base]));
+            shares[remainderOwner] += amount - (base * names.length);
+            const available = Object.fromEntries(names.map((name) => [name, Math.max(0, Math.floor(Number(members[name] && members[name].saved) || 0))]));
+            const totalAvailable = Object.values(available).reduce((sum, value) => sum + value, 0);
+            if (totalAvailable >= amount) {
+                let shortfall = 0;
+                names.filter((name) => name !== remainderOwner).forEach((name) => {
+                    if (shares[name] > available[name]) {
+                        shortfall += shares[name] - available[name];
+                        shares[name] = available[name];
+                    }
+                });
+                shares[remainderOwner] += shortfall;
+                let remaining = Math.max(0, shares[remainderOwner] - available[remainderOwner]);
+                if (remaining > 0) {
+                    shares[remainderOwner] = available[remainderOwner];
+                    names.filter((name) => name !== remainderOwner).forEach((name) => {
+                        const extra = Math.min(remaining, Math.max(0, available[name] - shares[name]));
+                        shares[name] += extra;
+                        remaining -= extra;
+                    });
+                }
+            }
+            return { names, shares, available, totalAvailable, enough: totalAvailable >= amount, remainderOwner };
         }
 
         // Called from commitAllowance: moves each goal's per-allowance amount out of Savings.
@@ -20522,23 +20735,42 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             const me = gMe();
             document.getElementById('goalsShared').innerHTML = sharedGoals.length ? sharedGoals.map((g) => {
-                const tot = gTotal(g), p = Math.min(100, Math.round(tot / g.amount * 100)), mine = g.members[me] || {};
+                const completed = !!g.completed;
+                const payment = gPaymentSplit(g);
+                const tot = completed ? Number(g.paidAmount) || Number(g.amount) : gTotal(g);
+                const p = completed ? 100 : Math.min(100, Math.round(tot / g.amount * 100));
                 const owner = g.owner === me;
                 const entries = Object.entries(g.members);
                 const perTotal = entries.reduce((a, [, m]) => a + (Number(m.perAllowance) || 0), 0);
                 const splitBar = perTotal > 0 ? `<div class="gt-split-bar">${entries.map(([n, m], i) => `<div title="${gEsc(n)}" style="width:${(Number(m.perAllowance) || 0) / perTotal * 100}%;background:${GT_COLORS[i % GT_COLORS.length]}"></div>`).join('')}</div>` : '';
-                const members = entries.map(([n, m], i) => `<span class="gt-dot" style="background:${GT_COLORS[i % GT_COLORS.length]}"></span>${gEsc(n)}${n === g.owner ? ' 👑' : ''}: ${gSaved(m)} ⃁ <span style="opacity:.6">(${perTxt(Number(m.perAllowance) || 0)})</span>`).join('<br>');
+                const members = entries.map(([n, m], i) => {
+                    const share = completed ? Number((g.paidShares || {})[n]) || 0 : Number(payment.shares[n]) || 0;
+                    const label = completed ? `paid ${share} ⃁` : `saved ${gSaved(m)} ⃁ · share ${share} ⃁`;
+                    return `<span class="gt-dot" style="background:${GT_COLORS[i % GT_COLORS.length]}"></span>${gEsc(n)}${n === g.owner ? ' 👑' : ''}: ${label} <span style="opacity:.6">(${perTxt(Number(m.perAllowance) || 0)})</span>`;
+                }).join('<br>');
+                const status = completed
+                    ? `✅ Paid! ${Number(g.paidAmount) || Number(g.amount)} ⃁ was deducted from the shared goal.`
+                    : payment.enough
+                        ? '✅ We have enough! The whole-SAR split is ready.'
+                        : `${Math.max(0, Number(g.amount) - payment.totalAvailable)} ⃁ left to save`;
+                const payButton = owner && !completed
+                    ? payment.enough
+                        ? `<button class="history-action-btn edit" onclick="goalMarkPaid('${g.id}')">💸 We paid — deduct money</button>`
+                        : `<button class="history-action-btn edit" disabled>Need ${Math.max(0, Number(g.amount) - payment.totalAvailable)} ⃁ more</button>`
+                    : '';
                 return `<div class="goal-card">
-                    <div class="goal-header"><div class="goal-name">${gEsc(g.name)}</div><div class="goal-amount">${tot} / ${g.amount} ⃁</div></div>
+                    <div class="goal-header"><div class="goal-name">${gEsc(g.name)}</div><div class="goal-amount">${completed ? 'Paid' : `${tot} / ${g.amount} ⃁`}</div></div>
                     ${bar(p)}
-                    <div class="goal-status">${p >= 100 ? '🎉 Goal reached!' : `${g.amount - tot} ⃁ to go`} · You've put in ${gSaved(mine)} ⃁</div>
+                    <div class="goal-status">${status}</div>
+                    <div class="gt-eta">${completed ? 'The contributions were already moved from Savings into this goal, so paying it will not charge Savings a second time.' : 'Whole-SAR shares; Zezo gets any leftover SAR. Any short share is covered by available goal savings.'}</div>
                     ${splitBar}
                     <div class="gt-members">${members}</div>
                     ${gEtaHtml(g, perTotal)}
                     <div class="goal-actions">
-                        ${btn('edit', `goalAdd('s','${g.id}')`, '＋ Add')}
-                        ${owner ? btn('edit', `goalSplit('${g.id}')`, '🎚️ Who pays what') : ''}
-                        ${owner ? btn('edit', `goalInvite('${g.id}')`, '📱 Invite (QR)') : ''}
+                        ${!completed ? btn('edit', `goalAdd('s','${g.id}')`, '＋ Add') : ''}
+                        ${!completed && owner ? btn('edit', `goalSplit('${g.id}')`, '🎚️ Who pays what') : ''}
+                        ${!completed && owner ? btn('edit', `goalInvite('${g.id}')`, '📱 Invite (QR)') : ''}
+                        ${payButton}
                         ${owner ? btn('delete', `goalDeleteShared('${g.id}')`, '🗑️ Delete') : btn('delete', `goalLeave('${g.id}')`, 'Leave')}
                     </div></div>`;
             }).join('') : '<div class="gt-empty">No shared goals yet</div>';
@@ -20553,6 +20785,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             return { N, left, date: allowanceDateNth(N) };
         }
         function gEtaHtml(g, perTotal) {
+            if (g.completed) return '🎉 Goal paid!';
             const e = gEtaCalc(g, perTotal);
             if (e.done) return '';
             if (e.none) return `<div class="gt-eta">${g.owner === gMe() ? 'Use 🎚️ Who pays what to set the amounts.' : 'Waiting for the leader to set who pays what.'}</div>`;
@@ -20579,6 +20812,44 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const r = push(ref(database, 'sharedGoals'), { name, amount, owner: gMe(), createdAt: Date.now(), members: { [gMe()]: { perAllowance: 0, saved: 0, joinedAt: Date.now() } } });
             await r;
             goalInvite(r.key); // after people join, use "Who pays what" to set the amounts
+        };
+        window.goalMarkPaid = async function (id) {
+            const goal = sharedGoals.find((item) => item.id === id);
+            if (!goal || goal.owner !== gMe()) { showNotification('Only the goal owner can mark it paid', true); return; }
+            if (goal.completed) { showNotification('This goal is already marked paid'); return; }
+            const plan = gPaymentSplit(goal);
+            if (!plan.enough) { showNotification(`The group still needs ${Math.max(0, Number(goal.amount) - plan.totalAvailable)} ⃁`, true); return; }
+            const breakdown = plan.names.map((name) => `${name}: ${plan.shares[name]} ⃁`).join('\n');
+            if (!confirm(`Mark "${goal.name}" as paid and deduct its whole-SAR shares from the shared goal?\n\n${breakdown}\n\nThese contributions were already taken from Savings when added to the goal, so this will not charge Savings again.`)) return;
+            const paidAt = Date.now();
+            try {
+                const result = await runTransaction(ref(database, `sharedGoals/${id}`), (fresh) => {
+                    if (!fresh || fresh.closed || fresh.completed) return;
+                    const currentPlan = gPaymentSplit(fresh);
+                    if (!currentPlan.enough) return;
+                    for (const name of currentPlan.names) {
+                        const member = fresh.members && fresh.members[name];
+                        if (!member || Math.floor(Number(member.saved) || 0) < currentPlan.shares[name]) return;
+                    }
+                    for (const name of currentPlan.names) {
+                        const member = fresh.members[name];
+                        member.saved = r2(Math.max(0, (Number(member.saved) || 0) - currentPlan.shares[name]));
+                    }
+                    fresh.completed = true;
+                    fresh.paidAt = paidAt;
+                    fresh.paidBy = gMe();
+                    fresh.paidAmount = Math.floor(Number(fresh.amount) || 0);
+                    fresh.paidShares = currentPlan.shares;
+                    return fresh;
+                });
+                if (!result.committed) {
+                    showNotification('Could not mark paid: the goal changed or no longer has enough saved', true);
+                    return;
+                }
+                showNotification('✅ Marked paid and deducted from the shared goal');
+            } catch (error) {
+                showNotification('Could not mark the shared goal paid: ' + error.message, true);
+            }
         };
         window.goalSetPer = function (t, id) {
             if (t === 's') { goalSplit(id); return; }
@@ -20616,6 +20887,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         function splitMax(g) { return Math.max(1, Math.min(150, g.amount - gTotal(g))); }
         window.goalSplit = function (id) {
             const g = sharedGoals.find((x) => x.id === id); if (!g) return;
+            if (g.completed) { showNotification('This goal has already been paid', true); return; }
             if (g.owner !== gMe()) { showNotification('Only the leader can change this', true); return; }
             splitGoalId = id; splitVals = {};
             Object.entries(g.members).forEach(([n, m]) => { splitVals[n] = Math.min(splitMax(g), Number(m.perAllowance) || 0); });
@@ -20680,6 +20952,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         }
         window.goalInvite = function (id) {
             const g = sharedGoals.find((x) => x.id === id);
+            if (g && g.completed) { showNotification('This goal has already been paid', true); return; }
             const url = location.origin + location.pathname + '?joinGoal=' + encodeURIComponent(id);
             document.getElementById('goalQrTitle').textContent = 'Invite to ' + (g ? g.name : 'goal');
             document.getElementById('goalQrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data=' + encodeURIComponent(url);
@@ -20789,7 +21062,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (!id || !me) return;
             sessionStorage.removeItem('pendingJoinGoal');
             const g = (await get(ref(database, 'sharedGoals/' + id))).val();
-            if (!g || g.closed) { showNotification('That invite is no longer valid', true); return; }
+            if (!g || g.closed || g.completed) { showNotification('That invite is no longer valid', true); return; }
             if (g.members && g.members[me]) { switchTab('goals'); return; }
             if (!confirm(`Join the shared goal "${g.name}" (${g.amount} ⃁) from ${g.owner}?`)) return;
             await set(ref(database, `sharedGoals/${id}/members/${me}`), { perAllowance: 0, saved: 0, joinedAt: Date.now() });

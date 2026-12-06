@@ -201,6 +201,24 @@
             margin-top: 10px;
             margin-bottom: 5px;
         }
+
+        .view-switch { display:flex; flex-wrap:wrap; gap:10px; margin:16px 0; }
+        .view-switch .btn { margin:0; }
+        .history-view[hidden], .console-view[hidden] { display:none !important; }
+        .popup-history-grid { display:grid; grid-template-columns:minmax(220px, 0.8fr) minmax(300px, 1.2fr); gap:16px; margin-top:16px; }
+        .popup-history-list, .popup-history-detail { background:#111; border:1px solid #173117; border-radius:8px; padding:12px; min-width:0; }
+        .popup-history-list { max-height:70vh; overflow:auto; }
+        .popup-history-item { display:block; width:100%; color:#b5f7b5; background:#101610; border:1px solid #173117; border-radius:7px; padding:10px; margin-bottom:8px; text-align:left; font:inherit; cursor:pointer; }
+        .popup-history-item:hover, .popup-history-item.active { border-color:#0f0; background:#162216; }
+        .popup-history-item strong, .popup-history-item span { display:block; overflow-wrap:anywhere; }
+        .popup-history-item span { color:#9c9; font-size:11px; margin-top:5px; }
+        .popup-detail-title { color:#0ff; font-size:17px; margin-bottom:8px; overflow-wrap:anywhere; }
+        .popup-detail-message { color:#ddd; white-space:pre-wrap; overflow-wrap:anywhere; padding:10px; background:#080808; border-radius:7px; margin:10px 0; }
+        .popup-recipient { border-top:1px solid #173117; padding:10px 0; color:#ddd; overflow-wrap:anywhere; }
+        .popup-recipient-name { color:#0ff; font-weight:bold; }
+        .popup-recipient-state { color:#9c9; margin:4px 0; font-size:12px; }
+        .popup-recipient-answer { white-space:pre-wrap; color:#eee; font-size:12px; }
+        @media (max-width:700px) { .popup-history-grid { grid-template-columns:1fr; } .popup-history-list { max-height:36vh; } }
     </style>
 </head>
 <body>
@@ -236,6 +254,12 @@
             })();
         </script>
 
+        <div class="view-switch">
+            <button class="btn" type="button" onclick="showCommandConsole()">⌨️ Command Console</button>
+            <button class="btn" type="button" onclick="openPopupHistory()">📬 Popup History & Replies</button>
+        </div>
+
+        <div class="console-view" id="consoleView">
         <div>
             <input type="text" class="command-input" id="commandInput"
                 placeholder="Type / to browse commands (e.g. /balance get Zezo)"
@@ -257,6 +281,17 @@
             <div class="help-note">Type <code>/</code> and start typing to filter. Use ↑/↓ and Enter to choose. Every request still waits for approval in the main app.</div>
             <div id="commandHelpList"></div>
         </div>
+        </div>
+
+        <section class="history-view" id="popupHistoryView" hidden>
+            <button class="btn" type="button" onclick="showCommandConsole()">← Back to Command Console</button>
+            <h2 style="color:#0f0; margin:18px 0 8px;">📬 Popup History & Replies</h2>
+            <p class="help-note">See who received each popup, who opened it, and every answer.</p>
+            <div class="popup-history-grid">
+                <div class="popup-history-list" id="popupHistoryList" aria-live="polite">Choose Popup History to load popups.</div>
+                <div class="popup-history-detail" id="popupHistoryDetail">Select a popup to see its recipients and replies.</div>
+            </div>
+        </section>
     </div>
 
     <script type="module">
@@ -284,6 +319,115 @@
         const suggestionsEl = document.getElementById('commandSuggestions');
         let activeSuggestion = -1;
         let lastResponseId = null;
+        let popupHistorySelectedId = null;
+
+        window.showCommandConsole = function () {
+            document.getElementById('popupHistoryView').hidden = true;
+            document.getElementById('consoleView').hidden = false;
+        };
+
+        function popupDate(value) {
+            const date = new Date(Number(value) || 0);
+            return Number.isNaN(date.getTime()) || !Number(value) ? 'Unknown date' : date.toLocaleString();
+        }
+
+        function addPopupDetailText(parent, text, className) {
+            const node = document.createElement('div');
+            if (className) node.className = className;
+            node.textContent = String(text ?? '');
+            parent.appendChild(node);
+            return node;
+        }
+
+        window.openPopupHistory = async function () {
+            document.getElementById('consoleView').hidden = true;
+            document.getElementById('popupHistoryView').hidden = false;
+            const list = document.getElementById('popupHistoryList');
+            const detail = document.getElementById('popupHistoryDetail');
+            list.textContent = 'Loading popup history…';
+            detail.textContent = 'Select a popup to see its recipients and replies.';
+            popupHistorySelectedId = null;
+            try {
+                const snapshot = await get(ref(database, 'commandPopups/active'));
+                const entries = Object.entries(snapshot.val() || {}).sort((a, b) => (Number(b[1]?.createdAt) || 0) - (Number(a[1]?.createdAt) || 0));
+                list.replaceChildren();
+                if (!entries.length) {
+                    list.textContent = 'No popups have been sent yet.';
+                    return;
+                }
+                for (const [id, popup] of entries) {
+                    const recipients = Array.isArray(popup.recipients) ? popup.recipients.length : 0;
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'popup-history-item';
+                    item.dataset.popupId = id;
+                    const title = document.createElement('strong');
+                    title.textContent = `${popup.type || 'popup'} · ${popup.target || 'unknown audience'}`;
+                    const summary = document.createElement('span');
+                    summary.textContent = `${popupDate(popup.createdAt)} · ${recipients} recipient(s) · ${popup.status || 'active'}\n${String(popup.message || '').replace(/\s+/g, ' ').slice(0, 110)}`;
+                    item.append(title, summary);
+                    item.addEventListener('click', () => showPopupHistoryDetail(id, popup));
+                    list.appendChild(item);
+                }
+                await showPopupHistoryDetail(entries[0][0], entries[0][1]);
+            } catch (error) {
+                list.textContent = `Could not load popup history: ${error.message}`;
+            }
+        };
+
+        async function showPopupHistoryDetail(id, popup) {
+            popupHistorySelectedId = id;
+            document.querySelectorAll('.popup-history-item').forEach((item) => item.classList.toggle('active', item.dataset.popupId === id));
+            const detail = document.getElementById('popupHistoryDetail');
+            detail.replaceChildren();
+            addPopupDetailText(detail, `${popup.type || 'popup'} · ${popup.target || 'unknown audience'}`, 'popup-detail-title');
+            addPopupDetailText(detail, `Sent: ${popupDate(popup.createdAt)} · Status: ${popup.status || 'active'} · ID: ${id}`);
+            addPopupDetailText(detail, popup.message || '(No popup text saved)', 'popup-detail-message');
+            addPopupDetailText(detail, 'Loading recipient activity…', 'popup-recipient-state');
+
+            const recipients = Array.isArray(popup.recipients) ? popup.recipients : [];
+            const results = await Promise.all(recipients.map(async (username) => {
+                try {
+                    const snapshot = await get(ref(database, `users/${username}/commandPopups/${id}`));
+                    return { username, mailbox: snapshot.val() || null };
+                } catch (error) {
+                    return { username, error: error.message, mailbox: null };
+                }
+            }));
+            if (popupHistorySelectedId !== id) return;
+            detail.replaceChildren();
+            const seenCount = results.filter(({ mailbox }) => mailbox && (mailbox.shownAt || mailbox.response)).length;
+            const responseCount = results.filter(({ mailbox }) => mailbox && mailbox.response).length;
+            addPopupDetailText(detail, `${popup.type || 'popup'} · ${popup.target || 'unknown audience'}`, 'popup-detail-title');
+            addPopupDetailText(detail, `Sent: ${popupDate(popup.createdAt)} · Status: ${popup.status || 'active'} · ID: ${id}`);
+            addPopupDetailText(detail, `Recipients: ${recipients.length} · Confirmed seen: ${seenCount} · Responses: ${responseCount}`);
+            addPopupDetailText(detail, popup.message || '(No popup text saved)', 'popup-detail-message');
+            if (!results.length) addPopupDetailText(detail, 'No recipients were recorded.', 'popup-recipient-state');
+            for (const { username, mailbox, error } of results) {
+                const row = document.createElement('div');
+                row.className = 'popup-recipient';
+                addPopupDetailText(row, username, 'popup-recipient-name');
+                if (error) {
+                    addPopupDetailText(row, `Could not load this user: ${error}`, 'popup-recipient-state');
+                } else if (!mailbox) {
+                    addPopupDetailText(row, 'No delivery record found.', 'popup-recipient-state');
+                } else {
+                    const response = mailbox.response;
+                    const seen = !!(mailbox.shownAt || response);
+                    const state = response
+                        ? (response.answer === 'dismissed' ? 'Seen · dismissed' : 'Seen · answered')
+                        : seen ? 'Seen · no answer yet' : 'Sent · not confirmed seen';
+                    addPopupDetailText(row, `${state}${mailbox.shownAt ? ` · Opened ${popupDate(mailbox.shownAt)}` : ''}`, 'popup-recipient-state');
+                    if (response) {
+                        const answer = response.rating !== undefined
+                            ? `Rating: ${response.rating}/5\nWhy: ${response.reason || '(not answered)'}\nApp idea: ${response.idea || '(not answered)'}`
+                            : response.answer !== undefined ? `Answer: ${response.answer}` : 'Response received.';
+                        addPopupDetailText(row, `${answer}${response.respondedAt ? `\nReplied: ${popupDate(response.respondedAt)}` : ''}`, 'popup-recipient-answer');
+                    }
+                }
+                detail.appendChild(row);
+            }
+        }
 
         function safeCommandText(command) {
             return command.replace(/<[^>]+>|\[[^\]]+\]/g, '').trimEnd() + ' ';

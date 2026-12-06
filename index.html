@@ -4808,10 +4808,87 @@
             object-fit: contain;
             filter: brightness(0) invert(1);
         }
+
+        #startupSplash {
+            position: fixed;
+            inset: 0;
+            z-index: 2147483000;
+            display: grid;
+            place-content: center;
+            justify-items: center;
+            background:
+                radial-gradient(circle at 50% 45%, rgba(0, 217, 245, .16), transparent 34%),
+                radial-gradient(circle at 50% 55%, rgba(102, 126, 234, .16), transparent 58%),
+                var(--bg-color, #0a0a0a);
+            opacity: 1;
+            visibility: visible;
+            transition: opacity .42s ease, visibility .42s ease;
+        }
+
+        #startupSplash.is-hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .startup-splash-mark {
+            position: relative;
+            width: 132px;
+            height: 132px;
+            display: grid;
+            place-items: center;
+            isolation: isolate;
+        }
+
+        .startup-splash-ring {
+            position: absolute;
+            width: 74px;
+            height: 74px;
+            border: 2px solid rgba(0, 245, 212, .82);
+            border-radius: 50%;
+            box-shadow: 0 0 18px rgba(0, 245, 212, .28), inset 0 0 14px rgba(0, 245, 212, .12);
+            animation: startupRingPulse 2.1s ease-out infinite;
+            z-index: -1;
+        }
+
+        .startup-splash-ring:nth-child(2) { animation-delay: .7s; }
+        .startup-splash-ring:nth-child(3) { animation-delay: 1.4s; }
+
+        .startup-splash-logo {
+            width: 82px;
+            height: 82px;
+            object-fit: cover;
+            border-radius: 22px;
+            box-shadow: 0 0 30px rgba(0, 217, 245, .32);
+            animation: startupLogoPulse 2.1s ease-in-out infinite;
+        }
+
+        @keyframes startupRingPulse {
+            0% { transform: scale(.72); opacity: .82; }
+            80%, 100% { transform: scale(1.78); opacity: 0; }
+        }
+
+        @keyframes startupLogoPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.055); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .startup-splash-ring, .startup-splash-logo { animation-duration: 4.2s; }
+        }
     </style>
 </head>
 
 <body>
+    <div id="startupSplash" role="status" aria-label="Loading Money">
+        <div class="startup-splash-mark" aria-hidden="true">
+            <span class="startup-splash-ring"></span>
+            <span class="startup-splash-ring"></span>
+            <span class="startup-splash-ring"></span>
+            <img class="startup-splash-logo" src="./MONEY2.png" alt="">
+        </div>
+    </div>
+
     <div class="app-container">
         <!-- Auth Section -->
         <div class="auth-section" id="authSection">
@@ -9405,7 +9482,7 @@
         // which clears caches/SW and reloads to fetch the freshest files.
         // Updates are MANUAL - users must explicitly choose to update to get
         // the new version. The app won't auto-update on restart.
-        const APP_VERSION = 'Zezo UI 4.4'; // Base version of this build
+        const APP_VERSION = 'Zezo UI 5.0'; // Base version of this build
         let latestUpdateInfo = null; // { version, description, releasedAt, releasedBy }
         let updateListenerAttached = false;
 
@@ -9590,6 +9667,7 @@
         // Zezo's own message wins (with {version} replaced); empty = the default text.
         function buildUpdateAnnouncement(version, slides, custom) {
             let text = (custom || '').trim();
+            text = text.replace(/\bZezo UI\s*\{version\}/gi, '{version}');
             text = text ? text.split('{version}').join(version) : defaultUpdateAnnouncement(version, slides);
             if (text.length > 1900) text = text.slice(0, 1890) + '…';
             return text;
@@ -17922,6 +18000,99 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             `).join('');
         }
 
+        async function cmdScheduleAppUpdate(payloadText) {
+            if (!admIsZezo()) return '❌ Only Zezo can schedule app updates.';
+
+            let payload;
+            try { payload = JSON.parse(payloadText); }
+            catch { return '❌ Update details must be valid JSON.'; }
+
+            const version = normalizeUpdateVersion(String(payload.version || ''));
+            const sendAt = Date.parse(payload.sendAt);
+            const sourceSlides = Array.isArray(payload.slides) ? payload.slides : [];
+            if (sourceSlides.length > 6) return '❌ An update can have up to six slides.';
+            const slides = sourceSlides
+                .filter((slide) => slide && (slide.title || slide.body)).map((slide) => ({
+                    icon: String(slide.icon || '✨').slice(0, 4),
+                    title: String(slide.title || '').slice(0, 80),
+                    body: String(slide.body || '').slice(0, 500)
+                }));
+            if (!version) return '❌ Add a version number, like 4.5.';
+            if (!Number.isFinite(sendAt) || sendAt < Date.now() + 60000) return '❌ Pick a future send time at least one minute away.';
+            if (!slides.length) return '❌ Add at least one update slide.';
+            const existing = await get(ref(database, 'appUpdates/scheduled'));
+            if (existing.exists()) return '❌ Another update is already scheduled. Cancel or move that update first.';
+
+            const announcement = String(payload.announcement || '').trim();
+            const schedule = {
+                version,
+                description: slides.map((slide) => slide.title ? `${slide.title}\n${slide.body}` : slide.body).join('\n---\n'),
+                slides,
+                announcement: buildUpdateAnnouncement(version, slides, announcement),
+                sendAt,
+                scheduledAt: Date.now(),
+                scheduledBy: currentUser.username
+            };
+            await set(ref(database, 'appUpdates/scheduled'), schedule);
+            showNotification(`${version} scheduled for ${admFmtFull(sendAt)} for everyone.`);
+            return `✅ ${version} scheduled for everyone at ${admFmtFull(sendAt)} Riyadh time. Its Discord announcement will be sent when the update publishes.`;
+        }
+
+        async function cmdCancelScheduledAppUpdate() {
+            if (!admIsZezo()) return '❌ Only Zezo can cancel scheduled app updates.';
+            const scheduledRef = ref(database, 'appUpdates/scheduled');
+            const existing = await get(scheduledRef);
+            if (!existing.exists()) return '❌ There is no scheduled app update.';
+            const version = existing.val().version || 'the scheduled update';
+            await remove(scheduledRef);
+            showNotification('Scheduled update cancelled.');
+            return `✅ Cancelled ${version}. Nothing will be published by this schedule.`;
+        }
+
+        async function cmdPublishAppUpdate(payloadText) {
+            if (!admIsZezo()) return '❌ Only Zezo can publish app updates.';
+            let payload;
+            try { payload = JSON.parse(payloadText); }
+            catch { return '❌ Update details must be valid JSON.'; }
+
+            const version = normalizeUpdateVersion(String(payload.version || ''));
+            const sourceSlides = Array.isArray(payload.slides) ? payload.slides : [];
+            if (!version) return '❌ Add a version number, like 5.0.';
+            if (!sourceSlides.length || sourceSlides.length > 6) return '❌ Add between one and six update slides.';
+            const slides = sourceSlides.filter((slide) => slide && (slide.title || slide.body)).map((slide) => ({
+                icon: String(slide.icon || '✨').slice(0, 4),
+                title: String(slide.title || '').slice(0, 80),
+                body: String(slide.body || '').slice(0, 500)
+            }));
+            if (!slides.length) return '❌ Add at least one update slide with a title or description.';
+
+            const scheduledRef = ref(database, 'appUpdates/scheduled');
+            const scheduledSnap = await get(scheduledRef);
+            if (scheduledSnap.exists()) return '❌ There is a scheduled update. Cancel it before publishing now.';
+            const latestSnap = await get(ref(database, 'appUpdates/latest'));
+            const latest = latestSnap.exists() ? latestSnap.val() : null;
+            if (latest && latest.version && !isNewerVersion(version, latest.version)) {
+                return `❌ ${version} is not newer than the current release ${latest.version}. Pick a higher version to avoid sending users backwards.`;
+            }
+
+            const announcement = buildUpdateAnnouncement(version, slides, String(payload.announcement || '').trim());
+            const release = {
+                version,
+                description: slides.map((slide) => slide.title ? `${slide.title}\n${slide.body}` : slide.body).join('\n---\n'),
+                slides,
+                releasedAt: Date.now(),
+                releasedBy: currentUser.username
+            };
+            await set(ref(database, 'appUpdates/latest'), release);
+            showNotification(`Update ${version} published to everyone.`);
+            try {
+                await postUpdateToDiscord(announcement);
+                return `✅ ${version} published to everyone, and its Discord announcement was sent.`;
+            } catch (error) {
+                return `⚠️ ${version} was published to everyone, but the Discord post failed: ${error.message}`;
+            }
+        }
+
         async function parseAndExecuteCommand(command) {
             console.log('parseAndExecuteCommand called with:', command);
             const cmd = normalizeCommand(command); // keep username case; slash commands share the same executor
@@ -17949,6 +18120,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (/^get\s+ai\s+status$/i.test(cmd)) return await cmdGetGlobalAIStatus();
             if (/^disable\s+ai\s+for\s+all$/i.test(cmd)) return await cmdSetGlobalAI(false);
             if (/^enable\s+ai\s+for\s+all$/i.test(cmd)) return await cmdSetGlobalAI(true);
+            const scheduleUpdateMatch = cmd.match(/^schedule\s+app\s+update\s+([\s\S]+)$/i);
+            if (scheduleUpdateMatch) return await cmdScheduleAppUpdate(scheduleUpdateMatch[1]);
+            const publishUpdateMatch = cmd.match(/^publish\s+app\s+update\s+([\s\S]+)$/i);
+            if (publishUpdateMatch) return await cmdPublishAppUpdate(publishUpdateMatch[1]);
+            if (/^cancel\s+scheduled\s+app\s+update$/i.test(cmd)) return await cmdCancelScheduledAppUpdate();
 
             if (/^help$/i.test(cmd)) return formatCommandHelp();
             if (/^list\s+users$/i.test(cmd)) return await cmdListUsers();
@@ -22120,6 +22296,21 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         // The navigation bar is always visible and horizontally scrollable
 
         // Initialize app
+        (function startStartupSplash() {
+            const splash = document.getElementById('startupSplash');
+            if (!splash) return;
+            let hidden = false;
+            const hide = () => {
+                if (hidden) return;
+                hidden = true;
+                splash.classList.add('is-hidden');
+                setTimeout(() => splash.remove(), 450);
+            };
+            if (document.readyState === 'complete') setTimeout(hide, 650);
+            else window.addEventListener('load', () => setTimeout(hide, 650), { once: true });
+            setTimeout(hide, 4000);
+        })();
+
         init();
 
         // Register Service Worker for PWA

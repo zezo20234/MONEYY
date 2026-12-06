@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -3565,7 +3564,7 @@
         .amount-grid-btn:active {
             transform: scale(0.95);
         }
-        }
+
 
         /* Filter Chips for Transactions Tab - Liquid Glass Pill Style */
         .filter-chips {
@@ -5828,7 +5827,12 @@
             <div class="transaction-editor-fields">
                 <div class="form-group">
                     <label class="form-label" for="editTransactionType">Transaction type</label>
-                    <input type="text" class="form-input" id="editTransactionType" readonly aria-readonly="true">
+                    <select class="form-select" id="editTransactionType" onchange="updateTransactionEditorType()">
+                        <option value="Purchase">Purchase</option>
+                        <option value="Add Money">Add Money</option>
+                        <option value="Allowance">Allowance</option>
+                        <option value="Transfer">Transfer</option>
+                    </select>
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="editTransactionDate">Date and time</label>
@@ -6938,7 +6942,16 @@
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
         import { getDatabase, ref, set, get, update, onValue, push, remove, query, orderByChild, equalTo, runTransaction, goOnline } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
-        import { normalizeCommand, formatCommandHelp } from './command-catalog.js';
+        // Optional module: if it is missing/stale the app must still open (commands fall back to plain text).
+        let normalizeCommand = (input) => String(input || '').trim();
+        let formatCommandHelp = () => 'Command help is unavailable right now (command-catalog.js failed to load).';
+        try {
+            const catalogModule = await import('./command-catalog.js');
+            if (typeof catalogModule.normalizeCommand === 'function') normalizeCommand = catalogModule.normalizeCommand;
+            if (typeof catalogModule.formatCommandHelp === 'function') formatCommandHelp = catalogModule.formatCommandHelp;
+        } catch (catalogError) {
+            console.warn('command-catalog.js failed to load:', catalogError);
+        }
 
         const firebaseConfig = {
             apiKey: "AIzaSyCugS0qHKstGZArd5vEBzm-DaLZAIDugo",
@@ -8762,7 +8775,7 @@
 
             document.getElementById('admStatsBody').innerHTML =
                 `<div class="adm-sec" style="border: 2px solid #ff6b6b; background: rgba(255,107,107,0.08);">
-                    <button class="adm-mini confirm" style="width:100%; background: linear-gradient(135deg, #ff6b6b 0%, #ee5253 100%);" onclick="admResetAccount('${admEsc(admStats.user)}')">🔄 Reset Account (Clear All Data)</button>
+                    <button class="adm-mini confirm" style="width:100%; background: linear-gradient(135deg, #ff6b6b 0%, #ee5253 100%);" onclick="admResetAccount('${admEsc(admStats.name)}')">🔄 Reset Account (Clear All Data)</button>
                     <small style="color: rgba(255,255,255,0.6); display:block; margin-top:8px;">This will clear all balances, transactions, goals, rewards, and reset everything to a fresh start. This cannot be undone!</small>
                 </div>` +
                 admSection('Overview', overview) +
@@ -8813,9 +8826,10 @@
             // Try remove() first, fallback to set(null)
             remove(userRef)
                 .then(() => {
+                    logAppAudit('account_reset', `Account for ${username} was deleted from the admin panel`, {}, username);
                     showNotification(`✅ Account for ${username} has been completely deleted`);
                     admCloseStats();
-                    admLoadUsers(); // Refresh the user list
+                    admLoad(); // Refresh the user list
                 })
                 .catch((err) => {
                     console.log('remove() failed, trying set(null):', err);
@@ -8823,7 +8837,7 @@
                         .then(() => {
                             showNotification(`✅ Account for ${username} has been completely deleted`);
                             admCloseStats();
-                            admLoadUsers();
+                            admLoad();
                         })
                         .catch((err2) => {
                             console.error('Error resetting account:', err2);
@@ -9239,6 +9253,9 @@
                 const result = await window.parseAndExecuteCommandWrapper(command);
 
                 console.log('Command result:', result);
+                logAppAudit('command_executed', `Command Center: ${String(command).slice(0, 140)}`, {
+                    command: String(command).slice(0, 500), result: String(result).slice(0, 500), source: 'command_center'
+                });
 
                 // Send response back to coder
                 const failed = String(result).startsWith('❌');
@@ -9508,6 +9525,11 @@
                         set(newRef, null).catch(() => { });
                         continue;
                     }
+
+                    logAppAudit('transaction_added', `Added ${item.entry.type || 'transaction'}`, {
+                        transactionId: newRef.key,
+                        after: auditTransactionSnapshot(item.entry)
+                    }, username);
 
                     // Swap the temporary local id for the real Firebase key in
                     // the live UI arrays so nothing gets duplicated once the
@@ -17174,7 +17196,22 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         // Hangout-limit auto transfer shows as one combined transaction.
         function historyTypeLabel(item) {
             if (item.type === 'Allowance' && Number(item.autoTransferred) > 0) return 'Allowance & Auto Transfer';
-            return item.type;
+            return item.type || (Number(item.amount) < 0 ? 'Purchase' : 'Add Money');
+        }
+
+        function auditTransactionSnapshot(item) {
+            if (!item || typeof item !== 'object') return null;
+            const fields = ['type', 'amount', 'category', 'notes', 'date', 'transferFrom', 'transferTo', 'transferAmount', 'splitHangout', 'splitSavings', 'autoTransferred', 'tag'];
+            return Object.fromEntries(fields.filter((field) => item[field] !== undefined).map((field) => [field, item[field]]));
+        }
+
+        function logAppAudit(action, summary, details = {}, usernameOverride = null) {
+            const username = usernameOverride || (currentUser && currentUser.username);
+            if (!username) return Promise.resolve();
+            const event = { username, action, summary: String(summary || action), timestamp: Date.now(), ...details };
+            return set(push(ref(database, 'appAuditLog')), event).catch((error) => {
+                console.warn('Could not save activity history:', error.message);
+            });
         }
 
         // Add to history. Shows the new entry on screen immediately (works
@@ -17183,7 +17220,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         // needsAIEmoji=true for purchases so a proper AI-picked emoji gets
         // looked up and patched in once we're actually online — there's no
         // point trying while offline, the AI needs a connection too.
-        function addToHistory(type, amount, category = null, notes = null, emoji = null, extra = null, needsAIEmoji = false) {
+        function addToHistory(type, amount, category = null, notes = null, emoji = null, extra = null, needsAIEmoji = false, customDate = null) {
             if (!currentUser) return null;
             const username = currentUser.username;
             // Rewards: work out the point (if any) BEFORE adding this entry to history.
@@ -17198,7 +17235,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 category,
                 notes,
                 emoji: emoji || fallbackEmoji(type, category),
-                date: new Date().toISOString(),
+                date: (customDate && !Number.isNaN(new Date(customDate).getTime())) ? new Date(customDate).toISOString() : new Date().toISOString(),
                 ...(extra || {})
             };
 
@@ -18057,6 +18094,9 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             try {
                 const result = await parseAndExecuteCommand(input);
+                logAppAudit('command_executed', `Admin command: ${String(input).slice(0, 140)}`, {
+                    command: String(input).slice(0, 500), result: String(result).slice(0, 500), source: 'admin_console'
+                });
                 outputText.textContent = result;
                 outputText.style.color = result.startsWith('❌') ? '#ff6b6b' : '#2ed573';
 
@@ -18940,8 +18980,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 const goalsRef = ref(database, `users/${currentUser.username}/goals`);
                 await push(goalsRef, {
                     name: goalName,
-                    target: target,
-                    current: 0,
+                    amount: Number(target) || 0,
+                    saved: 0,
                     createdAt: new Date().toISOString()
                 });
                 return `✅ Added goal "${goalName}" with target ${target} ⃁`;
@@ -19013,8 +19053,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 const goalsRef = ref(database, `users/${username}/goals`);
                 await push(goalsRef, {
                     name: goalName,
-                    target: target,
-                    current: 0,
+                    amount: Number(target) || 0,
+                    saved: 0,
                     createdAt: new Date().toISOString()
                 });
                 return `✅ Added goal "${goalName}" with target ${target} ⃁ for ${username}`;
@@ -19957,10 +19997,12 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
     
             }
 
+            const oldPreferencesForAudit = { ...userPreferences };
             userPreferences = newPreferences;
 
             // Save preferences to database
             const prefsRef = ref(database, `users/${currentUser.username}/preferences`);
+            logAppAudit('settings_changed', 'Updated settings', { before: oldPreferencesForAudit, after: { ...newPreferences } });
             set(prefsRef, userPreferences).then(() => {
                 closeModal('settingsModal');
                 showNotification('Settings updated!');
@@ -20058,6 +20100,15 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         };
 
         // Open edit transaction modal
+        const EDITABLE_TX_TYPES = ['Purchase', 'Add Money', 'Allowance', 'Transfer'];
+        function normalizeTransactionType(item) {
+            const raw = String((item && item.type) || '').trim();
+            const match = EDITABLE_TX_TYPES.find(t => t.toLowerCase() === raw.toLowerCase());
+            if (match) return { type: match, locked: false, legacy: false };
+            if (raw) return { type: raw, locked: true, legacy: false }; // Goal Deposit, Auto Transfer, Manual Edit...
+            return { type: Number(item && item.amount) < 0 ? 'Purchase' : 'Add Money', locked: false, legacy: true };
+        }
+
         window.openEditTransaction = function (index) {
             const item = history[index];
             const key = historyKeys[index];
@@ -20067,18 +20118,27 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
 
             document.getElementById('editTransactionId').value = key;
-            document.getElementById('editTransactionType').value = item.type;
-            const isAllowance = item.type === 'Allowance';
-            const isTransfer = item.type === 'Transfer';
-            const isBucketTransaction = isAllowance || isTransfer || item.type === 'Purchase' || item.type === 'Add Money';
+            const typeInfo = normalizeTransactionType(item);
+            const typeSelect = document.getElementById('editTransactionType');
+            Array.from(typeSelect.querySelectorAll('option[data-extra]')).forEach(o => o.remove());
+            if (typeInfo.locked) {
+                const extra = document.createElement('option');
+                extra.value = typeInfo.type; extra.textContent = typeInfo.type; extra.dataset.extra = '1';
+                typeSelect.appendChild(extra);
+            }
+            const startingType = typeInfo.type;
+            typeSelect.value = startingType;
+            typeSelect.disabled = typeInfo.locked;
+            const isAllowance = startingType === 'Allowance';
+            const isTransfer = startingType === 'Transfer';
             const amountInput = document.getElementById('editTransactionAmount');
             amountInput.value = isTransfer
                 ? (Number(item.transferAmount) || Math.abs(Number(item.amount) || 0))
                 : Math.abs(Number(item.amount) || 0);
-            amountInput.disabled = !isBucketTransaction;
+            amountInput.disabled = false;
             document.getElementById('editTransactionNotes').value = item.notes || '';
             document.getElementById('editTransactionDate').value = transactionDateTimeInput(item.date);
-            document.getElementById('editTransactionSubtitle').textContent = `${item.type || 'Transaction'} · Edit the details below`;
+            document.getElementById('editTransactionSubtitle').textContent = `${startingType} · Edit the details below`;
 
             const categoryGroup = document.getElementById('editTransactionCategoryGroup');
             const categorySelect = document.getElementById('editTransactionCategory');
@@ -20087,7 +20147,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const keepSplitOption = categorySelect.querySelector('option[value="__keep_split__"]');
             const transferToGroup = document.getElementById('editTransactionTransferToGroup');
             const transferToSelect = document.getElementById('editTransactionTransferTo');
-            categoryGroup.style.display = isBucketTransaction ? 'block' : 'none';
+            categoryGroup.style.display = 'block';
+            categorySelect.disabled = false;
             if (keepSplitOption) keepSplitOption.hidden = !isAllowance;
             transferToGroup.style.display = isTransfer ? 'block' : 'none';
 
@@ -20105,13 +20166,36 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 categorySelect.value = source;
                 transferToSelect.value = destination;
                 categoryHint.textContent = 'Choose where the transfer comes from and where it goes.';
+            } else if (typeInfo.locked) {
+                categoryLabel.textContent = 'Category';
+                categorySelect.value = ['hangout', 'savings'].includes(item.category) ? item.category : 'hangout';
+                categorySelect.disabled = true;
+                amountInput.disabled = true;
+                categoryHint.textContent = `${startingType} entries are tied to goals/balances, so only the date and notes can be changed.`;
             } else {
                 categoryLabel.textContent = 'Category';
                 categorySelect.value = ['hangout', 'savings'].includes(item.category) ? item.category : 'hangout';
-                categoryHint.textContent = isBucketTransaction ? 'The transaction will be moved to this category.' : 'This transaction type does not change a category balance.';
+                categoryHint.textContent = !typeInfo.legacy ? 'Choose Hangout or Savings for this transaction.' : `This older transaction had no type saved. It is shown as ${startingType}; choose the right type and category before saving.`;
             }
 
             document.getElementById('editTransactionModal').classList.add('active');
+        };
+
+        window.updateTransactionEditorType = function () {
+            const type = document.getElementById('editTransactionType').value;
+            const isAllowance = type === 'Allowance';
+            const isTransfer = type === 'Transfer';
+            const categoryLabel = document.getElementById('editTransactionCategoryLabel');
+            const categoryHint = document.getElementById('editTransactionCategoryHint');
+            const categorySelect = document.getElementById('editTransactionCategory');
+            const keepSplitOption = categorySelect.querySelector('option[value="__keep_split__"]');
+            document.getElementById('editTransactionTransferToGroup').style.display = isTransfer ? 'block' : 'none';
+            if (keepSplitOption) keepSplitOption.hidden = !isAllowance;
+            if (!isAllowance && categorySelect.value === '__keep_split__') categorySelect.value = 'hangout';
+            categoryLabel.textContent = isAllowance ? 'Allowance allocation' : isTransfer ? 'Transfer from' : 'Category';
+            if (isAllowance) categoryHint.textContent = 'Put the allowance in Hangout or Savings, or keep its current split.';
+            else if (isTransfer) categoryHint.textContent = 'Choose where the transfer comes from and where it goes.';
+            else categoryHint.textContent = 'Choose Hangout or Savings for this transaction.';
         };
 
         function transactionDateTimeInput(value) {
@@ -20146,13 +20230,12 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return;
             }
 
-            const type = originalItem.type;
+            const originalTypeInfo = normalizeTransactionType(originalItem);
+            const originalType = originalTypeInfo.type;
+            const type = originalTypeInfo.locked ? originalType : document.getElementById('editTransactionType').value;
             const isAllowance = type === 'Allowance';
             const isTransfer = type === 'Transfer';
-            const isBucketTransaction = isAllowance || isTransfer || type === 'Purchase' || type === 'Add Money';
-            const amount = isBucketTransaction
-                ? r2(parseFloat(document.getElementById('editTransactionAmount').value))
-                : Math.abs(Number(originalItem.amount) || 0);
+            const amount = r2(parseFloat(document.getElementById('editTransactionAmount').value));
             const categoryChoice = document.getElementById('editTransactionCategory').value;
             const notes = document.getElementById('editTransactionNotes').value.trim();
             const dateValue = document.getElementById('editTransactionDate').value;
@@ -20168,26 +20251,71 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return;
             }
 
+            if (originalTypeInfo.locked) {
+                // Goal deposits / auto transfers / manual edits: balances stay untouched.
+                const lockedUpdates = { date: date.toISOString(), notes };
+                try {
+                    await update(ref(database, `users/${currentUser.username}/history/${key}`), lockedUpdates);
+                    history[originalIndex] = { ...originalItem, ...lockedUpdates };
+                    logAppAudit('transaction_edited', `Edited ${originalType} entry (date/notes)`, {
+                        transactionId: key, before: auditTransactionSnapshot(originalItem), after: auditTransactionSnapshot(history[originalIndex])
+                    });
+                    cacheUserDataLocally(currentUser.username);
+                    updateTransactionsList();
+                    closeModal('editTransactionModal');
+                    showNotification('Transaction updated successfully!');
+                } catch (error) {
+                    showNotification('Could not save transaction: ' + error.message, true);
+                }
+                return;
+            }
+
             const previousBalances = balances;
             balances = { ...balances };
             const transactionUpdates = {
+                type,
                 date: date.toISOString(),
-                notes
+                notes,
+                transferFrom: null,
+                transferTo: null,
+                transferAmount: null,
+                splitHangout: null,
+                splitSavings: null,
+                autoTransferred: null,
+                goalDeposits: null
             };
 
             try {
-                if (isTransfer) {
+                // Reverse the original effect before applying the edited type,
+                // amount, and category. Legacy entries without a type use their
+                // signed amount to recover the usual Purchase/Add Money behavior.
+                if (originalType === 'Transfer') {
                     const oldFrom = originalItem.transferFrom || originalItem.category;
                     const oldTo = getTransactionTransferDestination(originalItem);
-                    const oldTransferAmount = Number(originalItem.transferAmount) || Math.abs(Number(originalItem.amount) || 0);
+                    const oldAmount = Number(originalItem.transferAmount) || Math.abs(Number(originalItem.amount) || 0);
                     if (!['hangout', 'savings'].includes(oldFrom) || !['hangout', 'savings'].includes(oldTo)) {
                         balances = previousBalances;
                         showNotification('This transfer is missing its original category details, so it cannot be safely edited.', true);
                         return;
                     }
-                    if (oldFrom && balances[oldFrom] !== undefined) balances[oldFrom] += oldTransferAmount;
-                    if (oldTo && balances[oldTo] !== undefined) balances[oldTo] -= oldTransferAmount;
+                    balances[oldFrom] += oldAmount;
+                    balances[oldTo] -= oldAmount;
+                } else {
+                    let oldItem = { ...originalItem, type: originalType };
+                    if (originalType === 'Allowance') {
+                        const parsedSplit = parseAllowanceSplitNotes(originalItem.notes);
+                        let oldHangout = Number(originalItem.splitHangout ?? parsedSplit.hangout) || 0;
+                        let oldSavings = Number(originalItem.splitSavings ?? parsedSplit.savings) || 0;
+                        if (oldHangout + oldSavings === 0 && Number(originalItem.amount) > 0) {
+                            if (originalItem.category === 'savings') oldSavings = Number(originalItem.amount);
+                            else oldHangout = Number(originalItem.amount);
+                        }
+                        oldItem = { ...oldItem, splitHangout: oldHangout, splitSavings: oldSavings };
+                    }
+                    reverseTransactionEffect(oldItem);
+                }
 
+                if (isTransfer) {
                     const newFrom = categoryChoice;
                     const newTo = document.getElementById('editTransactionTransferTo').value;
                     if (!['hangout', 'savings'].includes(newFrom) || !['hangout', 'savings'].includes(newTo) || newFrom === newTo) {
@@ -20212,19 +20340,14 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                         transactionUpdates.notes = `Transferred to ${newTo}`;
                     }
                 } else if (isAllowance) {
-                    const parsedSplit = parseAllowanceSplitNotes(originalItem.notes);
-                    let oldHangout = Number(originalItem.splitHangout ?? parsedSplit.hangout) || 0;
-                    let oldSavings = Number(originalItem.splitSavings ?? parsedSplit.savings) || 0;
-                    if (oldHangout + oldSavings === 0 && Number(originalItem.amount) > 0) {
-                        if (originalItem.category === 'savings') oldSavings = Number(originalItem.amount);
-                        else oldHangout = Number(originalItem.amount);
-                    }
-                    reverseTransactionEffect({ ...originalItem, splitHangout: oldHangout, splitSavings: oldSavings });
                     let nextHangout = 0;
                     let nextSavings = 0;
                     if (categoryChoice === '__keep_split__') {
+                        const parsedSplit = parseAllowanceSplitNotes(originalItem.notes);
+                        const oldHangout = Number(originalItem.splitHangout ?? parsedSplit.hangout) || 0;
+                        const oldSavings = Number(originalItem.splitSavings ?? parsedSplit.savings) || 0;
                         const oldSplitTotal = oldHangout + oldSavings;
-                        const hangoutShare = oldSplitTotal > 0 ? oldHangout / oldSplitTotal : 1;
+                        const hangoutShare = oldSplitTotal > 0 ? oldHangout / oldSplitTotal : 0.5;
                         nextHangout = r2(amount * hangoutShare);
                         nextSavings = r2(amount - nextHangout);
                         transactionUpdates.category = originalItem.category || null;
@@ -20246,9 +20369,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     transactionUpdates.splitSavings = nextSavings;
                     transactionUpdates.autoTransferred = null;
                     if (notes === (originalItem.notes || '')) {
-                        if (Number(originalItem.autoTransferred) > 0) {
-                            transactionUpdates.notes = `Split: ${nextHangout}/${nextSavings}`;
-                        } else if (/Split:\s*[\d.]+\s*\/\s*[\d.]+/.test(notes)) {
+                        if (/Split:\s*[\d.]+\s*\/\s*[\d.]+/.test(notes)) {
                             transactionUpdates.notes = notes.replace(/Split:\s*[\d.]+\s*\/\s*[\d.]+/, `Split: ${nextHangout}/${nextSavings}`);
                         }
                     }
@@ -20259,7 +20380,6 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                         showNotification('Choose Hangout or Savings', true);
                         return;
                     }
-                    reverseTransactionEffect(originalItem);
                     const newAmount = type === 'Purchase' ? -amount : amount;
                     balances[category] += newAmount;
                     transactionUpdates.amount = newAmount;
@@ -20268,13 +20388,23 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
                 const nextBalances = { ...balances };
                 balances = previousBalances;
+                const updatedItem = { ...originalItem, ...transactionUpdates };
+                // update() replaces whole child values, so write the full entry (minus cleared fields)
+                // or emoji/tags/etc. on the original entry would be wiped.
+                const storedItem = Object.fromEntries(Object.entries(updatedItem).filter(([, v]) => v !== null && v !== undefined));
+                Object.keys(updatedItem).forEach(k => { if (updatedItem[k] === null) delete updatedItem[k]; });
                 await update(ref(database, `users/${currentUser.username}`), {
-                    [`history/${key}`]: transactionUpdates,
+                    [`history/${key}`]: storedItem,
                     balances: nextBalances
                 });
 
                 balances = nextBalances;
-                history[originalIndex] = { ...originalItem, ...transactionUpdates };
+                history[originalIndex] = updatedItem;
+                logAppAudit('transaction_edited', `Edited ${originalItem.type || originalType} transaction`, {
+                    transactionId: key,
+                    before: auditTransactionSnapshot(originalItem),
+                    after: auditTransactionSnapshot(updatedItem)
+                });
                 cacheUserDataLocally(currentUser.username);
                 updateUI();
                 updateTransactionsList();
@@ -20431,6 +20561,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 closeModal('deleteModal');
                 return;
             }
+
+            logAppAudit('transaction_deleted', `Deleted ${item.type || 'transaction'}`, {
+                transactionId: key,
+                before: auditTransactionSnapshot(item)
+            }, username);
 
             reverseTransactionEffect(item);
 
@@ -20983,6 +21118,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             const goalsRef = ref(database, `users/${currentUser.username}/goals`);
             push(goalsRef, { name, amount });
+            logAppAudit('goal_created', `Created goal ${name}`, { after: { name, amount } });
 
             document.getElementById('goalName').value = '';
             document.getElementById('goalAmount').value = '';
@@ -21019,6 +21155,12 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             const goalRef = ref(database, `users/${currentUser.username}/goals/${key}`);
             update(goalRef, { name, amount });
+            const oldGoal = goals[goalKeys.indexOf(key)] || {};
+            logAppAudit('goal_edited', `Edited goal ${name}`, {
+                entityId: key,
+                before: { name: oldGoal.name || '', amount: Number(oldGoal.amount) || 0 },
+                after: { name, amount }
+            });
 
             closeModal('editGoalModal');
             showNotification('Goal updated!');
@@ -21041,6 +21183,10 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             const goalRef = ref(database, `users/${currentUser.username}/goals/${key}`);
             set(goalRef, null);
+            logAppAudit('goal_deleted', `Deleted goal ${goal.name}`, {
+                entityId: key,
+                before: { name: goal.name, amount: Number(goal.amount) || 0, saved: gSaved(goal) }
+            });
             showNotification('Goal deleted');
         };
 
@@ -21245,6 +21391,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const amount = askNum('How much does it cost? (⃁)'); if (!amount) return;
             const per = askNum('How much to add every time you get allowance? (⃁, 0 = none)', '5'); if (per === null) return;
             push(ref(database, `users/${gMe()}/goals`), { name, amount, perAllowance: per, saved: 0, paused: false });
+            logAppAudit('goal_created', `Created goal ${name}`, { after: { name, amount, perAllowance: per, saved: 0 } });
             showNotification('Goal added!');
         };
         window.goalNewShared = async function () {
@@ -21254,6 +21401,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const amount = askNum('Total target? (⃁)'); if (!amount) return;
             const r = push(ref(database, 'sharedGoals'), { name, amount, owner: gMe(), createdAt: Date.now(), members: { [gMe()]: { perAllowance: 0, saved: 0, joinedAt: Date.now() } } });
             await r;
+            logAppAudit('shared_goal_created', `Created shared goal ${name}`, { entityId: r.key, after: { name, amount, owner: gMe() } });
             goalInvite(r.key); // after people join, use "Who pays what" to set the amounts
         };
         window.goalMarkPaid = async function (id) {
@@ -21289,6 +21437,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     showNotification('Could not mark paid: the goal changed or no longer has enough saved', true);
                     return;
                 }
+                logAppAudit('shared_goal_paid', `Marked shared goal ${goal.name} as paid`, {
+                    entityId: id,
+                    before: { name: goal.name, amount: goal.amount, saved: gTotal(goal) },
+                    after: { completed: true, paidAmount: Math.floor(Number(goal.amount) || 0), paidShares: plan.shares }
+                });
                 showNotification('✅ Marked paid and deducted from the shared goal');
             } catch (error) {
                 showNotification('Could not mark the shared goal paid: ' + error.message, true);
@@ -21299,11 +21452,13 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const info = gInfo(t, id); if (!info) return;
             const n = askNum(`Add how much to "${info.name}" every allowance? (⃁, 0 = none)`, info.per); if (n === null) return;
             update(ref(database, gPath(t, id)), { perAllowance: n });
+            logAppAudit('goal_allowance_rule_changed', `Changed allowance amount for ${info.name}`, { entityId: id, before: { perAllowance: info.per }, after: { perAllowance: n } });
             showNotification('Saved');
         };
         window.goalTogglePause = function (k) {
             const info = gInfo('p', k); if (!info) return;
             update(ref(database, gPath('p', k)), { paused: !info.paused });
+            logAppAudit('goal_pause_changed', `${info.paused ? 'Resumed' : 'Paused'} goal ${info.name}`, { entityId: k, after: { paused: !info.paused } });
         };
         window.goalAdd = function (t, id) {
             const info = gInfo(t, id); if (!info) return;
@@ -21323,6 +21478,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (!confirm(`Delete "${g.name}"? Its ${gSaved(g)} ⃁ goes back to Savings.`)) return;
             refundToSavings(gSaved(g), g.name);
             set(ref(database, `users/${gMe()}/goals/${k}`), null);
+            logAppAudit('goal_deleted', `Deleted goal ${g.name}`, { entityId: k, before: { name: g.name, amount: Number(g.amount) || 0, saved: gSaved(g) } });
         };
 
         // ---- Leader's "who pays what" sliders ----
@@ -21493,11 +21649,13 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const g = sharedGoals.find((x) => x.id === id); if (!g) return;
             if (!confirm(`Leave "${g.name}"? Your ${gSaved(g.members[gMe()])} ⃁ goes back to Savings.`)) return;
             refundToSavings(gSaved(g.members[gMe()]), g.name);
+            logAppAudit('shared_goal_left', `Left shared goal "${g.name}"`, { goalId: id, refunded: gSaved(g.members[gMe()]) });
             set(ref(database, `sharedGoals/${id}/members/${gMe()}`), null);
         };
         window.goalDeleteShared = function (id) {
             const g = sharedGoals.find((x) => x.id === id); if (!g) return;
             if (!confirm(`Delete "${g.name}" for everyone? Each person's money goes back to their own Savings.`)) return;
+            logAppAudit('shared_goal_deleted', `Deleted shared goal "${g.name}" for everyone`, { goalId: id });
             update(ref(database, `sharedGoals/${id}`), { closed: true });
         };
         async function processPendingJoin() {

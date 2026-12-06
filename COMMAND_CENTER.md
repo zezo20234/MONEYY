@@ -6,9 +6,21 @@ The command page and the Codex terminal helper use the same slash-command catalo
 
 When the user asks to perform an operation through Command Center, check this guide and `command-catalog.js` first. If the requested command is missing, add a narrowly scoped command end to end: implement it in the main app executor, expose and normalize it in the shared catalog, and document it here. Then submit the user's requested command through the normal Command Center flow instead of writing user data directly to Firebase. Do not stop at an “unknown command” response when the missing command can be added. The existing Zezo approval step still applies; do not bypass it.
 
+## Fast command authoring for AI consoles
+
+Codex, Claude, and Devin can add a missing command when their session has this Money repository open and can edit its files. For a simple command, aim to finish the end-to-end addition in 10 seconds by following the patterns already in `index.html` and `command-catalog.js`. Keep changes narrow:
+
+1. Add the executor branch and focused handler in `index.html`.
+2. Add the slash syntax, suggestion, and normalization in `command-catalog.js`.
+3. Document the command here, then submit the user's requested operation through the flow below.
+
+If the command is more complex, continue the work and say why it needs longer; never claim the 10-second target is guaranteed. Do not add arbitrary database-path writes. Zezo approval remains required for submitted commands.
+
+For Devin, add the short instruction from `DEVIN_SETUP.md` to the repository's Devin Knowledge so it is included in Devin sessions. Claude Code reads the project `CLAUDE.md`, which imports `AGENTS.md` and this guide.
+
 ## Browser
 
-Open `coder-command-center.html`, type `/` to show commands, then keep typing to filter (for example, `/bal`). Use ↑/↓ and Enter, or click a suggestion. Fill in the remaining values and submit. `help` and `/help` show the available list.
+Run `start-command-center.cmd` to open the page through the local HTTP server. Do not open `coder-command-center.html` by double-clicking it: browsers block its Firebase and catalog module imports from `file://`, so Firebase cannot connect. Type `/` to show commands, then keep typing to filter (for example, `/bal`). Use ↑/↓ and Enter, or click a suggestion. Fill in the remaining values and submit. `help` and `/help` show the available list.
 
 ## Terminal helper
 
@@ -32,8 +44,9 @@ Use `/allowance undo-last <username>` (or `undo last allowance for <username>`) 
 
 ## Popups and user review
 
-- `/popup normal <all|username> <message>` sends a message with a Dismiss button locked for five seconds.
-- `/popup yes-no <all|username> <question>` collects Yes/No responses; `/popup short-answer <all|username> <question>` collects a typed reply of up to 240 characters. Answer and Dismiss buttons stay locked for five seconds.
+- Popup audience can be `all`, `all-except-zezo`, or one exact username.
+- `/popup normal <audience> <message>` sends a message with a Dismiss button locked for five seconds.
+- `/popup yes-no <audience> <question>` collects Yes/No responses; `/popup short-answer <audience> <question>` collects a typed reply of up to 240 characters. Answer and Dismiss buttons stay locked for five seconds.
 - `/popup list`, `/popup responses <id>`, and `/popup close <id>` let you review and close popups. Closing one keeps its saved responses available.
 - `/user inspect <username>` shows balances, safe settings, goals, and recent activity. `/history list <username> [limit|all]` shows full transaction details (100 by default, up to 500 by number, or all up to 1000).
 

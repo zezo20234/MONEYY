@@ -1,10 +1,10 @@
 # Command Center
 
-The command page and the Codex terminal helper use the same slash-command catalog in `command-catalog.js`. The main app still performs the operation, and the Zezo approval popup is required for every submitted command.
+The command page and the Codex terminal helper use the same slash-command catalog in `command-catalog.js`. The main app performs each operation. Zezo approval is required unless Zezo has turned on **Always allow commands** in Settings.
 
 ## Instructions for AI assistants
 
-When the user asks to perform an operation through Command Center, check this guide and `command-catalog.js` first. If the requested command is missing, add a narrowly scoped command end to end: implement it in the main app executor, expose and normalize it in the shared catalog, and document it here. Then submit the user's requested command through the normal Command Center flow instead of writing user data directly to Firebase. Do not stop at an “unknown command” response when the missing command can be added. The existing Zezo approval step still applies; do not bypass it.
+When the user asks to perform an operation through Command Center, check this guide and `command-catalog.js` first. If the requested command is missing, add a narrowly scoped command end to end: implement it in the main app executor, expose and normalize it in the shared catalog, and document it here. Then submit the user's requested command through the normal Command Center flow instead of writing user data directly to Firebase. Do not stop at an “unknown command” response when the missing command can be added. The app asks Zezo to approve unless Zezo explicitly enabled **Always allow commands** in Settings; never change or bypass that setting yourself.
 
 ## Fast command authoring for AI consoles
 
@@ -14,7 +14,7 @@ Codex, Claude, and Devin can add a missing command when their session has this M
 2. Add the slash syntax, suggestion, and normalization in `command-catalog.js`.
 3. Document the command here, then submit the user's requested operation through the flow below.
 
-If the command is more complex, continue the work and say why it needs longer; never claim the 10-second target is guaranteed. Do not add arbitrary database-path writes. Zezo approval remains required for submitted commands.
+If the command is more complex, continue the work and say why it needs longer; never claim the 10-second target is guaranteed. Do not add arbitrary database-path writes. The app uses the Zezo approval setting described above for submitted commands.
 
 For Devin, add the short instruction from `DEVIN_SETUP.md` to the repository's Devin Knowledge so it is included in Devin sessions. Claude Code reads the project `CLAUDE.md`, which imports `AGENTS.md` and this guide.
 
@@ -32,7 +32,7 @@ node tools/coder.js "/balance get Zezo"
 node tools/coder.js --submit-only "/users list"
 ```
 
-The normal form waits up to two minutes for approval and prints the result. `--submit-only` queues the command and exits, while the main app still asks for approval. The helper only writes to `coderCommands/pending`; it does not directly modify user records. Do not re-submit just because the wait times out: check the app first, since the approval may still be open.
+The normal form waits up to two minutes for a result and prints it. `--submit-only` queues the command and exits. The main app asks Zezo to approve unless **Always allow commands** is enabled in Settings. The helper only writes to `coderCommands/pending`; it does not directly modify user records. Do not re-submit just because the wait times out: check the app first, since the request may still be processing.
 
 To request one approval for several commands, use `/batch` with a JSON list of 2–10 slash commands, for example:
 

@@ -27,6 +27,7 @@ export const COMMAND_CATALOG = [
     { syntax: '/popup close <id>', description: 'Close a popup so no more responses are accepted', destructive: true },
     { syntax: '/update schedule <JSON payload>', description: 'Schedule a version update for everyone and post its announcement to Discord at the chosen Riyadh time', natural: 'schedule app update {JSON payload}', destructive: true },
     { syntax: '/update publish <JSON payload>', description: 'Publish a version update to everyone now and post its Discord announcement', natural: 'publish app update {JSON payload}', destructive: true },
+    { syntax: '/update republish <version> <announcement>', description: 'Re-send the current release to users who have not installed it and post another Discord announcement', natural: 'republish app update {version} {announcement}', destructive: true },
     { syntax: '/update cancel', description: 'Cancel the scheduled app update before it publishes', natural: 'cancel scheduled app update', destructive: true },
     { syntax: '/transfer <amount> <from> <to> <username>', description: 'Move money between balance categories', natural: 'transfer {amount} from {from} to {to} for {username}' },
     { syntax: '/week set <1-4>', description: 'Set the current financial week', natural: 'reset week to {week}', destructive: true },
@@ -129,6 +130,10 @@ export function normalizeCommand(input) {
         try { JSON.parse(payload); }
         catch { throw new Error('The update payload must be valid JSON.'); }
         return `publish app update ${payload}`;
+    }
+    if (lowerRoot === 'update' && lowerAction === 'republish') {
+        need(2, '/update republish <version> <announcement>');
+        return `republish app update ${args[0]} ${args.slice(1).join(' ')}`;
     }
     if (lowerRoot === 'update' && lowerAction === 'cancel') return 'cancel scheduled app update';
     if (lowerRoot === 'transfer') {

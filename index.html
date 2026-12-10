@@ -122,13 +122,99 @@
         .header {
             text-align: center;
             padding: 24px 20px;
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(var(--glass-blur));
-            -webkit-backdrop-filter: blur(var(--glass-blur));
-            border-radius: 24px;
+            background: rgba(255, 255, 255, 0.08););
+            -webkit-);
+            border-radius: 12px;
             margin-bottom: 20px;
             border: 1px solid rgba(255, 255, 255, 0.1);
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        /* New Header Styles */
+        .new-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            background: rgba(255, 255, 255, 0.03);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            margin-bottom: 20px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .money-logo {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            object-fit: cover;
+        }
+
+        .welcome-text {
+            font-size: 16px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .welcome-text span {
+            color: var(--accent-1, #00f5d4);
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-icon-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: rgba(255, 255, 255, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .header-icon-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: var(--accent-1, #00f5d4);
+        }
+
+        .header-add-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--accent-1, #00f5d4) 0%, var(--accent-2, #00d9f5) 100%);
+            border: none;
+            color: #0a0a0a;
+            font-size: 28px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 16px rgba(0, 245, 212, 0.3);
+            line-height: 1;
+            padding: 0;
+        }
+
+        .header-add-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(0, 245, 212, 0.4);
+        }
+
+        .header-add-btn:active {
+            transform: scale(0.95);
         }
 
         .header-logo {
@@ -136,7 +222,7 @@
             height: 80px;
             margin: 0 auto 20px;
             background: linear-gradient(135deg, var(--accent-1, #00f5d4) 0%, var(--accent-2, #00d9f5) 100%);
-            border-radius: 24px;
+            border-radius: 12px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -202,7 +288,7 @@
             gap: 6px;
             background: rgba(0, 245, 212, 0.12);
             border: 1px solid rgba(0, 245, 212, 0.3);
-            border-radius: 999px;
+            border-radius: 10px;
             padding: 8px 16px;
             margin-top: 14px;
             font-size: 13px;
@@ -273,14 +359,12 @@
         }
 
         .balance-card {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(var(--glass-blur));
-            -webkit-backdrop-filter: blur(var(--glass-blur));
-            border-radius: 24px;
-            padding: 24px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 20px;
             border: 1px solid rgba(255, 255, 255, 0.1);
             transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
             position: relative;
             overflow: hidden;
             will-change: transform;
@@ -384,11 +468,10 @@
         }
 
         .action-btn {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(var(--glass-blur));
-            -webkit-backdrop-filter: blur(var(--glass-blur));
+            background: rgba(255, 255, 255, 0.08););
+            -webkit-);
             border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 24px;
+            border-radius: 12px;
             padding: 24px 20px;
             color: white;
             font-size: 16px;
@@ -444,14 +527,12 @@
         }
 
         .section {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(var(--glass-blur));
-            -webkit-backdrop-filter: blur(var(--glass-blur));
-            border-radius: 24px;
-            padding: 24px;
-            margin-bottom: 28px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
             border: 1px solid rgba(255, 255, 255, 0.1);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
         }
 
         .section-title {
@@ -476,33 +557,23 @@
         }
 
         .history-item:hover {
-            background: rgba(255, 255, 255, 0.05);
+            background: rgba(255, 255, 255, 0.08);
             margin: 0 -10px;
             padding: 14px 10px;
             border-radius: 10px;
         }
 
         .history-item.liquid-glass {
-            background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
-            backdrop-filter: blur(calc(var(--glass-blur) * 1.25));
-            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.25));
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            border-radius: 16px;
-            padding: 16px;
-            margin-bottom: 12px;
-            box-shadow:
-                0 4px 15px rgba(0, 0, 0, 0.1),
-                inset 0 1px 0 rgba(255, 255, 255, 0.2),
-                inset 0 -1px 0 rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 10px;
         }
 
         .history-item.liquid-glass:hover {
-            background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.05) 100%);
-            transform: translateY(-2px);
-            box-shadow:
-                0 8px 25px rgba(0, 0, 0, 0.15),
-                inset 0 1px 0 rgba(255, 255, 255, 0.3),
-                inset 0 -1px 0 rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.08);
+            transform: translateY(-1px);
         }
 
         .transaction-date-header {
@@ -605,8 +676,7 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(0, 0, 0, 0.85);
-            backdrop-filter: blur(var(--glass-blur));
+            background: rgba(0, 0, 0, 0.85););
             z-index: 1000;
             justify-content: center;
             align-items: center;
@@ -630,17 +700,15 @@
         }
 
         .modal-content {
-            background: rgba(10, 10, 10, 0.95);
-            backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
-            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
-            border-radius: 24px;
-            padding: 24px;
+            background: rgba(10, 10, 10, 0.98);
+            border-radius: 12px;
+            padding: 20px;
             width: 100%;
             max-width: 420px;
             border: 1px solid rgba(255, 255, 255, 0.1);
             max-height: 90vh;
             overflow-y: auto;
-            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
         }
 
         /* The transaction editor is a dedicated workspace, not a popup card. */
@@ -745,10 +813,9 @@
 
         .amount-option-btn {
             padding: 24px 20px;
-            background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(calc(var(--glass-blur) * 0.83));
+            background: rgba(255, 255, 255, 0.08); * 0.83));
             border: 2px solid rgba(255, 255, 255, 0.15);
-            border-radius: 16px;
+            border-radius: 8px;
             color: white;
             font-size: 20px;
             font-weight: 700;
@@ -782,10 +849,9 @@
         .form-input {
             width: 100%;
             padding: 18px;
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(var(--glass-blur));
+            background: rgba(255, 255, 255, 0.08););
             border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 16px;
+            border-radius: 8px;
             color: white;
             font-size: 16px;
             transition: all 0.3s ease;
@@ -805,10 +871,9 @@
         .form-select {
             width: 100%;
             padding: 16px;
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(var(--glass-blur));
+            background: rgba(255, 255, 255, 0.08););
             border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 16px;
+            border-radius: 8px;
             color: white;
             font-size: 16px;
             cursor: pointer;
@@ -824,6 +889,40 @@
         .form-select option {
             background: var(--bg-color, #0a0a0a);
             color: white;
+        }
+
+        /* Type Toggle Buttons */
+        .type-toggle-btn {
+            flex: 1;
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .type-toggle-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .type-toggle-btn.active {
+            background: linear-gradient(135deg, rgba(0, 245, 212, 0.2) 0%, rgba(0, 217, 245, 0.2) 100%);
+            border-color: var(--accent-1, #00f5d4);
+            color: var(--accent-1, #00f5d4);
+        }
+
+        .type-toggle-btn.active.income {
+            background: linear-gradient(135deg, rgba(46, 213, 115, 0.2) 0%, rgba(29, 209, 161, 0.2) 100%);
+            border-color: #2ed573;
+            color: #2ed573;
         }
 
         .slider-container {
@@ -871,9 +970,9 @@
         }
 
         .modal-btn {
-            padding: 18px 24px;
-            border-radius: 20px;
-            font-size: 18px;
+            padding: 14px 20px;
+            border-radius: 10px;
+            font-size: 16px;
             font-weight: 700;
             cursor: pointer;
             transition: all 0.3s ease;
@@ -881,8 +980,7 @@
         }
 
         .modal-btn.cancel {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(var(--glass-blur));
+            background: rgba(255, 255, 255, 0.08););
             color: white;
             border: 1px solid rgba(255, 255, 255, 0.1);
         }
@@ -1023,7 +1121,7 @@
             background: rgba(255, 255, 255, 0.06);
             border: 1px solid rgba(255, 255, 255, 0.1);
             padding: 5px 12px;
-            border-radius: 999px;
+            border-radius: 10px;
             margin-bottom: 14px;
         }
 
@@ -1067,8 +1165,8 @@
             display: flex;
             gap: 18px;
             padding: 16px 28px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.08);
             border: 1px solid rgba(255, 255, 255, 0.1);
             margin-bottom: 10px;
         }
@@ -1183,8 +1281,8 @@
         .pin-lock-forgot {
             margin-top: 22px;
             padding: 9px 18px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.08);
             border: 1px solid rgba(255, 255, 255, 0.1);
             color: rgba(255, 255, 255, 0.6);
             font-size: 13px;
@@ -1194,7 +1292,7 @@
         }
 
         @media (max-height: 700px) {
-            .pin-badge { width: 60px; height: 60px; border-radius: 20px; margin-bottom: 12px; }
+            .pin-badge { width: 60px; height: 60px; border-radius: 10px; margin-bottom: 12px; }
             .pin-badge svg { width: 28px; height: 28px; }
             .pin-lock-title { font-size: 21px; }
             .pin-lock-sub { margin-bottom: 14px; }
@@ -1216,7 +1314,7 @@
         .pin-prompt-badge {
             width: 68px;
             height: 68px;
-            border-radius: 24px;
+            border-radius: 12px;
             margin: 4px auto 16px;
             display: flex;
             align-items: center;
@@ -1249,7 +1347,7 @@
         .pin-status-pill {
             display: inline-block;
             padding: 6px 12px;
-            border-radius: 999px;
+            border-radius: 10px;
             font-size: 13px;
             font-weight: 600;
             color: rgba(255, 255, 255, 0.65);
@@ -1357,7 +1455,7 @@
             align-items: center;
             gap: 10px;
             padding: 4px 18px;
-            border-radius: 20px;
+            border-radius: 12px;
             background: rgba(255, 255, 255, 0.06);
             border: 1.5px solid rgba(255, 255, 255, 0.14);
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -1417,9 +1515,9 @@
             width: 100%;
             padding: 18px;
             text-align: left;
-            border-radius: 20px;
+            border-radius: 12px;
             border: 1.5px solid rgba(255, 255, 255, 0.14);
-            background: rgba(255, 255, 255, 0.05);
+            background: rgba(255, 255, 255, 0.08);
             color: white;
             font-family: inherit;
             cursor: pointer;
@@ -1451,7 +1549,7 @@
             display: flex;
             height: 14px;
             margin: 4px 0 22px;
-            border-radius: 7px;
+            border-radius: 4px;
             overflow: hidden;
             background: rgba(255, 255, 255, 0.08);
         }
@@ -1478,8 +1576,8 @@
             display: flex;
             justify-content: space-between;
             padding: 12px 14px;
-            border-radius: 14px;
-            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.08);
             border: 1px dashed rgba(255, 255, 255, 0.16);
             font-size: 14px;
             color: rgba(255, 255, 255, 0.75);
@@ -1504,9 +1602,9 @@
             margin-bottom: 12px;
             padding: 18px;
             text-align: left;
-            border-radius: 20px;
+            border-radius: 12px;
             border: 1px solid rgba(255, 255, 255, 0.12);
-            background: rgba(255, 255, 255, 0.05);
+            background: rgba(255, 255, 255, 0.08);
             color: white;
             font-family: inherit;
             cursor: pointer;
@@ -1547,7 +1645,7 @@
             align-items: center;
             gap: 6px;
             padding: 5px 10px;
-            border-radius: 999px;
+            border-radius: 10px;
             font-size: 13px;
             background: rgba(0, 0, 0, 0.28);
             border: 1px solid rgba(255, 255, 255, 0.1);
@@ -1606,7 +1704,7 @@
         .gt-row .modal-btn:first-child { flex: 1; }
         .gt-scan-box { position: relative; width: 100%; aspect-ratio: 1 / 1; background: #000; border-radius: 14px; overflow: hidden; margin: 12px 0; }
         .gt-scan-box video { width: 100%; height: 100%; object-fit: cover; }
-        .gt-scan-frame { position: absolute; inset: 18%; border: 3px solid rgba(0,255,220,0.9); border-radius: 16px; box-shadow: 0 0 0 999px rgba(0,0,0,0.35); pointer-events: none; }
+        .gt-scan-frame { position: absolute; inset: 18%; border: 3px solid rgba(0,255,220,0.9); border-radius: 8px; box-shadow: 0 0 0 999px rgba(0,0,0,0.35); pointer-events: none; }
         .gt-scan-status { text-align: center; font-size: 13px; color: rgba(255,255,255,0.7); margin-bottom: 8px; }
         .gt-members { font-size: 12px; color: rgba(255,255,255,0.7); margin: 8px 0 2px; line-height: 1.7; }
         .gt-split-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: rgba(255,255,255,0.15); margin: 10px 0 4px; }
@@ -1626,12 +1724,10 @@
         }
 
         .goal-card {
-            background: rgba(255, 255, 255, 0.07);
-            backdrop-filter: blur(calc(var(--glass-blur) * 1.67)) saturate(180%);
-            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.67)) saturate(180%);
-            border-radius: 16px;
-            padding: 18px;
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
             transition: all 0.3s ease;
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
         }
@@ -1691,16 +1787,16 @@
         .savings-ring { cursor: pointer; }
         .savings-ring .ring-info small { display: block; color: rgba(255,255,255,0.5); font-size: 12px; margin-top: 2px; }
         .tag-picker { display: flex; flex-wrap: wrap; gap: 6px; }
-        .tag-opt { padding: 7px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.06); color: #fff; font-size: 13px; cursor: pointer; font-family: inherit; }
+        .tag-opt { padding: 7px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.06); color: #fff; font-size: 13px; cursor: pointer; font-family: inherit; }
         .tag-opt.active { border-color: var(--accent-1, #00f5d4); background: rgba(0,245,212,0.16); font-weight: 700; }
         .tag-opt.ai { border-style: dashed; }
         .recap-rank { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.07); }
         .recap-rank:last-child { border-bottom: 0; }
         .recap-rank span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .tag-chip { display: inline-block; margin-top: 5px; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 20px;
+        .tag-chip { display: inline-block; margin-top: 5px; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 10px;
             color: var(--accent-1, #00f5d4); border: 1px solid rgba(0,245,212,0.35); background: rgba(0,245,212,0.08); }
         .recap-overlay { position: fixed; inset: 0; z-index: 10050; display: none; align-items: flex-start; justify-content: center; padding: 18px;
-            background: rgba(0,0,0,0.78); backdrop-filter: blur(calc(var(--glass-blur) * 0.5)); overflow-y: auto; }
+            background: rgba(0,0,0,0.78); * 0.5)); overflow-y: auto; }
         .recap-overlay.active { display: flex; }
         .recap-card { width: 100%; max-width: 380px; margin: auto; border-radius: 26px; padding: 24px 20px 20px; color: #fff;
             background: linear-gradient(160deg, #0f2a3d 0%, #1a1a2e 55%, #2a1a4a 100%); border: 1px solid rgba(0,245,212,0.35);
@@ -1784,9 +1880,8 @@
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(0, 0, 0, 0.65);
-            backdrop-filter: blur(calc(var(--glass-blur) * 0.5));
-            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 0.5));
+            background: rgba(0, 0, 0, 0.65); * 0.5));
+            -webkit- * 0.5));
             z-index: 3000;
             align-items: center;
             justify-content: center;
@@ -1799,7 +1894,7 @@
         .rank-up-card {
             background: linear-gradient(135deg, rgba(0, 245, 212, 0.3) 0%, rgba(0, 217, 245, 0.3) 100%);
             border: 1px solid rgba(255, 255, 255, 0.25);
-            border-radius: 24px;
+            border-radius: 12px;
             padding: 44px 32px;
             text-align: center;
             max-width: 300px;
@@ -1883,8 +1978,8 @@
         .chart-container {
             height: 300px;
             margin-bottom: 16px;
-            background: rgba(255, 255, 255, 0.05);
-            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
             padding: 35px 12px 12px 12px;
             border: 1px solid rgba(255, 255, 255, 0.1);
             position: relative;
@@ -1921,8 +2016,8 @@
 
         .heatmap-container {
             margin-bottom: 16px;
-            background: rgba(255, 255, 255, 0.05);
-            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
             padding: 14px;
             border: 1px solid rgba(255, 255, 255, 0.1);
         }
@@ -1973,10 +2068,9 @@
 
         .tab {
             padding: 18px 32px;
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(var(--glass-blur));
+            background: rgba(255, 255, 255, 0.08););
             border: 2px solid rgba(255, 255, 255, 0.1);
-            border-radius: 25px;
+            border-radius: 10px;
             color: white;
             font-size: 18px;
             font-weight: 700;
@@ -2017,20 +2111,19 @@
             box-shadow: 0 0 10px rgba(0, 245, 212, 0.5);
         }
 
-        /* Horizontal scrollable navigation bar - Liquid Glass */
+        /* Horizontal scrollable navigation bar - Dark Solid */
         .bottom-nav {
             position: fixed;
-            bottom: 12px;
-            left: 12px;
-            right: 12px;
-            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
-            backdrop-filter: blur(calc(var(--glass-blur) * 2)) saturate(180%);
-            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 2)) saturate(180%);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 32px;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(20, 20, 25, 0.95);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 0;
             z-index: 1000;
-            padding: 1px 3px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            padding: 8px 0;
+            padding-bottom: calc(8px + env(safe-area-inset-bottom));
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.3);
             display: block !important;
         }
 
@@ -2056,7 +2149,7 @@
             color: rgba(255, 255, 255, 0.6);
             text-decoration: none;
             padding: 2px 3px;
-            border-radius: 20px;
+            border-radius: 10px;
             transition: all 0.3s ease;
             cursor: pointer;
             white-space: nowrap;
@@ -2165,9 +2258,8 @@
 
         /* AI Chat Styles */
         .ai-chat-container {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(calc(var(--glass-blur) * 1.67)) saturate(180%);
-            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
             border: 1px solid rgba(255, 255, 255, 0.1);
             padding: 20px;
             margin-bottom: 20px;
@@ -2227,7 +2319,7 @@
         .ai-message-content {
             background: rgba(255, 255, 255, 0.1);
             padding: 12px 16px;
-            border-radius: 16px;
+            border-radius: 8px;
             max-width: 80%;
             word-wrap: break-word;
         }
@@ -2378,9 +2470,8 @@
             top: var(--popup-top);
             left: 50%;
             transform: translate(-50%, 0);
-            background: rgba(22, 22, 28, 0.92);
-            backdrop-filter: blur(calc(var(--glass-blur) * 2)) saturate(180%);
-            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 2)) saturate(180%);
+            background: rgba(22, 22, 28, 0.92); * 2)) saturate(180%);
+            -webkit- * 2)) saturate(180%);
             border: 1px solid rgba(255, 107, 107, 0.45);
             border-radius: 18px;
             padding: 16px 18px;
@@ -2466,7 +2557,7 @@
             border: 1px solid rgba(0, 245, 212, 0.4);
             color: var(--accent-1, #00f5d4);
             padding: 12px 20px;
-            border-radius: 16px;
+            border-radius: 8px;
             font-size: 14px;
             font-weight: 700;
             cursor: pointer;
@@ -2512,9 +2603,8 @@
             align-items: center;
             margin-bottom: 20px;
             padding: 15px;
-            background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(calc(var(--glass-blur) * 1.67)) saturate(180%);
-            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.08); * 1.67)) saturate(180%);
+            border-radius: 8px;
             border: 1px solid rgba(255, 255, 255, 0.12);
         }
 
@@ -2595,7 +2685,7 @@
 
         .auth-btn {
             padding: 24px 48px;
-            border-radius: 20px;
+            border-radius: 12px;
             font-size: 20px;
             font-weight: 700;
             cursor: pointer;
@@ -2635,12 +2725,11 @@
             top: var(--popup-top);
             left: 50%;
             right: auto;
-            background: rgba(0, 245, 212, 0.96);
-            backdrop-filter: blur(calc(var(--glass-blur) * 1.33)) saturate(160%);
-            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.33)) saturate(160%);
+            background: rgba(0, 245, 212, 0.96); * 1.33)) saturate(160%);
+            -webkit- * 1.33)) saturate(160%);
             color: var(--bg-color, #0a0a0a);
             padding: 14px 20px;
-            border-radius: 16px;
+            border-radius: 8px;
             font-weight: 700;
             font-size: 15px;
             line-height: 1.35;
@@ -2762,7 +2851,7 @@
 
             .ai-chat-container {
                 padding: 12px;
-                border-radius: 16px;
+                border-radius: 8px;
                 max-height: 60vh;
             }
 
@@ -2811,7 +2900,7 @@
 
             .ai-popup {
                 padding: 14px 16px;
-                border-radius: 16px;
+                border-radius: 8px;
             }
 
             .modal-content {
@@ -2965,8 +3054,7 @@
 
         .mode-option-btn {
             padding: 14px 10px;
-            background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(calc(var(--glass-blur) * 0.83));
+            background: rgba(255, 255, 255, 0.08); * 0.83));
             border: 2px solid rgba(255, 255, 255, 0.15);
             border-radius: 14px;
             color: white;
@@ -2996,10 +3084,9 @@
         }
 
         .points-card {
-            background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(calc(var(--glass-blur) * 2.08)) saturate(180%);
-            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 2.08)) saturate(180%);
-            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.08); * 2.08)) saturate(180%);
+            -webkit- * 2.08)) saturate(180%);
+            border-radius: 10px;
             padding: 20px;
             margin-bottom: 16px;
             border: 1px solid rgba(255, 255, 255, 0.15);
@@ -3028,7 +3115,7 @@
             gap: 6px;
             margin-top: 10px;
             padding: 6px 14px;
-            border-radius: 20px;
+            border-radius: 10px;
             background: rgba(255, 255, 255, 0.1);
             border: 1px solid rgba(255, 255, 255, 0.18);
             font-size: 14px;
@@ -3042,7 +3129,7 @@
             margin-top: 8px;
             margin-left: 8px;
             padding: 6px 14px;
-            border-radius: 20px;
+            border-radius: 10px;
             background: linear-gradient(135deg, rgba(255, 215, 0, 0.18) 0%, rgba(255, 105, 180, 0.18) 100%);
             border: 1px solid rgba(255, 215, 0, 0.4);
             font-size: 13px;
@@ -3157,10 +3244,9 @@
         }
 
         .mission-card {
-            background: rgba(255, 255, 255, 0.06);
-            backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
+            background: rgba(255, 255, 255, 0.06); * 1.67));
             border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 16px;
+            border-radius: 8px;
             padding: 14px 16px;
             margin-bottom: 12px;
             transition: all 0.25s ease;
@@ -3199,7 +3285,7 @@
             font-size: 12px;
             font-weight: 800;
             padding: 4px 10px;
-            border-radius: 20px;
+            border-radius: 10px;
             white-space: nowrap;
         }
 
@@ -3328,10 +3414,9 @@
         /* Daily and Weekly Score Cards */
         .daily-score-card,
         .weekly-score-card {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(var(--glass-blur));
+            background: rgba(255, 255, 255, 0.08););
             border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 16px;
+            border-radius: 8px;
             padding: 20px;
             margin-bottom: 16px;
         }
@@ -3419,11 +3504,10 @@
 
         /* Category Pills for Log Purchase Tab - Liquid Glass Pill Style */
         .category-pill {
-            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
-            backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
-            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%); * 1.67));
+            -webkit- * 1.67));
             border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 50px;
+            border-radius: 10px;
             padding: 16px 24px;
             color: white;
             font-size: 16px;
@@ -3527,8 +3611,7 @@
         }
 
         .amount-grid-btn {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(var(--glass-blur));
+            background: rgba(255, 255, 255, 0.08););
             border: 2px solid rgba(255, 255, 255, 0.1);
             border-radius: 12px;
             padding: 14px 6px;
@@ -3582,11 +3665,10 @@
         }
 
         .filter-chip {
-            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
-            backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
-            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.67));
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%); * 1.67));
+            -webkit- * 1.67));
             border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 50px;
+            border-radius: 10px;
             padding: 12px 24px;
             color: white;
             font-size: 14px;
@@ -3660,10 +3742,9 @@
 
         /* Live Summary Bar */
         .live-summary-bar {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(var(--glass-blur));
+            background: rgba(255, 255, 255, 0.08););
             border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 16px;
+            border-radius: 8px;
             padding: 16px 20px;
             margin-bottom: 20px;
             display: flex;
@@ -3725,7 +3806,7 @@
         }
 
         .goal-time-info {
-            background: rgba(255, 255, 255, 0.05);
+            background: rgba(255, 255, 255, 0.08);
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 12px;
             padding: 12px 16px;
@@ -3888,9 +3969,8 @@
             overflow: hidden;
             border-radius: 28px;
             border: 1px solid rgba(255, 255, 255, 0.1);
-            background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 100%);
-            backdrop-filter: blur(calc(var(--glass-blur) * 2.33)) saturate(160%);
-            -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 2.33)) saturate(160%);
+            background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 100%); * 2.33)) saturate(160%);
+            -webkit- * 2.33)) saturate(160%);
             box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255,255,255,0.12);
             touch-action: pan-y;
             transition: border-color 0.5s ease, box-shadow 0.5s ease;
@@ -4019,7 +4099,7 @@
             font-weight: 700;
             color: rgba(255, 255, 255, 0.92);
             padding: 10px 18px;
-            border-radius: 999px;
+            border-radius: 10px;
             border: 1px solid rgba(0, 245, 212, 0.35);
             background: rgba(0, 245, 212, 0.08);
             margin-bottom: 16px;
@@ -4046,7 +4126,7 @@
         .update-dot {
             width: 8px;
             height: 8px;
-            border-radius: 999px;
+            border-radius: 10px;
             background: rgba(255, 255, 255, 0.2);
             transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
         }
@@ -4223,7 +4303,7 @@
         }
 
         .stat-item {
-            background: rgba(255, 255, 255, 0.05);
+            background: rgba(255, 255, 255, 0.08);
             border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 12px;
             padding: 16px;
@@ -4245,7 +4325,7 @@
         .weekly-analysis {
             background: rgba(255, 255, 255, 0.03);
             border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 16px;
+            border-radius: 8px;
             padding: 20px;
             margin-bottom: 20px;
         }
@@ -4266,7 +4346,7 @@
         .weekly-missed {
             background: rgba(255, 71, 87, 0.1);
             border: 1px solid rgba(255, 71, 87, 0.3);
-            border-radius: 16px;
+            border-radius: 8px;
             padding: 20px;
         }
 
@@ -4286,7 +4366,7 @@
         .weekly-mission-stats {
             background: rgba(255, 255, 255, 0.03);
             border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 16px;
+            border-radius: 8px;
             padding: 20px;
             margin-bottom: 20px;
         }
@@ -4309,7 +4389,7 @@
             justify-content: space-between;
             align-items: center;
             padding: 12px;
-            background: rgba(255, 255, 255, 0.05);
+            background: rgba(255, 255, 255, 0.08);
             border-radius: 8px;
             margin-bottom: 8px;
         }
@@ -4353,7 +4433,7 @@
         .daily-mission-streaks {
             background: rgba(255, 255, 255, 0.03);
             border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 16px;
+            border-radius: 8px;
             padding: 20px;
             margin-bottom: 20px;
         }
@@ -4374,7 +4454,7 @@
         .daily-analysis {
             background: rgba(255, 255, 255, 0.03);
             border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 16px;
+            border-radius: 8px;
             padding: 20px;
         }
 
@@ -4440,7 +4520,7 @@
                 width: 100%;
                 max-width: 600px;
                 margin: 0 auto;
-                border-radius: 32px;
+                border-radius: 12px;
             }
 
             /* Fix update overlay height on desktop */
@@ -4599,7 +4679,7 @@
         .adm-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .adm-chip {
             font-size: 12px; font-weight: 700; color: #ff6b6b; border: 1px solid rgba(255,107,107,0.5);
-            border-radius: 20px; padding: 4px 10px; background: transparent; cursor: pointer; flex: none;
+            border-radius: 10px; padding: 4px 10px; background: transparent; cursor: pointer; flex: none;
         }
         .adm-live { margin-left: auto; font-size: 12px; font-weight: 800; letter-spacing: 1px; display: flex; align-items: center; gap: 6px; color: #6b7280; }
         .adm-live i { width: 9px; height: 9px; border-radius: 50%; background: #6b7280; display: inline-block; }
@@ -4614,7 +4694,7 @@
         .adm-seen small { color: rgba(255,255,255,0.45); font-size: 12px; }
         .adm-ver { margin: 0 14px 10px; padding: 10px 12px; border: 2px solid rgba(255,255,255,0.22); border-radius: 6px; font-size: 14px; }
         .adm-ver b { font-size: 15px; }
-        .adm-ver .adm-vtag { font-size: 11px; font-weight: 700; border-radius: 20px; padding: 2px 8px; margin-left: 6px; border: 1px solid; }
+        .adm-ver .adm-vtag { font-size: 11px; font-weight: 700; border-radius: 10px; padding: 2px 8px; margin-left: 6px; border: 1px solid; }
         .adm-ver .adm-vtag.ok { color: #4ade80; border-color: rgba(74,222,128,0.5); }
         .adm-ver .adm-vtag.old { color: #fbbf24; border-color: rgba(251,191,36,0.5); }
         .adm-ver .adm-vtag.pend { color: #60a5fa; border-color: rgba(96,165,250,0.5); }
@@ -4694,7 +4774,7 @@
         .adm-goal-s { font-size: 12px; color: rgba(255,255,255,0.6); }
         .adm-goal-x { margin-top: 6px; font-size: 13px; }
         .adm-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-        .adm-fchip { background: transparent; border: 1px solid rgba(255,255,255,0.25); color: #fff; border-radius: 20px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+        .adm-fchip { background: transparent; border: 1px solid rgba(255,255,255,0.25); color: #fff; border-radius: 10px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
         .adm-fchip.on { border-color: var(--accent-1, #00f5d4); color: var(--accent-1, #00f5d4); font-weight: 700; }
         .adm-tx { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
         .adm-tx-t { font-size: 15px; font-weight: 700; }
@@ -4707,15 +4787,15 @@
     </style>
     <style>
         /* ===== Rewards (points for logging purchases) ===== */
-        .rw-chip { display:inline-flex; align-items:center; gap:6px; margin:8px 4px 0; padding:6px 12px; border-radius:999px;
+        .rw-chip { display:inline-flex; align-items:center; gap:6px; margin:8px 4px 0; padding:6px 12px; border-radius: 10px;
             background: rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); font-size:13px; font-weight:700; cursor:pointer; color:inherit; }
         .rw-title-badge { display:none; margin-top:6px; font-size:13px; font-weight:700; color: var(--accent-1, #00f5d4); letter-spacing:.3px; }
-        .rw-balance { text-align:center; padding:22px 16px; border-radius:20px; margin-bottom:14px;
+        .rw-balance { text-align:center; padding:22px 16px; border-radius: 10px; margin-bottom:14px;
             background: linear-gradient(135deg, color-mix(in srgb, var(--accent-1,#00f5d4) 22%, transparent), color-mix(in srgb, var(--accent-3,#667eea) 22%, transparent));
             border:1px solid rgba(255,255,255,0.14); }
         .rw-balance .rw-num { font-size:46px; font-weight:800; line-height:1.1; }
         .rw-balance .rw-lbl { font-size:13px; opacity:.75; margin-top:2px; }
-        .rw-card { background: rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:16px; padding:14px; margin-bottom:14px; }
+        .rw-card { background: rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius: 8px; padding:14px; margin-bottom:14px; }
         .rw-card h4 { margin:0 0 8px; font-size:15px; }
         .rw-card p, .rw-card li { font-size:13px; opacity:.85; line-height:1.5; margin:4px 0; }
         .rw-card ul { margin:6px 0 0; padding-left:18px; }
@@ -4724,7 +4804,7 @@
         .rw-row { display:flex; justify-content:space-between; font-size:13px; }
         .rw-group-title { font-size:14px; font-weight:800; margin:18px 2px 8px; opacity:.9; }
         .rw-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
-        .rw-item { background: rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:16px; padding:12px; text-align:center; display:flex; flex-direction:column; gap:6px; }
+        .rw-item { background: rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius: 8px; padding:12px; text-align:center; display:flex; flex-direction:column; gap:6px; }
         .rw-item.equipped { border-color: var(--accent-1,#00f5d4); box-shadow: 0 0 0 1px var(--accent-1,#00f5d4) inset; }
         .rw-item .rw-ico { font-size:30px; }
         .rw-item .rw-name { font-weight:700; font-size:14px; }
@@ -4753,7 +4833,7 @@
                 display: flex !important;
                 align-items: center;
                 overflow: hidden;
-                border-radius: 24px;
+                border-radius: 12px;
             }
 
             .bottom-nav-items {
@@ -4910,191 +4990,175 @@
 
         <!-- App Content -->
         <div class="app-content" id="appContent">
-            <div class="user-info">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <div class="user-email" id="userEmail">user@email.com</div>
-                    <span id="connectionStatus" role="status" aria-live="polite" style="font-size:12px; padding:5px 9px; border-radius:999px; background:rgba(255,255,255,.08); color:#ffd166;">Trying again</span>
-                    <div class="offline-badge" id="offlineBadge"><span class="cross">✕</span> Offline</div>
+            <!-- New Header -->
+            <div class="new-header">
+                <div class="header-left">
+                    <img src="./MONEY2.png" alt="Money" class="money-logo">
+                    <div class="welcome-text">Welcome back, <span id="welcomeUsername">User</span></div>
                 </div>
-                <div style="display: flex; gap: 10px;">
-                    <button class="logout-btn" onclick="openSettingsModal()"
-                        style="background: rgba(102, 126, 234, 0.2); border-color: rgba(102, 126, 234, 0.4); color: var(--accent-3, #667eea); position: relative;">⚙️
-                        Settings<span id="settingsUpdateDot"
-                            style="display:none; position:absolute; top:-4px; right:-4px; width:11px; height:11px; background:#ff4757; border-radius:50%; box-shadow:0 0 8px rgba(255,71,87,0.9); border:2px solid #0f0c29;"></span></button>
-                    <button class="logout-btn" onclick="logout()">Logout</button>
+                <div class="header-right">
+                    <button class="header-icon-btn" onclick="openSettingsModal()" title="Settings">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                    </button>
+                    <button class="header-icon-btn" onclick="logout()" title="Logout">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                            <polyline points="16 17 21 12 16 7"></polyline>
+                            <line x1="21" y1="12" x2="9" y2="12"></line>
+                        </svg>
+                    </button>
+                    <button class="header-add-btn" onclick="openNewTransactionModal()">+</button>
                 </div>
             </div>
 
-            <!-- Bottom Navigation -->
+            <!-- Bottom Navigation - 4 Tabs -->
             <div class="bottom-nav" id="bottomNav">
                 <div class="bottom-nav-items">
-                    <div class="bottom-nav-item active" onclick="switchTab('home')" id="nav-home">
-                        <span class="bottom-nav-icon">🏠</span>
-                        <span class="bottom-nav-label">Home</span>
+                    <div class="bottom-nav-item active" onclick="switchTab('overview')" id="nav-overview">
+                        <span class="bottom-nav-icon">📊</span>
+                        <span class="bottom-nav-label">Overview</span>
                     </div>
-                    <div class="bottom-nav-item" onclick="switchTab('logPurchase')" id="nav-logPurchase">
-                        <span class="bottom-nav-icon">🛒</span>
-                        <span class="bottom-nav-label">Log Purchase</span>
+                    <div class="bottom-nav-item" onclick="switchTab('actions')" id="nav-actions">
+                        <span class="bottom-nav-icon">📝</span>
+                        <span class="bottom-nav-label">Actions</span>
                     </div>
-                    <div class="bottom-nav-item" onclick="switchTab('transactions')" id="nav-transactions">
-                        <span class="bottom-nav-icon">🧾</span>
-                        <span class="bottom-nav-label">Transactions</span>
-                    </div>
-                    <div class="bottom-nav-item" onclick="switchTab('charts')" id="nav-charts">
-                        <span class="bottom-nav-icon">📈</span>
-                        <span class="bottom-nav-label">Charts</span>
-                    </div>
-                    <div class="bottom-nav-item" onclick="switchTab('ai')" id="nav-ai" style="position: relative;">
-                        <span class="bottom-nav-icon">🤖</span>
-                        <span class="bottom-nav-label">AI</span>
-                        <span class="offline-cross" id="aiOfflineCross">✕</span>
+                    <div class="bottom-nav-item" onclick="switchTab('budgets')" id="nav-budgets">
+                        <span class="bottom-nav-icon">💰</span>
+                        <span class="bottom-nav-label">Budgets</span>
                     </div>
                     <div class="bottom-nav-item" onclick="switchTab('goals')" id="nav-goals">
                         <span class="bottom-nav-icon">🎯</span>
                         <span class="bottom-nav-label">Goals</span>
                     </div>
-                    <div class="bottom-nav-item" onclick="switchTab('rewards')" id="nav-rewards">
-                        <span class="bottom-nav-icon">⭐</span>
-                        <span class="bottom-nav-label">Rewards</span>
-                    </div>
-                    <div class="bottom-nav-item" onclick="switchTab('bugReport')" id="nav-bugReport">
-                        <span class="bottom-nav-icon">🐛</span>
-                        <span class="bottom-nav-label">Bug Report</span>
-                    </div>
-                    <div class="bottom-nav-item" onclick="switchTab('users')" id="nav-users"
-                        style="display: none;">
-                        <span class="bottom-nav-icon">👥</span>
-                        <span class="bottom-nav-label">Users</span>
-                    </div>
                 </div>
             </div>
 
-            <div class="section" id="homeSection">
-                <div class="header">
-                    <div class="header-logo">💰</div>
-                    <h1 id="homeHeader">Zezo UI 1.0</h1>
-                    <div class="rw-title-badge" id="rewardTitleBadge"></div>
-                    <div class="rw-chip" id="rewardPointsChip" onclick="switchTab('rewards')">⭐ <span id="rewardChipNum">0</span> pts</div>
-                    <div class="total-label">Total Balance</div>
-                    <div class="total-balance" id="totalBalance">0 ⃁</div>
-                    <div class="allowance-countdown" id="allowanceCountdown" style="display: none;">
-                        📅 Next allowance in <span id="daysRemaining">0</span> days (4-week schedule)
-                    </div>
-                    <div class="month-cycle-badge" id="monthCycleBadge" style="display: none;">
-                        📅 <span id="monthCycleLabel">This Month</span><span id="monthCycleWeek"></span>
-                    </div>
-                    <div class="week-dots" id="weekDots" style="display: none;"><i></i><i></i><i></i><i></i></div>
-                </div>
+            <!-- Overview Tab -->
+            <div class="section" id="overviewSection" style="display: block;">
+                <div class="section-title">Overview</div>
 
-                <div class="balance-cards">
-                    <div class="balance-card hangout" id="homeHangoutCard">
-                        <div class="card-header">
-                            <div class="card-title">Hangout</div>
-                            <div class="card-amount" id="hangoutBalance">0 ⃁</div>
-                        </div>
-                        <div class="card-limit" id="hangoutLimit">Limit: 140 ⃁</div>
-                    </div>
-
-                    <div class="balance-card savings" id="homeSavingsCard">
-                        <div class="card-header">
-                            <div class="card-title">Savings</div>
-                            <div class="card-amount" id="savingsBalance">0 ⃁</div>
-                        </div>
-                        <div class="card-limit" id="savingsLimit">Flexible savings</div>
-                        <div class="savings-ring" id="savingsRing" onclick="openGoalsModal()"></div>
-                    </div>
-
-                </div>
-
-                <!-- Weekly Budget Card -->
-                <div class="balance-card week-budget-card" id="weekBudgetCard">
+                <!-- Total Balance Card -->
+                <div class="balance-card" style="background: linear-gradient(135deg, rgba(0, 245, 212, 0.15), rgba(102, 126, 234, 0.15)); border: 1px solid rgba(0, 245, 212, 0.3);">
                     <div class="card-header">
-                        <div class="card-title">🗓️ <span id="wbTitle">This Week</span></div>
-                        <div class="card-amount" id="wbSince" style="font-size:13px; font-weight:700; opacity:.85;"></div>
+                        <div class="card-title">Total Balance</div>
+                        <div class="card-amount" id="overviewTotalBalance">0 ⃁</div>
                     </div>
-                    <div class="wb-row">
-                        <div class="wb-row-top"><span>Left to spend this week</span><span id="wbHangoutText">—</span></div>
-                        <div class="wb-bar"><i id="wbHangoutBar"></i></div>
-                        <div class="wb-row-top"><small id="wbHangoutSub"></small></div>
-                    </div>
-                    <div class="wb-ends" id="wbEnds"></div>
-                    <div class="wb-note" id="wbNote"></div>
-                    <button type="button" style="margin-top:12px; width:100%; padding:11px; background: rgba(0,245,212,0.18); border: 1px solid rgba(0,245,212,0.45); border-radius: 10px; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;" onclick="openWeekAddModal()">➕ Money from parents (this week's Hangout)</button>
                 </div>
 
-                <!-- Weekly AI Overview -->
-                <div class="balance-card ai-weekly-card" id="aiWeeklyCard">
-                    <div class="card-header">
-                        <div class="card-title">🤖 Weekly AI Overview</div>
-                        <button class="card-refresh-btn" onclick="generateWeeklyAIOverview()" id="aiWeeklyRefreshBtn" style="background: none; border: none; color: rgba(255,255,255,0.6); cursor: pointer; font-size: 18px; padding: 4px;">🔄</button>
+                <!-- Monthly Stats Grid -->
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px;">
+                    <div class="balance-card" style="padding: 16px;">
+                        <div class="card-title" style="font-size: 13px; color: rgba(255,255,255,0.7);">Monthly Income</div>
+                        <div class="card-amount" id="overviewMonthlyIncome" style="font-size: 20px;">0 ⃁</div>
                     </div>
-                    <div id="aiWeeklyContent" style="color: rgba(255,255,255,0.8); font-size: 14px; line-height: 1.6;">
+                    <div class="balance-card" style="padding: 16px;">
+                        <div class="card-title" style="font-size: 13px; color: rgba(255,255,255,0.7);">Monthly Spending</div>
+                        <div class="card-amount" id="overviewMonthlySpending" style="font-size: 20px; color: #ff6b6b;">0 ⃁</div>
+                    </div>
+                    <div class="balance-card" style="padding: 16px;">
+                        <div class="card-title" style="font-size: 13px; color: rgba(255,255,255,0.7);">Saving Rate</div>
+                        <div class="card-amount" id="overviewSavingRate" style="font-size: 20px; color: #2ed573;">0%</div>
+                    </div>
+                    <div class="balance-card" style="padding: 16px;">
+                        <div class="card-title" style="font-size: 13px; color: rgba(255,255,255,0.7);">Cash Flow</div>
+                        <div class="card-amount" id="overviewCashFlow" style="font-size: 20px;">0 ⃁</div>
+                    </div>
+                </div>
+
+                <!-- Spending Breakdown -->
+                <div class="balance-card">
+                    <div class="card-header">
+                        <div class="card-title">Spending Breakdown</div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+                        <div style="width: 200px; height: 200px; position: relative;">
+                            <canvas id="spendingPieChart" width="200" height="200" style="display: block; width: 200px; height: 200px;"></canvas>
+                        </div>
+                        <div id="overviewSpendingBreakdown" style="color: rgba(255,255,255,0.7); font-size: 14px; width: 100%; text-align: center;">
+                            <div style="text-align: center; padding: 20px; color: rgba(255,255,255,0.5);">No spending data yet</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Budgets Overview -->
+                <div class="balance-card">
+                    <div class="card-header">
+                        <div class="card-title">💰 Budgets</div>
+                    </div>
+                    <div style="display: grid; gap: 12px;">
+                        <!-- Hangout Budget -->
+                        <div style="background: rgba(168, 85, 247, 0.1); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 12px; padding: 14px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <span style="font-weight: 700;">🎮 Hangout</span>
+                                <span id="overviewHangoutSpent">0 / 0 ⃁</span>
+                            </div>
+                            <div style="background: rgba(255,255,255,0.1); border-radius: 6px; height: 8px; overflow: hidden;">
+                                <div id="overviewHangoutBar" style="height: 100%; background: linear-gradient(90deg, #a855f7, #8b5cf6); width: 0%;"></div>
+                            </div>
+                            <div style="font-size: 12px; color: rgba(255,255,255,0.6); margin-top: 6px;" id="overviewHangoutWeek">This week: 0 ⃁ remaining</div>
+                        </div>
+                        <!-- Savings Info -->
+                        <div style="background: rgba(0, 245, 212, 0.1); border: 1px solid rgba(0, 245, 212, 0.3); border-radius: 12px; padding: 14px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <span style="font-weight: 700;">💰 Savings</span>
+                                <span id="overviewSavingsBalance">0 ⃁</span>
+                            </div>
+                            <div style="font-size: 12px; color: var(--accent-1, #00f5d4); margin-top: 6px;" id="overviewSavingsProjected">Projected in 2 months: 0 ⃁</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Overview Card -->
+                <div class="balance-card ai-weekly-card" onclick="openAIChatFromOverview()" style="cursor: pointer;">
+                    <div class="card-header">
+                        <div class="card-title">🤖 AI Overview</div>
+                        <span id="aiOverviewStatus" style="font-size: 12px; color: rgba(255,255,255,0.5);">Loading...</span>
+                    </div>
+                    <div id="overviewAIContent" style="color: rgba(255,255,255,0.8); font-size: 14px; line-height: 1.6;">
                         <div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">
-                            Tap refresh to get your weekly budget insights
+                            Generating your overview...
                         </div>
                     </div>
                 </div>
 
-                <!-- Budget Progress Card -->
-                <div class="balance-card" id="budgetProgressCard" style="background: linear-gradient(135deg, rgba(102, 126, 234, 0.2), rgba(46, 213, 115, 0.2)); border: 1px solid rgba(102, 126, 234, 0.3);">
+                <!-- Recent Transactions -->
+                <div class="balance-card">
                     <div class="card-header">
-                        <div class="card-title">📊 Monthly Budget Progress</div>
-                        <div class="card-amount" id="budgetProgressAmount">0%</div>
+                        <div class="card-title">Recent Transactions</div>
+                        <button onclick="switchTab('actions')" style="background: none; border: none; color: var(--accent-1, #00f5d4); font-size: 13px; cursor: pointer;">View All</button>
                     </div>
-                    <div style="background: rgba(255,255,255,0.1); border-radius: 8px; height: 12px; margin: 12px 0; overflow: hidden;">
-                        <div id="budgetProgressBar" style="height: 100%; background: linear-gradient(90deg, var(--accent-3, #667eea), #2ed573); width: 0%; transition: width 0.3s ease;"></div>
+                    <div id="overviewRecentTransactions">
+                        <div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">No transactions yet</div>
                     </div>
-                    <div class="card-limit" id="budgetProgressText">0 / 0 ⃁ spent this month</div>
-                    <button style="margin-top: 12px; width: 100%; padding: 10px; background: rgba(102, 126, 234, 0.3); border: 1px solid rgba(102, 126, 234, 0.5); border-radius: 8px; color: white; font-size: 14px; cursor: pointer;" onclick="showMonthlyReport()">
-                        📈 View Monthly Report
-                    </button>
-                </div>
-
-                <!-- Category-Specific Budget Alerts -->
-                <div class="balance-card" id="categoryAlertsCard" style="background: rgba(255,255,255,0.05); display: none;">
-                    <div class="card-header">
-                        <div class="card-title">🔔 Category Budgets
-                            <span id="categoryBudgetModeTag"
-                                style="font-size: 11px; font-weight: 600; margin-left: 6px; padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,0.12); vertical-align: middle;"></span>
-                        </div>
-                    </div>
-                    <div id="categoryAlertsList"></div>
-                </div>
-
-                <!-- Expense Forecast -->
-                <div class="balance-card" id="expenseForecastCard" style="background: rgba(255,255,255,0.05); display: none;">
-                    <div class="card-header">
-                        <div class="card-title">🔮 Spending Forecast</div>
-                    </div>
-                    <div class="card-limit" id="expenseForecastText">Not enough data yet</div>
-                </div>
-
-                <div class="action-buttons">
-                    <button class="action-btn primary" id="homeActionAllowance" onclick="startAllowanceFlow()">
-                        💰 I Got Allowance
-                    </button>
-                    <button class="action-btn success" id="homeActionAddMoney" onclick="openAddMoneyModal()">
-                        ➕ Add Money
-                    </button>
-                    <button class="action-btn warning" id="homeActionTransfer" onclick="openTransferModal()">
-                        🔄 Transfer
-                    </button>
-                    <button class="action-btn" id="homeActionPurchase" onclick="switchTab('logPurchase')">
-                        🛒 Log Purchase
-                    </button>
-                    <button class="action-btn" id="homeActionSetMoney" onclick="openSetExactMoneyModal()">
-                        💵 Set Exact Money
-                    </button>
-                    </button>
-                    <button class="action-btn" id="homeActionGoals" onclick="openGoalsModal()">
-                        🎯 Goals
-                    </button>
-                    <button class="action-btn" id="homeActionMessage" onclick="openSmsManual()">
-                        📩 Add Message
-                    </button>
                 </div>
             </div>
 
+            <!-- Actions Tab - All Transactions Grouped by Date -->
+            <div class="section" id="actionsSection" style="display: none;">
+                <div class="section-title">Actions</div>
+                <div id="actionsTransactionsList">
+                    <div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">No transactions yet</div>
+                </div>
+            </div>
+
+            <!-- Budgets Tab -->
+            <div class="section" id="budgetsSection" style="display: none;">
+                <div class="section-title">Budgets</div>
+                <div id="budgetsTabContent">
+                    <div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">Loading budgets...</div>
+                </div>
+            </div>
+
+            <!-- Goals Tab -->
+            <div class="section" id="goalsTabNew" style="display: none;">
+                <div class="section-title">Goals</div>
+                <div id="goalsTabNewContent">
+                    <div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">No goals yet</div>
+                </div>
+            </div>
 
             <div class="section" id="logPurchaseSection" style="display: none;">
                 <div class="section-title">Log Purchase</div>
@@ -5170,6 +5234,37 @@
                 <div class="ai-advice-section" style="margin-top: 16px;">
                     <button class="ai-advice-btn" onclick="askPurchaseAdviceFromLogPurchase()">🤖 Ask AI if this is a
                         good purchase</button>
+                </div>
+            </div>
+
+            <!-- Budgets Tab -->
+            <div class="section" id="budgetsSection" style="display: none;">
+                <div class="section-title">Budgets</div>
+
+                <!-- Hangout Budget -->
+                <div class="balance-card hangout">
+                    <div class="card-header">
+                        <div class="card-title">🎮 Hangout Budget</div>
+                        <button onclick="editBudget('hangout')" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 6px 12px; color: white; font-size: 12px; cursor: pointer;">Edit</button>
+                    </div>
+                    <div class="card-amount" id="budgetsHangoutBalance">0 ⃁</div>
+                    <div class="card-limit" id="budgetsHangoutLimit">Monthly: 0 ⃁</div>
+                    <div style="background: rgba(255,255,255,0.1); border-radius: 8px; height: 12px; margin: 12px 0; overflow: hidden;">
+                        <div id="budgetsHangoutBar" style="height: 100%; background: linear-gradient(90deg, #a855f7, #8b5cf6); width: 0%;"></div>
+                    </div>
+                    <div class="card-limit" id="budgetsHangoutSpent">Spent: 0 ⃁</div>
+                    <div class="card-limit" id="budgetsHangoutWeek" style="color: var(--accent-1, #00f5d4);">This week: 0 ⃁ remaining</div>
+                </div>
+
+                <!-- Savings Info -->
+                <div class="balance-card savings">
+                    <div class="card-header">
+                        <div class="card-title">💰 Savings</div>
+                    </div>
+                    <div class="card-amount" id="budgetsSavingsBalance">0 ⃁</div>
+                    <div class="card-limit" id="budgetsSavingsCurrent">Current balance</div>
+                    <div class="card-limit" id="budgetsSavingsProjected" style="color: var(--accent-1, #00f5d4); margin-top: 8px;">Projected in 2 months: 0 ⃁</div>
+                    <div class="card-limit" id="budgetsSavingsMonth" style="font-size: 12px; color: rgba(255,255,255,0.6); margin-top: 4px;">Monthly savings: 0 ⃁</div>
                 </div>
             </div>
 
@@ -5332,10 +5427,10 @@
             </div>
 
             <div class="section" id="bugReportSection" style="display: none;">
-                <div class="section-title">🐛 Report a Bug</div>
+                <div class="section-title">🐛 Bug Reports</div>
                 <div id="bugReportForm">
                     <p style="color: rgba(255,255,255,0.6); font-size: 14px; margin-bottom: 20px;">
-                        Found something broken? Let Zezo know so he can fix it.
+                        Found something broken? Report it here to help improve the app.
                     </p>
                     <div class="form-group">
                         <label class="form-label">Bug Title</label>
@@ -5346,6 +5441,15 @@
                         <textarea class="form-input" id="bugDescription" rows="5" placeholder="Describe what happened, what you expected, and any steps to reproduce..."></textarea>
                     </div>
                     <div class="form-group">
+                        <label class="form-label">Type</label>
+                        <select class="form-select" id="bugType">
+                            <option value="bug">Bug - Something is broken</option>
+                            <option value="feature">Feature Request - New functionality</option>
+                            <option value="improvement">Improvement - Make something better</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <label class="form-label">Severity</label>
                         <select class="form-select" id="bugSeverity">
                             <option value="low">Low - Minor annoyance</option>
@@ -5353,7 +5457,7 @@
                             <option value="high">High - Critical issue</option>
                         </select>
                     </div>
-                    <button class="modal-btn confirm" style="width: 100%; margin-top: 10px;" onclick="submitBugReport()">📤 Send Report to Zezo</button>
+                    <button class="modal-btn confirm" style="width: 100%; margin-top: 10px;" onclick="submitBugReport()">📤 Send Bug Report</button>
                 </div>
                 <div id="bugReportOutput" style="margin-top: 20px; display: none;">
                     <label class="form-label">Your Report:</label>
@@ -5364,10 +5468,14 @@
                     <div class="section-title" style="margin-bottom: 12px;">📬 Bug Reports Inbox</div>
                     <div id="bugReportsList" style="max-height: 400px; overflow-y: auto;"></div>
                 </div>
+                <div id="bugReportMyReports" style="margin-top: 20px; display: none;">
+                    <div class="section-title" style="margin-bottom: 12px;">📝 My Reports</div>
+                    <div id="bugReportsMyList" style="max-height: 400px; overflow-y: auto;"></div>
+                </div>
             </div>
 
             <div class="section" id="goalsSection" style="display: none;">
-                <div class="section-title">🎯 Current Goals</div>
+                <div class="section-title">🎯 Goals</div>
                 <div class="gt-info" id="goalsTabInfo"></div>
                 <button class="modal-btn confirm gt-new" onclick="goalNew()">＋ New goal</button>
                 <div class="goals-grid" id="goalsMine"></div>
@@ -5377,6 +5485,9 @@
                     <button class="modal-btn cancel" onclick="goalOpenScanner()">📷 Join</button>
                 </div>
                 <div class="goals-grid" id="goalsShared"></div>
+                <div id="goalsEmpty" style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px; display: none;">
+                    No goals yet. Create your first goal to start saving!
+                </div>
             </div>
 
             <div class="section" id="usersSection" style="display: none;">
@@ -5889,6 +6000,95 @@
         </div>
     </div>
 
+    <!-- New Transaction Modal -->
+    <div class="modal" id="newTransactionModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Add Transaction</div>
+                <button class="close-btn" onclick="closeModal('newTransactionModal')">&times;</button>
+            </div>
+
+            <!-- Expense/Income Toggle -->
+            <div class="form-group">
+                <label class="form-label">Transaction Type</label>
+                <div style="display: flex; gap: 12px;">
+                    <button type="button" id="transactionTypeExpense" class="type-toggle-btn active" onclick="setTransactionType('expense')">
+                        <span style="font-size: 20px;">📤</span>
+                        <span>Expense</span>
+                    </button>
+                    <button type="button" id="transactionTypeIncome" class="type-toggle-btn" onclick="setTransactionType('income')">
+                        <span style="font-size: 20px;">📥</span>
+                        <span>Income</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Title -->
+            <div class="form-group">
+                <label class="form-label">Title</label>
+                <input type="text" class="form-input" id="newTransactionTitle" placeholder="e.g., Lunch, Game">
+            </div>
+
+            <!-- Amount -->
+            <div class="form-group">
+                <label class="form-label">Amount (⃁)</label>
+                <input type="number" class="form-input" id="newTransactionAmount" step="any" placeholder="0.00">
+            </div>
+
+            <!-- Date -->
+            <div class="form-group">
+                <label class="form-label">Date</label>
+                <input type="date" class="form-input" id="newTransactionDate">
+            </div>
+
+            <!-- Category -->
+            <div class="form-group">
+                <label class="form-label">Category</label>
+                <select class="form-select" id="newTransactionCategory">
+                    <option value="hangout">🎮 Hangout</option>
+                    <option value="savings">💰 Savings</option>
+                </select>
+            </div>
+
+            <!-- Type -->
+            <div class="form-group">
+                <label class="form-label">Type</label>
+                <select class="form-select" id="newTransactionType">
+                    <option value="food">🍔 Food</option>
+                    <option value="snack">🍿 Snack</option>
+                    <option value="drink">🥤 Drink</option>
+                    <option value="transport">🚗 Transport</option>
+                    <option value="entertainment">🎮 Entertainment</option>
+                    <option value="other">📦 Other</option>
+                </select>
+            </div>
+
+            <div class="modal-actions">
+                <button class="modal-btn cancel" onclick="closeModal('newTransactionModal')">Cancel</button>
+                <button class="modal-btn confirm" onclick="confirmNewTransaction()">Add Transaction</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Budget Edit Modal -->
+    <div class="modal" id="budgetEditModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Edit Budget</div>
+                <button class="close-btn" onclick="closeModal('budgetEditModal')">&times;</button>
+            </div>
+            <input type="hidden" id="budgetEditType">
+            <div class="form-group">
+                <label class="form-label">Monthly Budget (⃁)</label>
+                <input type="number" class="form-input" id="budgetEditAmount" step="any" placeholder="0.00">
+            </div>
+            <div class="modal-actions">
+                <button class="modal-btn cancel" onclick="closeModal('budgetEditModal')">Cancel</button>
+                <button class="modal-btn confirm" onclick="confirmBudgetEdit()">Save</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Rebirth (Prestige) Modal -->
     <div class="modal" id="rebirthModal">
         <div class="modal-content">
@@ -6003,29 +6203,44 @@
                 <button type="button" class="modal-btn confirm sw-next" onclick="setupNext()">Next</button>
             </section>
 
-            <!-- 3. Split -->
-            <section class="sw-step" data-step="3">
-                <div class="sw-title">Split</div>
-                <div class="sw-sub">Choose how each allowance is divided. <span id="swIncomeEcho"></span></div>
-                <div class="sw-bar" id="swBar"><i class="sw-c-h" id="swBarH"></i><i class="sw-c-s" id="swBarS"></i></div>
+            <!-- 2. Budget Mode -->
+            <section class="sw-step" data-step="2">
+                <div class="sw-title">Budget Mode</div>
+                <div class="sw-sub">Choose your saving style. <span id="swIncomeEcho"></span></div>
+                <div class="sw-choices">
+                    <button type="button" class="sw-choice" data-mode="saving" onclick="selectBudgetMode('saving')">
+                        <span class="sw-ico">💰</span>
+                        <b>Saving</b>
+                        <small>70% savings, 30% hangout</small>
+                    </button>
+                    <button type="button" class="sw-choice" data-mode="balanced" onclick="selectBudgetMode('balanced')">
+                        <span class="sw-ico">⚖️</span>
+                        <b>Balanced</b>
+                        <small>50% savings, 50% hangout</small>
+                    </button>
+                    <button type="button" class="sw-choice" data-mode="flexible" onclick="selectBudgetMode('flexible')">
+                        <span class="sw-ico">🎮</span>
+                        <b>Flexible</b>
+                        <small>30% savings, 70% hangout</small>
+                    </button>
+                </div>
+                <button type="button" class="modal-btn confirm sw-next" onclick="setupNext()">Next</button>
+            </section>
 
-                <div class="slider-container">
-                    <div class="slider-label">
-                        <span><span class="sw-dot sw-c-h"></span>Hang</span>
-                        <span id="swHangText">30%</span>
-                    </div>
-                    <input type="range" class="slider" id="swHangSlider" min="0" max="100" step="1" value="50"
-                        oninput="swSplitInput('hang')">
+            <!-- 3. Hangout Amount -->
+            <section class="sw-step" data-step="3">
+                <div class="sw-title">Hangout Budget</div>
+                <div class="sw-sub">How much do you want for hangout each month? The rest goes to savings.</div>
+                <div class="sw-income">
+                    <input type="number" id="swHangoutAmount" inputmode="numeric" min="0" placeholder="Type here"
+                        oninput="updateSavingsPreview()"
+                        onkeydown="if(event.key==='Enter'){swFinish();}">
+                    <span>⃁</span>
                 </div>
-                <div class="slider-container">
-                    <div class="slider-label">
-                        <span><span class="sw-dot sw-c-s"></span>Save</span>
-                        <span id="swSaveText">30%</span>
-                    </div>
-                    <input type="range" class="slider" id="swSaveSlider" min="0" max="100" step="1" value="38"
-                        oninput="swSplitInput('save')">
+                <div class="sw-remainder">
+                    <span>Savings: <strong id="swSavingsPreview">0 ⃁</strong></span>
                 </div>
-                <div class="sw-note" id="swNote"></div>
+                <div class="sw-note" id="swBudgetNote"></div>
                 <button type="button" class="modal-btn confirm sw-next" id="swFinishBtn" onclick="swFinish()">Finish setup</button>
             </section>
         </div>
@@ -6095,7 +6310,7 @@
 
             <!-- Admin Panel (Zezo only) — first thing in Settings so it is easy to find -->
             <div class="form-group" id="adminPanelSettingsSection"
-                style="display:none; margin-bottom: 20px; padding: 14px; border: 2px solid #ff6b6b; border-radius: 16px; background: rgba(255,107,107,0.08);">
+                style="display:none; margin-bottom: 20px; padding: 14px; border: 2px solid #ff6b6b; border-radius: 8px; background: rgba(255,107,107,0.08);">
                 <label class="form-label" style="color:#ff6b6b;">🛠️ Admin Panel (Zezo only)</label>
                 <small style="color: rgba(255,255,255,0.6); display:block; margin: 4px 0 10px;">Send Discord messages
                     to users, override reminders and see when the next one goes out.</small>
@@ -11838,6 +12053,11 @@ Use the conversation history provided to you to remember what's already been sai
 
         };
 
+        let monthlyBudgets = {
+            hangout: 0,
+            savings: 0
+        };
+
         let history = [];
         let historyKeys = []; // Store Firebase keys for editing/deleting
         let goals = [];
@@ -12310,7 +12530,8 @@ Use the conversation history provided to you to remember what's already been sai
             const savedUsername = localStorage.getItem('moneyManagerUsername');
             if (savedUsername) {
                 currentUser = { username: savedUsername };
-                document.getElementById('userEmail').textContent = savedUsername;
+                const welcomeEl = document.getElementById('welcomeUsername');
+                if (welcomeEl) welcomeEl.textContent = savedUsername;
                 document.getElementById('authSection').classList.remove('active');
                 document.getElementById('appContent').classList.add('active');
                 loadUserData();
@@ -12434,6 +12655,9 @@ Use the conversation history provided to you to remember what's already been sai
                     }
                     updateUIForPreferences();
                     maybeShowSetupWizard();
+                    // Update overview now that preferences are loaded
+                    updateOverviewTab();
+                    updateBudgetsTab();
                 } else {
                     // Use default preferences
                     if (userPreferences.minimumSavings === undefined) {
@@ -12460,6 +12684,20 @@ Use the conversation history provided to you to remember what's already been sai
                     }
                     updateUIForPreferences();
                     maybeShowSetupWizard();
+                    // Update overview now that preferences are loaded
+                    updateOverviewTab();
+                    updateBudgetsTab();
+                }
+            });
+
+            // Also update when preferences change in real-time
+            onValue(prefsRef, (snapshot) => {
+                if (snapshot.exists()) {
+                    userPreferences = snapshot.val();
+                    updateUIForPreferences();
+                    maybeShowSetupWizard();
+                    updateOverviewTab();
+                    updateBudgetsTab();
                 }
             });
 
@@ -12469,11 +12707,27 @@ Use the conversation history provided to you to remember what's already been sai
                     balances = snapshot.val();
                     if (clampBalances()) saveBalances(); // fixes any negative amounts already saved
                     updateUI();
+                    // Always update overview - preferences will be loaded by now or soon
+                    updateOverviewTab();
+                    updateBudgetsTab();
                     cacheUserDataLocally(username);
                 } else {
                     // Initialize with default values
                     set(balancesRef, balances);
                 }
+            });
+
+            // Monthly budgets listener
+            const budgetsRef = ref(database, `users/${username}/monthlyBudgets`);
+            onValue(budgetsRef, (snapshot) => {
+                if (snapshot.exists()) {
+                    monthlyBudgets = snapshot.val();
+                } else {
+                    monthlyBudgets = { hangout: 0, savings: 0 };
+                }
+                // Always update - preferences will be loaded by now or soon
+                updateOverviewTab();
+                updateBudgetsTab();
             });
 
             const historyRef = ref(database, `users/${username}/history`);
@@ -12484,39 +12738,20 @@ Use the conversation history provided to you to remember what's already been sai
                     const pendDel = getPendingDeletes(username);
                     const hKeys = Object.keys(historyData).filter(k => !pendDel.includes(k));
 
-                    // Filter to last 2 months only for main view
-                    const twoMonthsAgo = new Date();
-                    twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
-                    const cutoffTime = twoMonthsAgo.getTime();
+                    // Use ALL transactions for the new UI (no filtering)
+                    history = hKeys.map(k => historyData[k]).reverse();
+                    historyKeys = hKeys.slice().reverse();
 
-                    // Separate recent and old transactions
-                    const recentKeys = [];
-                    const oldKeys = [];
-                    const recentHistory = [];
-                    const oldHistory = [];
-
-                    hKeys.forEach(k => {
-                        const item = historyData[k];
-                        const itemDate = new Date(item.date).getTime();
-                        if (itemDate >= cutoffTime) {
-                            recentKeys.push(k);
-                            recentHistory.push(item);
-                        } else {
-                            oldKeys.push(k);
-                            oldHistory.push(item);
-                        }
-                    });
-
-                    // Use only recent transactions for main view
-                    history = recentHistory.reverse();
-                    historyKeys = recentKeys.slice().reverse();
-
-                    // Store old transactions separately for Users section
-                    window.hiddenHistory = oldHistory;
-                    window.hiddenHistoryKeys = oldKeys;
+                    // Store all transactions for Users section
+                    window.hiddenHistory = [];
+                    window.hiddenHistoryKeys = [];
 
                     updateTransactionsList();
                     updateCharts();
+                    // Always update overview - preferences will be loaded by now or soon
+                    updateOverviewTab();
+                    updateActionsTab();
+                    updateBudgetsTab();
                     checkMonthlyReportNotification();
                     maybeShowMonthlyRecap();
                     setTimeout(backfillPurchaseTags, 1500);
@@ -12527,6 +12762,10 @@ Use the conversation history provided to you to remember what's already been sai
                     window.hiddenHistoryKeys = [];
                     updateTransactionsList();
                     updateCharts();
+                    // Always update overview - preferences will be loaded by now or soon
+                    updateOverviewTab();
+                    updateActionsTab();
+                    updateBudgetsTab();
                 }
                 cacheUserDataLocally(username);
             });
@@ -12541,10 +12780,12 @@ Use the conversation history provided to you to remember what's already been sai
                     goals = Object.values(goalsData);
                     goalKeys = Object.keys(goalsData);
                     updateGoalsList();
+                    updateGoalsTab();
                 } else {
                     goals = [];
                     goalKeys = [];
                     updateGoalsList();
+                    updateGoalsTab();
                 }
                 cacheUserDataLocally(username);
 
@@ -12689,7 +12930,7 @@ Use the conversation history provided to you to remember what's already been sai
             el.id = 'smsManualModal';
             el.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
             el.innerHTML = `
-                <div style="width:100%;max-width:380px;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.5);">
+                <div style="width:100%;max-width:380px;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius: 10px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.5);">
                     <div style="font-size:18px;font-weight:700;">📩 Add a message</div>
                     <div style="font-size:13px;opacity:.65;margin:6px 0 10px;">Paste the UrPay text. The app reads the amount, then asks if it is income or an expense.</div>
                     <textarea id="smsManualText" rows="6" placeholder="credit via wallet&#10;from: someone&#10;Amount: 50 SAR&#10;Date: 12-10-2026-9:27"
@@ -12733,7 +12974,7 @@ Use the conversation history provided to you to remember what's already been sai
             el.id = 'smsPopup';
             el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
             el.innerHTML = `
-                <div style="width:100%;max-width:380px;max-height:92vh;overflow-y:auto;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center;">
+                <div style="width:100%;max-width:380px;max-height:92vh;overflow-y:auto;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius: 10px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center;">
                     <div style="font-size:34px;">💳</div>
                     <div style="font-size:13px;opacity:.7;margin-top:2px;">New UrPay message${smsQueue.length > 1 ? ` · ${smsQueue.length - 1} more waiting` : ''}</div>
                     ${smsAmountInput(item)}
@@ -12755,7 +12996,7 @@ Use the conversation history provided to you to remember what's already been sai
             el.id = 'smsPopup';
             el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
             el.innerHTML = `
-                <div style="width:100%;max-width:380px;max-height:92vh;overflow-y:auto;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center;">
+                <div style="width:100%;max-width:380px;max-height:92vh;overflow-y:auto;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius: 10px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center;">
                     <button onclick="smsSetMode('${item.id}',null)" style="display:block;margin:0 0 6px;padding:4px 2px;border:none;background:transparent;color:rgba(255,255,255,.6);font-size:13px;cursor:pointer;text-align:left;">← Back</button>
                     <div style="font-size:34px;">💵</div>
                     <div style="font-size:13px;opacity:.7;margin-top:2px;">Money added to your card${smsQueue.length > 1 ? ` · ${smsQueue.length - 1} more waiting` : ''}</div>
@@ -12819,7 +13060,7 @@ Use the conversation history provided to you to remember what's already been sai
             const btn = (bucket, label, bg) => `<button onclick="smsPick('${item.id}','${bucket}')" style="width:100%;padding:14px;margin-top:10px;border:none;border-radius:14px;font-size:16px;font-weight:700;color:#fff;background:${bg};cursor:pointer;">${label} <span style="opacity:.8;font-weight:500;">(${r2(balances[bucket])} ⃁)</span></button>`;
             const chip = (t, label) => {
                 const on = draft.tag === t;
-                return `<button data-smstag="${esc(t)}" onclick="smsSetTag('${item.id}','${esc(t)}')" style="padding:7px 11px;border-radius:999px;font-size:13px;color:#fff;cursor:pointer;border:1px solid ${on ? '#2ed573' : 'rgba(255,255,255,.18)'};background:${on ? 'rgba(46,213,115,.25)' : 'rgba(255,255,255,.08)'};">${label}</button>`;
+                return `<button data-smstag="${esc(t)}" onclick="smsSetTag('${item.id}','${esc(t)}')" style="padding:7px 11px;border-radius: 10px;font-size:13px;color:#fff;cursor:pointer;border:1px solid ${on ? '#2ed573' : 'rgba(255,255,255,.18)'};background:${on ? 'rgba(46,213,115,.25)' : 'rgba(255,255,255,.08)'};">${label}</button>`;
             };
             const tagChips = (userHasAI() ? chip('auto', '✨ Auto') : '') + Object.entries(PURCHASE_TAGS).map(([t, e]) => chip(t, `${e} ${t}`)).join('');
 
@@ -12827,7 +13068,7 @@ Use the conversation history provided to you to remember what's already been sai
             el.id = 'smsPopup';
             el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
             el.innerHTML = `
-                <div style="width:100%;max-width:380px;max-height:92vh;overflow-y:auto;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center;">
+                <div style="width:100%;max-width:380px;max-height:92vh;overflow-y:auto;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius: 10px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center;">
                     <button onclick="smsSetMode('${item.id}',null)" style="display:block;margin:0 0 6px;padding:4px 2px;border:none;background:transparent;color:rgba(255,255,255,.6);font-size:13px;cursor:pointer;text-align:left;">← Back</button>
                     <div style="font-size:34px;">💳</div>
                     <div style="font-size:13px;opacity:.7;margin-top:2px;">New UrPay purchase${smsQueue.length > 1 ? ` · ${smsQueue.length - 1} more waiting` : ''}</div>
@@ -12907,9 +13148,17 @@ Use the conversation history provided to you to remember what's already been sai
                 if (currentUser) set(ref(database, `users/${currentUser.username}/preferences/enablePlaystation`), false).catch(() => { });
             }
             const total = r2(balances.hangout + balances.savings);
-            document.getElementById('totalBalance').textContent = `${total} ⃁`;
-            document.getElementById('hangoutBalance').textContent = `${r2(balances.hangout)} ⃁`;
-            document.getElementById('savingsBalance').textContent = `${r2(balances.savings)} ⃁`;
+            const totalBalanceEl = document.getElementById('totalBalance');
+            if (totalBalanceEl) totalBalanceEl.textContent = `${total} ⃁`;
+            const hangoutBalanceEl = document.getElementById('hangoutBalance');
+            if (hangoutBalanceEl) hangoutBalanceEl.textContent = `${r2(balances.hangout)} ⃁`;
+            const savingsBalanceEl = document.getElementById('savingsBalance');
+            if (savingsBalanceEl) savingsBalanceEl.textContent = `${r2(balances.savings)} ⃁`;
+
+            // Update new tabs
+            updateOverviewTab();
+            updateActionsTab();
+            updateBudgetsTab();
 
             // Calculate lifetime savings (all-time total saved)
             const lifetimeSavings = history.reduce((total, item) => {
@@ -12931,10 +13180,12 @@ Use the conversation history provided to you to remember what's already been sai
 
             // Check Hangout limit
             const hangoutLimit = document.getElementById('hangoutLimit');
-            if (balances.hangout > userPreferences.hangoutLimit) {
-                hangoutLimit.innerHTML = `<span class="limit-warning">⚠️ Over limit! ${r2(balances.hangout - userPreferences.hangoutLimit)} ⃁ should move to Savings</span>`;
-            } else {
-                hangoutLimit.textContent = `Limit: ${userPreferences.hangoutLimit} ⃁ (${r2(userPreferences.hangoutLimit - balances.hangout)} ⃁ remaining)`;
+            if (hangoutLimit) {
+                if (balances.hangout > userPreferences.hangoutLimit) {
+                    hangoutLimit.innerHTML = `<span class="limit-warning">⚠️ Over limit! ${r2(balances.hangout - userPreferences.hangoutLimit)} ⃁ should move to Savings</span>`;
+                } else {
+                    hangoutLimit.textContent = `Limit: ${userPreferences.hangoutLimit} ⃁ (${r2(userPreferences.hangoutLimit - balances.hangout)} ⃁ remaining)`;
+                }
             }
 
             // Check Savings minimum for Asser
@@ -12942,14 +13193,16 @@ Use the conversation history provided to you to remember what's already been sai
             const minimumSavings = userPreferences.minimumSavings || 0;
             const lifetimeSavingsDisplay = lifetimeSavings > 0 ? ` | Lifetime: ${r2(lifetimeSavings)} ⃁` : '';
 
-            if (minimumSavings > 0) {
-                if (balances.savings < minimumSavings) {
-                    savingsLimit.innerHTML = `<span class="limit-warning">⚠️ Below minimum! ${r2(minimumSavings - balances.savings)} ⃁ below required ${minimumSavings} ⃁${lifetimeSavingsDisplay}</span>`;
+            if (savingsLimit) {
+                if (minimumSavings > 0) {
+                    if (balances.savings < minimumSavings) {
+                        savingsLimit.innerHTML = `<span class="limit-warning">⚠️ Below minimum! ${r2(minimumSavings - balances.savings)} ⃁ below required ${minimumSavings} ⃁${lifetimeSavingsDisplay}</span>`;
+                    } else {
+                        savingsLimit.textContent = `Min: ${minimumSavings} ⃁ (${r2(balances.savings - minimumSavings)} ⃁ available)${lifetimeSavingsDisplay}`;
+                    }
                 } else {
-                    savingsLimit.textContent = `Min: ${minimumSavings} ⃁ (${r2(balances.savings - minimumSavings)} ⃁ available)${lifetimeSavingsDisplay}`;
+                    savingsLimit.textContent = `Flexible savings${lifetimeSavingsDisplay}`;
                 }
-            } else {
-                savingsLimit.textContent = `Flexible savings${lifetimeSavingsDisplay}`;
             }
 
             // Allowance timing is shared by everyone (Week counter + Allowance day pop-up),
@@ -12958,12 +13211,14 @@ Use the conversation history provided to you to remember what's already been sai
             if (countdownElement) countdownElement.style.display = 'none';
 
             // Update edit modal with current values
-            document.getElementById('editHangout').placeholder = r2(balances.hangout);
-            document.getElementById('editSavings').placeholder = r2(balances.savings);
-
+            const editHangout = document.getElementById('editHangout');
+            const editSavings = document.getElementById('editSavings');
+            if (editHangout) editHangout.placeholder = r2(balances.hangout);
+            if (editSavings) editSavings.placeholder = r2(balances.savings);
 
             // Savings goal ring (and goal-reached celebration)
-            updateSavingsGoalWidget(true);
+            const savingsRing = document.getElementById('savingsRing');
+            if (savingsRing) updateSavingsGoalWidget(true);
         }
 
         // Transaction filter state
@@ -13027,7 +13282,9 @@ Use the conversation history provided to you to remember what's already been sai
             const searchInput = document.getElementById('transactionSearchInput');
             const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
 
-            let items = history.map((item, index) => ({ item, index }));
+            // Use history for all tabs
+            const dataSource = history || [];
+            let items = dataSource.map((item, index) => ({ item, index }));
 
             // Apply category filter
             if (currentFilterCategory !== 'all') {
@@ -13046,7 +13303,7 @@ Use the conversation history provided to you to remember what's already been sai
             // Apply tag filter
             if (currentFilterTag !== 'all') {
                 items = items.filter(({ item }) => {
-                    const tag = item.tags && item.tags.tag ? item.tags.tag : null;
+                    const tag = item.tags && item.tags.tag ? item.tags.tag : (item.tag || null);
                     return tag === currentFilterTag;
                 });
             }
@@ -13060,7 +13317,7 @@ Use the conversation history provided to you to remember what's already been sai
                 const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
                 items = items.filter(({ item }) => {
-                    const itemDate = new Date(item.date);
+                    const itemDate = new Date(item.date || item.timestamp);
                     if (currentFilterDate === 'today') {
                         return itemDate >= today;
                     } else if (currentFilterDate === 'week') {
@@ -13075,12 +13332,14 @@ Use the conversation history provided to you to remember what's already been sai
             // Apply search filter
             if (query) {
                 items = items.filter(({ item }) => {
-                    const dateObj = new Date(item.date);
+                    const dateObj = new Date(item.date || item.timestamp);
                     const haystack = [
                         item.type,
                         item.notes,
                         item.emoji,
                         item.category,
+                        item.title,
+                        item.tag,
                         item.date,
                         dateObj.toLocaleDateString(),
                         dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
@@ -13106,7 +13365,7 @@ Use the conversation history provided to you to remember what's already been sai
 
             const grouped = {};
             items.forEach(({ item, index }) => {
-                const date = new Date(item.date);
+                const date = new Date(item.date || item.timestamp);
                 date.setHours(0, 0, 0, 0);
 
                 let dateLabel;
@@ -13129,22 +13388,18 @@ Use the conversation history provided to you to remember what's already been sai
             Object.keys(grouped).forEach(dateLabel => {
                 html += `<div class="transaction-date-header">${dateLabel}</div>`;
                 grouped[dateLabel].forEach(({ item, index }) => {
+                    const isPositive = item.amount >= 0;
+                    const emoji = item.emoji || (isPositive ? '💰' : '🛒');
+                    const dateObj = new Date(item.date || item.timestamp);
+                    const timeStr = dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
                     html += `
-                        <div class="history-item liquid-glass">
-                            <div class="history-info">
-                                <div class="history-icon">${item.emoji || '💳'}</div>
-                                <div class="history-details">
-                                    <div class="history-type">${historyTypeLabel(item)}</div>
-                                    <div class="history-sub">${item.notes || item.category || 'Transaction'}</div>
-                                </div>
+                        <div class="history-item liquid-glass" style="cursor: pointer;" onclick="editTransactionByKey('${item.key || historyKeys[index] || index}')">
+                            <div class="history-icon">${emoji}</div>
+                            <div class="history-details">
+                                <div class="history-type">${item.title || historyTypeLabel(item)}</div>
+                                <div class="history-sub">${item.category || ''} ${item.tag || item.tags?.tag ? '• ' + (item.tag || item.tags.tag) : ''} • ${timeStr}</div>
                             </div>
-                            <div class="history-amount ${item.amount >= 0 ? 'positive' : 'negative'}">
-                                ${item.amount >= 0 ? '+' : ''}${item.amount} ⃁
-                            </div>
-                            <div class="history-actions">
-                                <button class="history-action-btn edit" onclick="openEditTransaction(${index})">✏️</button>
-                                <button class="history-action-btn delete" ${incomeUndoBlockReason(index) ? 'style="opacity:.35" title="Only the latest income can be undone"' : ''} onclick="openDeleteModal(${index})">🗑️</button>
-                            </div>
+                            <div class="history-amount ${isPositive ? 'positive' : 'negative'}">${isPositive ? '+' : ''}${r2(item.amount)} ⃁</div>
                         </div>
                     `;
                 });
@@ -14947,13 +15202,30 @@ Use the conversation history provided to you to remember what's already been sai
         window.switchTab = function (tab) {
             // Update bottom navigation
             document.querySelectorAll('.bottom-nav-item').forEach(item => item.classList.remove('active'));
-            document.getElementById(`nav-${tab}`).classList.add('active');
+            const navItem = document.getElementById(`nav-${tab}`);
+            if (navItem) navItem.classList.add('active');
 
-            document.getElementById('homeSection').style.display = tab === 'home' ? 'block' : 'none';
-            document.getElementById('logPurchaseSection').style.display = tab === 'logPurchase' ? 'block' : 'none';
-            document.getElementById('transactionsSection').style.display = tab === 'transactions' ? 'block' : 'none';
-            document.getElementById('chartsSection').style.display = tab === 'charts' ? 'block' : 'none';
-            document.getElementById('aiSection').style.display = tab === 'ai' ? 'block' : 'none';
+            // New tabs
+            const overviewSectionEl = document.getElementById('overviewSection');
+            if (overviewSectionEl) overviewSectionEl.style.display = tab === 'overview' ? 'block' : 'none';
+            const actionsSectionEl = document.getElementById('actionsSection');
+            if (actionsSectionEl) actionsSectionEl.style.display = tab === 'actions' ? 'block' : 'none';
+            const budgetsSectionEl = document.getElementById('budgetsSection');
+            if (budgetsSectionEl) budgetsSectionEl.style.display = tab === 'budgets' ? 'block' : 'none';
+            const goalsTabNewEl = document.getElementById('goalsTabNew');
+            if (goalsTabNewEl) goalsTabNewEl.style.display = tab === 'goals' ? 'block' : 'none';
+
+            // Old tabs (kept for compatibility)
+            const homeSectionEl = document.getElementById('homeSection');
+            if (homeSectionEl) homeSectionEl.style.display = tab === 'home' ? 'block' : 'none';
+            const logPurchaseSectionEl = document.getElementById('logPurchaseSection');
+            if (logPurchaseSectionEl) logPurchaseSectionEl.style.display = tab === 'logPurchase' ? 'block' : 'none';
+            const transactionsSectionEl = document.getElementById('transactionsSection');
+            if (transactionsSectionEl) transactionsSectionEl.style.display = tab === 'transactions' ? 'block' : 'none';
+            const chartsSectionEl = document.getElementById('chartsSection');
+            if (chartsSectionEl) chartsSectionEl.style.display = tab === 'charts' ? 'block' : 'none';
+            const aiSectionEl = document.getElementById('aiSection');
+            if (aiSectionEl) aiSectionEl.style.display = tab === 'ai' ? 'block' : 'none';
             const usersSectionEl = document.getElementById('usersSection');
             if (usersSectionEl) usersSectionEl.style.display = tab === 'users' ? 'block' : 'none';
             const goalsSectionEl = document.getElementById('goalsSection');
@@ -14971,9 +15243,17 @@ Use the conversation history provided to you to remember what's already been sai
                 const isZezo = currentUser && currentUser.username.toLowerCase() === 'zezo';
                 const form = document.getElementById('bugReportForm');
                 const inbox = document.getElementById('bugReportInbox');
+                const myReports = document.getElementById('bugReportMyReports');
+                
                 if (form) form.style.display = isZezo ? 'none' : 'block';
                 if (inbox) inbox.style.display = isZezo ? 'block' : 'none';
-                if (isZezo) loadBugReports();
+                if (myReports) myReports.style.display = isZezo ? 'none' : 'block';
+                
+                if (isZezo) {
+                    loadBugReports();
+                } else {
+                    loadMyBugReports();
+                }
             }
             if (tab === 'rewards') renderRewards();
             if (tab === 'goals') renderGoalsTab();
@@ -14989,6 +15269,17 @@ Use the conversation history provided to you to remember what's already been sai
             if (tab === 'logPurchase') {
                 initLogPurchaseTab();
             }
+            // New tabs
+            if (tab === 'overview') {
+                updateOverviewTab();
+                autoGenerateOverviewAI();
+            }
+            if (tab === 'actions') {
+                updateActionsTab();
+            }
+            if (tab === 'budgets') {
+                updateBudgetsTab();
+            }
             if (tab === 'missions') {
                 renderMissions();
                 renderMissionPoints();
@@ -15001,6 +15292,7 @@ Use the conversation history provided to you to remember what's already been sai
             const title = document.getElementById('bugTitle').value.trim();
             const description = document.getElementById('bugDescription').value.trim();
             const severity = document.getElementById('bugSeverity').value;
+            const type = document.getElementById('bugType').value;
 
             if (!title || !description) {
                 showNotification('Please fill in both title and description', true);
@@ -15015,6 +15307,7 @@ Use the conversation history provided to you to remember what's already been sai
                 title,
                 description,
                 severity,
+                type,
                 user,
                 timestamp,
                 status: 'new'
@@ -15024,7 +15317,7 @@ Use the conversation history provided to you to remember what's already been sai
             try {
                 const bugReportsRef = ref(database, 'bugReports');
                 await push(bugReportsRef, report);
-                showNotification('✅ Bug report sent to Zezo!');
+                showNotification('✅ Report sent successfully!');
 
                 // Clear form
                 document.getElementById('bugTitle').value = '';
@@ -15076,7 +15369,9 @@ Use the conversation history provided to you to remember what's already been sai
                             <div style="font-size: 11px; color: rgba(255,255,255,0.5);">${new Date(report.timestamp).toLocaleDateString()}</div>
                         </div>
                         <div style="font-size: 12px; color: rgba(255,255,255,0.6); margin-bottom: 8px;">
-                            <span style="color: var(--accent-1, #00f5d4);">${report.user}</span> • ${report.severity.toUpperCase()}
+                            <span style="color: var(--accent-1, #00f5d4);">From: ${report.user}</span> • 
+                            <span style="color: rgba(255,255,255,0.7);">${report.type?.toUpperCase() || 'BUG'}</span> • 
+                            <span style="color: ${report.severity === 'high' ? '#ff6b6b' : report.severity === 'medium' ? '#ffd93d' : '#2ed573'}">${report.severity.toUpperCase()}</span>
                         </div>
                         <div style="font-size: 13px; color: rgba(255,255,255,0.8); line-height: 1.5; margin-bottom: 12px;">${report.description}</div>
                         <div style="display: flex; gap: 8px;">
@@ -15088,9 +15383,68 @@ Use the conversation history provided to you to remember what's already been sai
             });
         }
 
+        // Load my bug reports for non-Zezo users
+        function loadMyBugReports() {
+            if (!currentUser || currentUser.username.toLowerCase() === 'zezo') return;
+
+            const bugReportsRef = ref(database, 'bugReports');
+            onValue(bugReportsRef, (snapshot) => {
+                const reportsList = document.getElementById('bugReportsMyList');
+                const myReports = document.getElementById('bugReportMyReports');
+
+                if (!reportsList || !myReports) return;
+
+                myReports.style.display = 'block';
+
+                if (!snapshot.exists()) {
+                    reportsList.innerHTML = '<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">No reports yet</div>';
+                    return;
+                }
+
+                const reports = Object.entries(snapshot.val())
+                    .map(([id, report]) => ({ id, ...report }))
+                    .filter(report => report.user === currentUser.username)
+                    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+                if (reports.length === 0) {
+                    reportsList.innerHTML = '<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">No reports yet</div>';
+                    return;
+                }
+
+                reportsList.innerHTML = reports.map(report => {
+                    const statusColor = report.status === 'resolved' ? '#2ed573' : report.status === 'pending' ? '#ffd93d' : 'rgba(255,255,255,0.5)';
+                    const statusIcon = report.status === 'resolved' ? '✅' : report.status === 'pending' ? '⏳' : '📋';
+                    
+                    return `
+                    <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 16px; margin-bottom: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px;">
+                            <div style="font-weight: 700; color: rgba(255,255,255,0.95);">${report.title}</div>
+                            <div style="font-size: 11px; color: ${statusColor};">${statusIcon} ${report.status?.toUpperCase() || 'PENDING'}</div>
+                        </div>
+                        <div style="font-size: 12px; color: rgba(255,255,255,0.6); margin-bottom: 8px;">
+                            <span style="color: rgba(255,255,255,0.7);">${report.type?.toUpperCase() || 'BUG'}</span> • 
+                            <span style="color: ${report.severity === 'high' ? '#ff6b6b' : report.severity === 'medium' ? '#ffd93d' : '#2ed573'}">${report.severity.toUpperCase()}</span>
+                        </div>
+                        <div style="font-size: 13px; color: rgba(255,255,255,0.8); line-height: 1.5; margin-bottom: 12px;">${report.description}</div>
+                        <div style="display: flex; gap: 8px;">
+                            ${report.status !== 'resolved' ? `<button class="modal-btn cancel" style="padding: 6px 12px; font-size: 12px;" onclick="markMyBugReportCompleted('${report.id}')">✅ Mark Complete</button>` : ''}
+                            <button class="modal-btn cancel" style="padding: 6px 12px; font-size: 12px;" onclick="deleteBugReport('${report.id}')">🗑️ Delete</button>
+                        </div>
+                    </div>
+                `;
+                }).join('');
+            });
+        }
+
         window.markBugReportResolved = function (id) {
             set(ref(database, `bugReports/${id}/status`), 'resolved')
                 .then(() => showNotification('Report marked as resolved'))
+                .catch(() => showNotification('Failed to update report', true));
+        };
+
+        window.markMyBugReportCompleted = function (id) {
+            set(ref(database, `bugReports/${id}/status`), 'resolved')
+                .then(() => showNotification('Report marked as complete'))
                 .catch(() => showNotification('Failed to update report', true));
         };
 
@@ -17972,6 +18326,667 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             showNotification(`Balance updated! ${difference > 0 ? '+' : ''}${difference} ⃁ recorded as Other`);
         };
 
+        // ===== New Transaction Modal =====
+        let currentTransactionType = 'expense';
+
+        window.openNewTransactionModal = function () {
+            if (!currentUser) {
+                showNotification('Please login first', true);
+                return;
+            }
+            // Reset form
+            document.getElementById('newTransactionTitle').value = '';
+            document.getElementById('newTransactionAmount').value = '';
+            document.getElementById('newTransactionDate').value = new Date().toISOString().slice(0, 10);
+            document.getElementById('newTransactionCategory').value = 'hangout';
+            document.getElementById('newTransactionType').value = 'food';
+            setTransactionType('expense');
+            document.getElementById('newTransactionModal').classList.add('active');
+        };
+
+        window.setTransactionType = function (type) {
+            currentTransactionType = type;
+            const expenseBtn = document.getElementById('transactionTypeExpense');
+            const incomeBtn = document.getElementById('transactionTypeIncome');
+            if (expenseBtn) {
+                expenseBtn.classList.toggle('active', type === 'expense');
+                expenseBtn.classList.toggle('income', false);
+            }
+            if (incomeBtn) {
+                incomeBtn.classList.toggle('active', type === 'income');
+                incomeBtn.classList.toggle('income', type === 'income');
+            }
+        };
+
+        window.confirmNewTransaction = function () {
+            if (!currentUser) {
+                showNotification('Please login first', true);
+                return;
+            }
+
+            const title = document.getElementById('newTransactionTitle').value.trim();
+            const amount = parseFloat(document.getElementById('newTransactionAmount').value);
+            const date = document.getElementById('newTransactionDate').value;
+            const category = document.getElementById('newTransactionCategory').value;
+            const type = document.getElementById('newTransactionType').value;
+
+            if (!title) {
+                showNotification('Please enter a title', true);
+                return;
+            }
+            if (isNaN(amount) || amount <= 0) {
+                showNotification('Please enter a valid amount', true);
+                return;
+            }
+            if (!date) {
+                showNotification('Please select a date', true);
+                return;
+            }
+
+            const finalAmount = currentTransactionType === 'expense' ? -amount : amount;
+
+            // Update balance
+            if (category === 'hangout') {
+                balances.hangout = r2((balances.hangout || 0) + finalAmount);
+            } else {
+                balances.savings = r2((balances.savings || 0) + finalAmount);
+            }
+
+            saveBalances();
+            playMoneySound();
+
+            // Add to history
+            const transactionType = currentTransactionType === 'expense' ? 'Purchase' : 'Add Money';
+            const emoji = currentTransactionType === 'expense' ? '🛒' : '💰';
+            addToHistory(transactionType, finalAmount, category, title, emoji, { tag: type, date: date, title: title });
+
+            closeModal('newTransactionModal');
+            showNotification('Transaction added successfully!');
+            updateOverviewTab();
+            updateActionsTab();
+            updateBudgetsTab();
+        };
+
+        // ===== Budget Edit Modal =====
+        window.editBudget = function (budgetType) {
+            if (!currentUser) {
+                showNotification('Please login first', true);
+                return;
+            }
+            document.getElementById('budgetEditType').value = budgetType;
+            const currentBudget = budgetType === 'hangout' ? (monthlyBudgets.hangout || 0) : (monthlyBudgets.savings || 0);
+            document.getElementById('budgetEditAmount').value = currentBudget;
+            document.getElementById('budgetEditModal').classList.add('active');
+        };
+
+        window.confirmBudgetEdit = function () {
+            if (!currentUser) {
+                showNotification('Please login first', true);
+                return;
+            }
+
+            const budgetType = document.getElementById('budgetEditType').value;
+            const amount = parseFloat(document.getElementById('budgetEditAmount').value);
+
+            if (isNaN(amount) || amount < 0) {
+                showNotification('Please enter a valid amount', true);
+                return;
+            }
+
+            if (!monthlyBudgets) monthlyBudgets = {};
+            monthlyBudgets[budgetType] = amount;
+
+            // Save to Firebase
+            set(ref(database, `users/${currentUser.username}/monthlyBudgets`), monthlyBudgets).catch(() => {});
+
+            closeModal('budgetEditModal');
+            showNotification('Budget updated successfully!');
+            updateOverviewTab();
+            updateBudgetsTab();
+        };
+
+        // ===== AI Chat from Overview =====
+        window.openAIChatFromOverview = function () {
+            switchTab('ai');
+            // Ensure AI chat section is visible
+            const aiSection = document.getElementById('aiSection');
+            if (aiSection) aiSection.style.display = 'block';
+            // Focus the input
+            setTimeout(() => {
+                const aiInput = document.getElementById('aiChatInput');
+                if (aiInput) aiInput.focus();
+            }, 100);
+        };
+
+        // Auto-generate AI overview with retry
+        window.autoGenerateOverviewAI = function () {
+            if (!currentUser) return;
+
+            const contentEl = document.getElementById('overviewAIContent');
+            const statusEl = document.getElementById('aiOverviewStatus');
+            if (!contentEl) return;
+
+            if (statusEl) statusEl.textContent = 'Loading...';
+
+            const generateAttempt = (attempt = 0) => {
+                if (!currentUser) return;
+
+                // Build context for AI
+                const now = new Date();
+                const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+                let monthlyIncome = 0;
+                let monthlySpending = 0;
+                let hangoutSpent = 0;
+                let savingsSpent = 0;
+
+                if (history && history.length > 0) {
+                    history.forEach(t => {
+                        const tDate = new Date(t.date || t.timestamp);
+                        if (tDate >= monthStart) {
+                            if (t.amount > 0) {
+                                monthlyIncome += t.amount;
+                            } else {
+                                monthlySpending += Math.abs(t.amount);
+                                if (t.category === 'hangout') {
+                                    hangoutSpent += Math.abs(t.amount);
+                                } else if (t.category === 'savings') {
+                                    savingsSpent += Math.abs(t.amount);
+                                }
+                            }
+                        }
+                    });
+                }
+
+                const totalBalance = r2((balances.hangout || 0) + (balances.savings || 0));
+                const hangoutBudget = monthlyBudgets?.hangout || 0;
+                const savingsBudget = monthlyBudgets?.savings || 0;
+                const savingRate = monthlyIncome > 0 ? r2((monthlyIncome - monthlySpending) / monthlyIncome * 100) : 0;
+                const cashFlow = r2(monthlyIncome - monthlySpending);
+
+                const prompt = `Give a brief 2-3 sentence overview of the user's finances this month. Current stats: Total balance ${totalBalance} SAR, Monthly income ${r2(monthlyIncome)} SAR, Monthly spending ${r2(monthlySpending)} SAR, Saving rate ${savingRate}%, Cash flow ${cashFlow > 0 ? '+' : ''}${cashFlow} SAR, Hangout spent ${r2(hangoutSpent)} of ${r2(hangoutBudget)} budget, Savings spent ${r2(savingsSpent)} of ${r2(savingsBudget)} budget. Be encouraging but realistic. Keep it concise.`;
+
+                // Use existing AI function if available
+                if (typeof generateAIResponse === 'function') {
+                    generateAIResponse(prompt)
+                        .then(response => {
+                            contentEl.innerHTML = `<div style="line-height: 1.6;">${response}</div>`;
+                            if (statusEl) statusEl.textContent = 'Ready';
+                        })
+                        .catch(error => {
+                            console.error('AI overview error:', error);
+                            if (attempt < 2) {
+                                setTimeout(() => generateAttempt(attempt + 1), 2000 * (attempt + 1));
+                            } else {
+                                contentEl.innerHTML = '<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">Unable to load AI overview. Tap to chat instead.</div>';
+                                if (statusEl) statusEl.textContent = 'Error';
+                            }
+                        });
+                } else {
+                    // Fallback if AI function not available
+                    contentEl.innerHTML = `<div style="line-height: 1.6;">
+                        <p><strong>This month:</strong></p>
+                        <p>• Total balance: ${totalBalance} SAR</p>
+                        <p>• Income: ${r2(monthlyIncome)} SAR | Spending: ${r2(monthlySpending)} SAR</p>
+                        <p>• Saving rate: ${savingRate}% | Cash flow: ${cashFlow > 0 ? '+' : ''}${cashFlow} SAR</p>
+                        <p>• Hangout: ${r2(hangoutSpent)} / ${r2(hangoutBudget)} SAR</p>
+                        <p>• Savings: ${r2(savingsSpent)} / ${r2(savingsBudget)} SAR</p>
+                    </div>`;
+                    if (statusEl) statusEl.textContent = 'Ready';
+                }
+            };
+
+            generateAttempt();
+        };
+
+        // ===== Update Tabs Data =====
+
+        window.updateOverviewTab = function () {
+            if (!currentUser) return;
+
+            const totalBalance = r2((balances.hangout || 0) + (balances.savings || 0));
+            const totalBalanceEl = document.getElementById('overviewTotalBalance');
+            if (totalBalanceEl) totalBalanceEl.textContent = `${totalBalance} ⃁`;
+
+            // Update welcome username
+            const welcomeEl = document.getElementById('welcomeUsername');
+            if (welcomeEl) welcomeEl.textContent = currentUser.username;
+
+            // Calculate monthly stats
+            const now = new Date();
+            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+            let monthlyIncome = userPreferences?.monthlyIncome || userPreferences?.defaultAllowanceAmount || 0; // Use budgeted income from setup
+            let monthlySpending = 0;
+            let hangoutSpent = 0;
+            let savingsSpent = 0;
+
+            // Debug logging (only when preferences change)
+            if (!window._lastPrefsForLog || window._lastPrefsForLog !== JSON.stringify(userPreferences)) {
+                console.log('Preferences loaded:', userPreferences);
+                console.log('Monthly income from prefs:', monthlyIncome);
+                window._lastPrefsForLog = JSON.stringify(userPreferences);
+            }
+
+            if (history && history.length > 0) {
+                history.forEach(t => {
+                    const tDate = new Date(t.date || t.timestamp);
+                    if (tDate >= monthStart) {
+                        if (t.amount > 0) {
+                            // Don't recalculate income - use the budgeted amount
+                        } else {
+                            monthlySpending += Math.abs(t.amount);
+                            if (t.category === 'hangout') {
+                                hangoutSpent += Math.abs(t.amount);
+                            } else if (t.category === 'savings') {
+                                savingsSpent += Math.abs(t.amount);
+                            }
+                        }
+                    }
+                });
+            }
+
+            const monthlyIncomeEl = document.getElementById('overviewMonthlyIncome');
+            if (monthlyIncomeEl) monthlyIncomeEl.textContent = `${r2(monthlyIncome)} ⃁`;
+
+            const monthlySpendingEl = document.getElementById('overviewMonthlySpending');
+            if (monthlySpendingEl) monthlySpendingEl.textContent = `${r2(monthlySpending)} ⃁`;
+
+            const savingRate = monthlyIncome > 0 ? r2((monthlyIncome - monthlySpending) / monthlyIncome * 100) : 0;
+            const savingRateEl = document.getElementById('overviewSavingRate');
+            if (savingRateEl) savingRateEl.textContent = `${savingRate}%`;
+
+            const cashFlow = r2(monthlyIncome - monthlySpending);
+            const cashFlowEl = document.getElementById('overviewCashFlow');
+            if (cashFlowEl) {
+                cashFlowEl.textContent = `${cashFlow > 0 ? '+' : ''}${cashFlow} ⃁`;
+                cashFlowEl.style.color = cashFlow >= 0 ? '#2ed573' : '#ff6b6b';
+            }
+
+            // Update spending pie chart
+            updateSpendingPieChart(hangoutSpent, savingsSpent);
+
+            // Update spending breakdown text
+            updateSpendingBreakdownText(hangoutSpent, savingsSpent);
+
+            // Update budget cards
+            updateBudgetCards('overview');
+            updateRecentTransactions();
+
+            // Auto-generate AI overview (only once per session)
+            if (!window._aiOverviewGenerated) {
+                window._aiOverviewGenerated = true;
+                autoGenerateOverviewAI();
+            }
+        };
+
+        window.updateSpendingPieChart = function (hangoutSpent, savingsSpent) {
+            const canvas = document.getElementById('spendingPieChart');
+            if (!canvas) return;
+
+            if (spendingChart) {
+                spendingChart.destroy();
+            }
+
+            // Ensure canvas is square
+            canvas.width = 200;
+            canvas.height = 200;
+            canvas.style.width = '200px';
+            canvas.style.height = '200px';
+            canvas.style.maxWidth = '200px';
+            canvas.style.maxHeight = '200px';
+            canvas.style.display = 'block';
+
+            const ctx = canvas.getContext('2d');
+            spendingChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Hangout', 'Savings'],
+                    datasets: [{
+                        data: [hangoutSpent, savingsSpent],
+                        backgroundColor: ['#ff6b6b', '#2ed573'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: false,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: 'white',
+                                font: { size: 12 },
+                                padding: 10
+                            }
+                        }
+                    },
+                    cutout: '60%'
+                }
+            });
+        };
+
+        window.updateSpendingBreakdownText = function (hangoutSpent, savingsSpent) {
+            const breakdownEl = document.getElementById('overviewSpendingBreakdown');
+            if (!breakdownEl) return;
+
+            if (hangoutSpent === 0 && savingsSpent === 0) {
+                breakdownEl.innerHTML = '<div style="text-align: center; padding: 20px; color: rgba(255,255,255,0.5);">No spending data yet</div>';
+                return;
+            }
+
+            // Hide the text breakdown - only show pie chart
+            breakdownEl.innerHTML = '';
+        };
+
+        window.updateBudgetCards = function (prefix) {
+            if (!currentUser) return;
+
+            const hangoutBudget = monthlyBudgets?.hangout || 0;
+            const currentSavingsBalance = balances.savings || 0;
+
+            // Calculate spent this month
+            const now = new Date();
+            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+            let hangoutSpent = 0;
+
+            if (history) {
+                history.forEach(t => {
+                    const tDate = new Date(t.date || t.timestamp);
+                    if (tDate >= monthStart && t.amount < 0 && t.category === 'hangout') {
+                        hangoutSpent += Math.abs(t.amount);
+                    }
+                });
+            }
+
+            // Calculate monthly savings (use budgeted income - hangout budget, not spent)
+            const budgetedIncome = userPreferences?.monthlyIncome || userPreferences?.defaultAllowanceAmount || 0;
+            const monthlySavings = budgetedIncome > 0 ? Math.max(0, budgetedIncome - hangoutBudget) : 0;
+            const projectedSavings = currentSavingsBalance + (monthlySavings * 2);
+
+            // Update overview budget cards
+            if (prefix === 'overview') {
+                const overviewHangoutSpent = document.getElementById('overviewHangoutSpent');
+                const overviewHangoutBar = document.getElementById('overviewHangoutBar');
+                const overviewHangoutWeek = document.getElementById('overviewHangoutWeek');
+                const overviewSavingsBalance = document.getElementById('overviewSavingsBalance');
+                const overviewSavingsProjected = document.getElementById('overviewSavingsProjected');
+
+                if (overviewHangoutSpent) overviewHangoutSpent.textContent = `${r2(hangoutSpent)} / ${r2(hangoutBudget)} ⃁`;
+                if (overviewHangoutBar) {
+                    const hangoutPercent = hangoutBudget > 0 ? Math.min(100, (hangoutSpent / hangoutBudget) * 100) : 0;
+                    overviewHangoutBar.style.width = `${hangoutPercent}%`;
+                }
+
+                // Weekly remaining
+                const weekStart = getWeekStart(new Date());
+                let weekSpent = 0;
+                if (history) {
+                    history.forEach(t => {
+                        const tDate = new Date(t.date || t.timestamp);
+                        if (tDate >= weekStart && t.amount < 0 && t.category === 'hangout') {
+                            weekSpent += Math.abs(t.amount);
+                        }
+                    });
+                }
+                const weeklyBudget = hangoutBudget / 4;
+                const weekRemaining = r2(weeklyBudget - weekSpent);
+                if (overviewHangoutWeek) overviewHangoutWeek.textContent = `This week: ${weekRemaining} ⃁ remaining`;
+
+                if (overviewSavingsBalance) overviewSavingsBalance.textContent = `${r2(currentSavingsBalance)} ⃁`;
+                if (overviewSavingsProjected) overviewSavingsProjected.textContent = `Projected in 2 months: ${r2(projectedSavings)} ⃁`;
+            }
+
+            // Update budgets tab
+            if (prefix === 'budgets') {
+                const budgetsHangoutBalance = document.getElementById('budgetsHangoutBalance');
+                const budgetsHangoutLimit = document.getElementById('budgetsHangoutLimit');
+                const budgetsHangoutSpent = document.getElementById('budgetsHangoutSpent');
+                const budgetsHangoutBar = document.getElementById('budgetsHangoutBar');
+                const budgetsHangoutWeek = document.getElementById('budgetsHangoutWeek');
+                const budgetsSavingsBalance = document.getElementById('budgetsSavingsBalance');
+                const budgetsSavingsCurrent = document.getElementById('budgetsSavingsCurrent');
+                const budgetsSavingsProjected = document.getElementById('budgetsSavingsProjected');
+                const budgetsSavingsMonth = document.getElementById('budgetsSavingsMonth');
+
+                if (budgetsHangoutBalance) budgetsHangoutBalance.textContent = `${r2(balances.hangout || 0)} ⃁`;
+                if (budgetsHangoutLimit) budgetsHangoutLimit.textContent = `Monthly: ${r2(hangoutBudget)} ⃁`;
+                if (budgetsHangoutSpent) budgetsHangoutSpent.textContent = `Spent: ${r2(hangoutSpent)} ⃁`;
+                if (budgetsHangoutBar) {
+                    const hangoutPercent = hangoutBudget > 0 ? Math.min(100, (hangoutSpent / hangoutBudget) * 100) : 0;
+                    budgetsHangoutBar.style.width = `${hangoutPercent}%`;
+                }
+
+                const weekStart = getWeekStart(new Date());
+                let weekSpent = 0;
+                if (history) {
+                    history.forEach(t => {
+                        const tDate = new Date(t.date || t.timestamp);
+                        if (tDate >= weekStart && t.amount < 0 && t.category === 'hangout') {
+                            weekSpent += Math.abs(t.amount);
+                        }
+                    });
+                }
+                const weeklyBudget = hangoutBudget / 4;
+                const weekRemaining = r2(weeklyBudget - weekSpent);
+                if (budgetsHangoutWeek) budgetsHangoutWeek.textContent = `This week: ${weekRemaining} ⃁ remaining`;
+
+                if (budgetsSavingsBalance) budgetsSavingsBalance.textContent = `${r2(currentSavingsBalance)} ⃁`;
+                if (budgetsSavingsCurrent) budgetsSavingsCurrent.textContent = 'Current balance';
+                if (budgetsSavingsProjected) budgetsSavingsProjected.textContent = `Projected in 2 months: ${r2(projectedSavings)} ⃁`;
+                if (budgetsSavingsMonth) budgetsSavingsMonth.textContent = `Monthly savings: ${r2(monthlySavings)} ⃁`;
+            }
+        };
+
+        function getSavingsWeekSpent() {
+            const weekStart = getWeekStart(new Date());
+            let spent = 0;
+            if (history) {
+                history.forEach(t => {
+                    const tDate = new Date(t.date || t.timestamp);
+                    if (tDate >= weekStart && t.amount < 0 && t.category === 'savings') {
+                        spent += Math.abs(t.amount);
+                    }
+                });
+            }
+            return spent;
+        }
+
+        window.updateRecentTransactions = function () {
+            if (!history || history.length === 0) {
+                const recentEl = document.getElementById('overviewRecentTransactions');
+                if (recentEl) recentEl.innerHTML = '<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">No transactions yet</div>';
+                return;
+            }
+
+            const recent = history.slice(-3).reverse();
+            let html = '';
+            recent.forEach(t => {
+                const isPositive = t.amount > 0;
+                html += `
+                    <div class="history-item liquid-glass" style="padding: 12px;">
+                        <div class="history-icon">${t.emoji || '💰'}</div>
+                        <div class="history-details">
+                            <div class="history-type">${t.title || t.notes || t.type}</div>
+                            <div class="history-sub">${t.category || ''} ${t.tag ? '• ' + t.tag : ''}</div>
+                        </div>
+                        <div class="history-amount ${isPositive ? 'positive' : 'negative'}">${isPositive ? '+' : ''}${r2(t.amount)} ⃁</div>
+                    </div>
+                `;
+            });
+            const recentEl = document.getElementById('overviewRecentTransactions');
+            if (recentEl) recentEl.innerHTML = html;
+        };
+
+        window.updateActionsTab = function () {
+            const listEl = document.getElementById('actionsTransactionsList');
+            if (!listEl) return;
+
+            if (!history || history.length === 0) {
+                listEl.innerHTML = '<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">No transactions yet</div>';
+                return;
+            }
+
+            // Group by date
+            const grouped = {};
+            const sorted = [...history].reverse();
+            sorted.forEach(t => {
+                const dateKey = t.date || (t.timestamp ? new Date(t.timestamp).toISOString().slice(0, 10) : 'Unknown');
+                if (!grouped[dateKey]) grouped[dateKey] = [];
+                grouped[dateKey].push(t);
+            });
+
+            let html = '';
+            Object.keys(grouped).forEach(dateKey => {
+                const dateObj = new Date(dateKey);
+                const formattedDate = dateObj.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+                html += `<div class="transaction-date-header">${formattedDate}</div>`;
+                grouped[dateKey].forEach(t => {
+                    const isPositive = t.amount > 0;
+                    html += `
+                        <div class="history-item liquid-glass" style="padding: 12px; cursor: pointer;" onclick="editTransactionByKey('${t.key}')">
+                            <div class="history-icon">${t.emoji || '💰'}</div>
+                            <div class="history-details">
+                                <div class="history-type">${t.title || t.notes || t.type}</div>
+                                <div class="history-sub">${t.category || ''} ${t.tag ? '• ' + t.tag : ''}</div>
+                            </div>
+                            <div class="history-amount ${isPositive ? 'positive' : 'negative'}">${isPositive ? '+' : ''}${r2(t.amount)} ⃁</div>
+                        </div>
+                    `;
+                });
+            });
+            listEl.innerHTML = html;
+        };
+
+        window.updateBudgetsTab = function () {
+            if (!currentUser) return;
+
+            const budgetsTabContent = document.getElementById('budgetsTabContent');
+            if (!budgetsTabContent) return;
+
+            const hangoutBudget = monthlyBudgets?.hangout || 0;
+            const currentSavingsBalance = balances.savings || 0;
+
+            // Calculate hangout spent this month
+            const now = new Date();
+            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+            let hangoutSpent = 0;
+
+            if (history && history.length > 0) {
+                history.forEach(t => {
+                    const tDate = new Date(t.date || t.timestamp);
+                    if (tDate >= monthStart && t.amount < 0 && t.category === 'hangout') {
+                        hangoutSpent += Math.abs(t.amount);
+                    }
+                });
+            }
+
+            // Calculate weekly remaining for hangout
+            const weekStart = getWeekStart(new Date());
+            let weekHangoutSpent = 0;
+            if (history && history.length > 0) {
+                history.forEach(t => {
+                    const tDate = new Date(t.date || t.timestamp);
+                    if (tDate >= weekStart && t.amount < 0 && t.category === 'hangout') {
+                        weekHangoutSpent += Math.abs(t.amount);
+                    }
+                });
+            }
+
+            const weeklyHangoutBudget = hangoutBudget / 4;
+            const weekHangoutRemaining = Math.max(0, weeklyHangoutBudget - weekHangoutSpent);
+
+            // Calculate monthly savings (use budgeted income - hangout budget, not spent)
+            const budgetedIncome = userPreferences?.monthlyIncome || userPreferences?.defaultAllowanceAmount || 0;
+            const monthlySavings = budgetedIncome > 0 ? Math.max(0, budgetedIncome - hangoutBudget) : 0;
+
+            // Project 2 months ahead (current + 2 months of savings)
+            const projectedSavings = currentSavingsBalance + (monthlySavings * 2);
+
+            budgetsTabContent.innerHTML = `
+                <!-- Hangout Budget Card -->
+                <div class="balance-card" style="margin-bottom: 16px;">
+                    <div class="card-header">
+                        <div class="card-title">🎮 Hangout</div>
+                        <div class="card-amount">${r2(hangoutBudget)} ⃁ / month</div>
+                    </div>
+                    <div style="margin-top: 12px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 13px; color: rgba(255,255,255,0.7);">
+                            <span>Spent this month</span>
+                            <span>${r2(hangoutSpent)} ⃁</span>
+                        </div>
+                        <div style="height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden;">
+                            <div style="height: 100%; background: #ff6b6b; width: ${hangoutBudget > 0 ? Math.min(100, (hangoutSpent / hangoutBudget) * 100) : 0}%; border-radius: 4px; transition: width 0.3s;"></div>
+                        </div>
+                        <div style="margin-top: 8px; font-size: 13px; color: rgba(255,255,255,0.6);">
+                            This week: ${r2(weekHangoutRemaining)} ⃁ remaining
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Savings Card -->
+                <div class="balance-card" style="background: rgba(0, 245, 212, 0.1); border: 1px solid rgba(0, 245, 212, 0.3);">
+                    <div class="card-header">
+                        <div class="card-title">💰 Savings</div>
+                        <div class="card-amount">${r2(currentSavingsBalance)} ⃁</div>
+                    </div>
+                    <div style="margin-top: 12px;">
+                        <div style="font-size: 13px; color: var(--accent-1, #00f5d4); margin-bottom: 6px;">Current balance</div>
+                        <div style="font-size: 13px; color: rgba(255,255,255,0.6); margin-bottom: 6px;">Projected in 2 months: ${r2(projectedSavings)} ⃁</div>
+                        <div style="font-size: 13px; color: rgba(255,255,255,0.6);">Monthly savings: ${r2(monthlySavings)} ⃁</div>
+                    </div>
+                </div>
+            `;
+        };
+
+        window.updateGoalsTab = function () {
+            if (!currentUser) return;
+            const goalsTabContent = document.getElementById('goalsTabNewContent');
+            if (!goalsTabContent) return;
+
+            if (!goals || goals.length === 0) {
+                goalsTabContent.innerHTML = '<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 40px 20px;">No goals yet<br><button onclick="goalNew()" style="margin-top: 16px; padding: 10px 20px; background: var(--accent-1, #00f5d4); border: none; border-radius: 8px; color: black; font-weight: 600; cursor: pointer;">＋ Create Goal</button></div>';
+                return;
+            }
+
+            // Show last 2 goals
+            const lastGoals = goals.slice(-2).reverse();
+            const totalSavings = balances.savings || 0;
+
+            goalsTabContent.innerHTML = lastGoals.map(goal => {
+                const progress = Math.min((totalSavings / goal.amount) * 100, 100);
+                const remaining = Math.max(goal.amount - totalSavings, 0);
+
+                return `
+                    <div class="balance-card" style="margin-bottom: 16px;">
+                        <div class="card-header">
+                            <div class="card-title">${goal.name}</div>
+                            <div class="card-amount">${goal.amount} ⃁</div>
+                        </div>
+                        <div style="margin-top: 12px;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 13px; color: rgba(255,255,255,0.7);">
+                                <span>Progress</span>
+                                <span>${progress.toFixed(0)}%</span>
+                            </div>
+                            <div style="height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden;">
+                                <div style="height: 100%; background: linear-gradient(90deg, var(--accent-1, #00f5d4), #667eea); width: ${progress}%; border-radius: 4px; transition: width 0.3s;"></div>
+                            </div>
+                            <div style="margin-top: 8px; font-size: 13px; color: rgba(255,255,255,0.6);">
+                                ${progress >= 100 ? '🎉 Goal reached!' : `${remaining} ⃁ to go`}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        function getWeekStart(date) {
+            const d = new Date(date);
+            const day = d.getDay();
+            const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+            const weekStart = new Date(d.setDate(diff));
+            weekStart.setHours(0, 0, 0, 0);
+            return weekStart;
+        }
+
         // ===== Command Center =====
         let commandHistory = [];
         let availableUsers = [];
@@ -19237,7 +20252,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                         // Login successful
                         currentUser = { username: username };
                         localStorage.setItem('moneyManagerUsername', username);
-                        document.getElementById('userEmail').textContent = username;
+                        const welcomeEl = document.getElementById('welcomeUsername');
+                        if (welcomeEl) welcomeEl.textContent = username;
                         document.getElementById('authSection').classList.remove('active');
                         document.getElementById('appContent').classList.add('active');
                         closeModal('loginModal');
@@ -19318,7 +20334,10 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 const prompt = document.getElementById('loginSignupPrompt');
                 if (btn) btn.style.display = full ? 'none' : '';
                 if (prompt) prompt.style.display = full ? 'none' : '';
-                if (full) closeModal('signupModal');
+                if (full) {
+                    const signupModal = document.getElementById('signupModal');
+                    if (signupModal) signupModal.classList.remove('active');
+                }
                 return full;
             } catch (e) {
                 console.warn('Could not check account limit:', e);
@@ -19382,7 +20401,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                         // Auto-login and show setup
                         currentUser = { username: username };
                         localStorage.setItem('moneyManagerUsername', username);
-                        document.getElementById('userEmail').textContent = username;
+                        const welcomeEl = document.getElementById('welcomeUsername');
+                        if (welcomeEl) welcomeEl.textContent = username;
                         document.getElementById('authSection').classList.remove('active');
                         document.getElementById('appContent').classList.add('active');
 
@@ -19517,16 +20537,45 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         function needsSetupWizard() {
             if (!currentUser) return false;
             if (currentUser.username.toLowerCase() === 'asser') return false; // Asser's plan is preconfigured
-            return !(userPreferences && (userPreferences.setupCompleted || userPreferences.monthlyIncome > 0));
+            console.log('needsSetupWizard check:', {
+                hasPrefs: !!userPreferences,
+                setupCompleted: userPreferences?.setupCompleted,
+                monthlyIncome: userPreferences?.monthlyIncome,
+                defaultAllowanceAmount: userPreferences?.defaultAllowanceAmount
+            });
+            // Show setup wizard for all users who haven't completed it or want to update
+            return !(userPreferences && userPreferences.setupCompleted) || (userPreferences && userPreferences.showSetupAgain);
         }
 
         function maybeShowSetupWizard() {
             if (!needsSetupWizard()) return;
-            if (setupSnoozedFor === currentUser.username) return;
+            if (setupSnoozedFor === currentUser.username && !userPreferences?.showSetupAgain) return;
             const modal = document.getElementById('setupModal');
             if (modal && modal.classList.contains('active')) return;
             openSetupWizard(false);
         }
+
+        // Force show setup wizard for personalization (can be called from settings)
+        window.openSetupWizardForUpdate = function () {
+            if (!currentUser) {
+                showNotification('Please login first', true);
+                return;
+            }
+            if (currentUser.username.toLowerCase() === 'asser') {
+                showNotification('Asser has a preconfigured plan', true);
+                return;
+            }
+            openSetupWizard(true);
+        };
+
+        // Manually re-run setup if income is 0
+        window.checkAndRunSetup = function () {
+            if (!currentUser) return;
+            const currentIncome = userPreferences?.monthlyIncome || userPreferences?.defaultAllowanceAmount || 0;
+            if (currentIncome === 0) {
+                openSetupWizard(false);
+            }
+        };
 
         window.openSetupModal = function () {
             openSetupWizard(false);
@@ -19576,23 +20625,55 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
         window.setupBack = function () {
             if (swState.step > 1) {
-                swState.step = 1;
+                swState.step--;
                 swRender('back');
             }
         };
 
         window.setupNext = function () {
-            if (swState.step !== 1) return;
-            const v = parseFloat(document.getElementById('swIncome').value);
-            if (!(v > 0)) {
-                document.getElementById('swError').textContent = 'Enter your monthly income to continue.';
+            // Step 1: Monthly Income
+            if (swState.step === 1) {
+                const v = parseFloat(document.getElementById('swIncome').value);
+                if (!(v > 0)) {
+                    document.getElementById('swError').textContent = 'Enter your monthly income to continue.';
+                    return;
+                }
+                swState.income = Math.round(v);
+                document.getElementById('swIncomeEcho').textContent = `Based on ${swState.income} ⃁ a month.`;
+                swState.step = 2;
+                swRender('fwd');
                 return;
             }
-            swState.income = Math.round(v);
-            swState.ps = false;
-            swState.save = 100 - swState.hang;
-            swState.step = 3;
-            swRender('fwd');
+            // Step 2: Budget Mode
+            if (swState.step === 2) {
+                if (!swState.budgetMode) {
+                    showNotification('Please select a budget mode', true);
+                    return;
+                }
+                swState.step = 3;
+                swRender('fwd');
+                // Pre-fill hangout amount based on mode
+                const hangoutPercent = swState.budgetMode === 'saving' ? 30 : (swState.budgetMode === 'balanced' ? 50 : 70);
+                const suggestedHangout = Math.round(swState.income * hangoutPercent / 100);
+                document.getElementById('swHangoutAmount').value = suggestedHangout;
+                updateSavingsPreview();
+                return;
+            }
+        };
+
+        window.selectBudgetMode = function (mode) {
+            swState.budgetMode = mode;
+            document.querySelectorAll('.sw-choice').forEach(btn => {
+                btn.classList.toggle('selected', btn.dataset.mode === mode);
+            });
+        };
+
+        window.updateSavingsPreview = function () {
+            const hangoutAmount = parseFloat(document.getElementById('swHangoutAmount').value) || 0;
+            const savingsAmount = Math.max(0, swState.income - hangoutAmount);
+            document.getElementById('swSavingsPreview').textContent = `${savingsAmount} ⃁`;
+            swState.hangoutAmount = hangoutAmount;
+            swState.savingsAmount = savingsAmount;
         };
 
         window.swSplitInput = function (which) {
@@ -19645,33 +20726,51 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return;
             }
 
-            const h = swState.hang;
-            const s = swState.save;
-            const p = swState.ps ? Math.max(0, 100 - h - s) : 0;
+            const hangoutAmount = swState.hangoutAmount || 0;
+            const savingsAmount = swState.savingsAmount || 0;
+
+            if (hangoutAmount < 0 || savingsAmount < 0) {
+                showNotification('Please enter valid amounts', true);
+                return;
+            }
+
+            // Save new budget structure
+            monthlyBudgets = {
+                hangout: hangoutAmount,
+                savings: savingsAmount
+            };
 
             userPreferences = Object.assign({}, userPreferences, {
                 monthlyIncome: income,
                 defaultAllowanceAmount: income,
-                enablePlaystation: swState.ps,
-                useFixedAmounts: false,
-                hangoutPercent: h,
-                savingsPercent: swState.ps ? s : 100 - h,
-
-                hangoutLimit: (userPreferences && userPreferences.hangoutLimit) || 140,
+                budgetMode: swState.budgetMode || 'balanced',
+                hangoutLimit: hangoutAmount / 4, // Weekly hangout limit
                 weeklyHangoutBudget: 4,
-                hangoutBudgetPerDay: 15,
-                minimumSavings: (userPreferences && userPreferences.minimumSavings) || 0,
+                hangoutBudgetPerDay: Math.round(hangoutAmount / 30),
+                minimumSavings: 0,
                 setupCompleted: true
             });
 
+            // Save to Firebase
             const prefsRef = ref(database, `users/${currentUser.username}/preferences`);
-            set(prefsRef, userPreferences).then(() => {
+            const budgetsRef = ref(database, `users/${currentUser.username}/monthlyBudgets`);
+
+            console.log('Saving setup wizard data:', { userPreferences, monthlyBudgets });
+
+            Promise.all([
+                set(prefsRef, userPreferences),
+                set(budgetsRef, monthlyBudgets)
+            ]).then(() => {
+                console.log('Setup wizard data saved successfully');
                 closeModal('setupModal');
-                showNotification(`All set! Your usual allowance is ${income} ${'\u20c1'}.`);
+                showNotification(`All set! Your budget is ${hangoutAmount} ⃁ hangout, ${savingsAmount} ⃁ savings.`);
                 maybeShowDiscordPrompt();
                 updateUIForPreferences();
                 updateUI();
+                updateOverviewTab();
+                updateBudgetsTab();
             }).catch((error) => {
+                console.error('Failed to save setup wizard data:', error);
                 showNotification('Failed to save settings: ' + error.message, true);
             });
         };
@@ -20032,19 +21131,24 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const progressPercent = Math.min((monthlySpending / budgetTarget) * 100, 100);
             const remaining = Math.max(budgetTarget - monthlySpending, 0);
 
-            document.getElementById('budgetProgressAmount').textContent = `${progressPercent.toFixed(0)}%`;
-            document.getElementById('budgetProgressBar').style.width = `${progressPercent}%`;
-            document.getElementById('budgetProgressText').textContent = `${r2(monthlySpending)} / ${budgetTarget} ⃁ spent this month (${r2(remaining)} ⃁ remaining)`;
+            const budgetProgressAmount = document.getElementById('budgetProgressAmount');
+            const budgetProgressBar = document.getElementById('budgetProgressBar');
+            const budgetProgressText = document.getElementById('budgetProgressText');
+
+            if (budgetProgressAmount) budgetProgressAmount.textContent = `${progressPercent.toFixed(0)}%`;
+            if (budgetProgressBar) budgetProgressBar.style.width = `${progressPercent}%`;
+            if (budgetProgressText) budgetProgressText.textContent = `${r2(monthlySpending)} / ${budgetTarget} ⃁ spent this month (${r2(remaining)} ⃁ remaining)`;
 
             // Change color based on threshold
             const alertThreshold = userPreferences.budgetAlertThreshold || 80;
-            const progressBar = document.getElementById('budgetProgressBar');
-            if (progressPercent >= alertThreshold) {
-                progressBar.style.background = 'linear-gradient(90deg, #ff6b6b, #ee5a24)';
-            } else if (progressPercent >= alertThreshold * 0.8) {
-                progressBar.style.background = 'linear-gradient(90deg, #feca57, #ff9f43)';
-            } else {
-                progressBar.style.background = 'linear-gradient(90deg, var(--accent-3, #667eea), #2ed573)';
+            if (budgetProgressBar) {
+                if (progressPercent >= alertThreshold) {
+                    budgetProgressBar.style.background = 'linear-gradient(90deg, #ff6b6b, #ee5a24)';
+                } else if (progressPercent >= alertThreshold * 0.8) {
+                    budgetProgressBar.style.background = 'linear-gradient(90deg, #feca57, #ff9f43)';
+                } else {
+                    budgetProgressBar.style.background = 'linear-gradient(90deg, var(--accent-3, #667eea), #2ed573)';
+                }
             }
         }
 
@@ -20052,14 +21156,16 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         function updateUIForPreferences() {
             applyHomeLayoutPreferences();
             // Update percentage labels
-            if (userPreferences.useFixedAmounts) {
-                document.getElementById('hangoutPercentLabel').textContent = `${userPreferences.fixedHangoutAmount} ⃁`;
-                document.getElementById('savingsPercentLabel').textContent = `${userPreferences.fixedSavingsAmount} ⃁`;
-
-            } else {
-                document.getElementById('hangoutPercentLabel').textContent = `${userPreferences.hangoutPercent}%`;
-                document.getElementById('savingsPercentLabel').textContent = `${userPreferences.savingsPercent}%`;
-
+            const hangoutPercentLabel = document.getElementById('hangoutPercentLabel');
+            const savingsPercentLabel = document.getElementById('savingsPercentLabel');
+            if (hangoutPercentLabel && savingsPercentLabel) {
+                if (userPreferences.useFixedAmounts) {
+                    hangoutPercentLabel.textContent = `${userPreferences.fixedHangoutAmount} ⃁`;
+                    savingsPercentLabel.textContent = `${userPreferences.fixedSavingsAmount} ⃁`;
+                } else {
+                    hangoutPercentLabel.textContent = `${userPreferences.hangoutPercent}%`;
+                    savingsPercentLabel.textContent = `${userPreferences.savingsPercent}%`;
+                }
             }
 
             // Update limit display
@@ -21301,8 +22407,12 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
         function renderGoalsTab() {
             const mineEl = document.getElementById('goalsMine');
+            const goalsEmpty = document.getElementById('goalsEmpty');
             if (!mineEl) return;
-            document.getElementById('goalsTabInfo').textContent = `Savings: ${balances.savings} ⃁ · goals can take up to ${maxFromSavings()} ⃁ (85%). Goal money only comes from Savings.`;
+
+            const goalsInfoEl = document.getElementById('goalsTabInfo');
+            if (goalsInfoEl) goalsInfoEl.textContent = `Savings: ${balances.savings} ⃁ · goals can take up to ${maxFromSavings()} ⃁ (85%). Goal money only comes from Savings.`;
+
             const bar = (p) => `<div class="goal-progress"><div class="goal-progress-bar" style="width:${p}%"></div></div>`;
             const perTxt = (n) => n > 0 ? `+${n} ⃁ every allowance` : 'no auto-add';
             const btn = (cls, fn, label) => `<button class="history-action-btn ${cls}" onclick="${fn}">${label}</button>`;
@@ -21321,6 +22431,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                         ${btn('delete', `goalDelete(${i})`, '🗑️')}
                     </div></div>`;
             }).join('') : '<div class="gt-empty">No goals yet</div>';
+
+            // Show/hide empty state
+            if (goalsEmpty) {
+                goalsEmpty.style.display = (goals.length === 0 && sharedGoals.length === 0) ? 'block' : 'none';
+            }
 
             const me = gMe();
             document.getElementById('goalsShared').innerHTML = sharedGoals.length ? sharedGoals.map((g) => {
@@ -21363,6 +22478,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                         ${owner ? btn('delete', `goalDeleteShared('${g.id}')`, '🗑️ Delete') : btn('delete', `goalLeave('${g.id}')`, 'Leave')}
                     </div></div>`;
             }).join('') : '<div class="gt-empty">No shared goals yet</div>';
+
+            // Show/hide empty state
+            if (goalsEmpty) {
+                goalsEmpty.style.display = (goals.length === 0 && sharedGoals.length === 0) ? 'block' : 'none';
+            }
         }
         const GT_COLORS = ['#00f5d4', '#feca57', '#ff6b9d', '#6c8cff', '#a78bfa', '#ff9f43'];
         // "N allowances to reach it" + the date of the last one (everyone shares the same allowance day)

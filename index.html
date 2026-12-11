@@ -764,6 +764,7 @@
             justify-content: center;
             align-items: center;
             padding: 20px;
+            overscroll-behavior: contain;
         }
 
         .modal.active {
@@ -791,6 +792,9 @@
             border: 1px solid rgba(255, 255, 255, 0.1);
             max-height: 90vh;
             overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-y;
             box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
         }
 
@@ -819,6 +823,8 @@
             max-width: 760px;
             margin: 0 auto;
             overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
             padding: 8px 0 18px;
         }
 
@@ -21517,8 +21523,63 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         }
 
 
+        let modalScrollLockY = 0;
+        let modalScrollLocked = false;
+        let modalSavedBodyStyles = null;
+        let modalSavedRootOverflow = '';
+
+        function syncModalScrollLock() {
+            const hasOpenModal = !!document.querySelector('.modal.active');
+            const body = document.body;
+            const root = document.documentElement;
+            if (hasOpenModal && !modalScrollLocked) {
+                modalScrollLocked = true;
+                modalScrollLockY = window.scrollY || window.pageYOffset || 0;
+                modalSavedRootOverflow = root.style.overflow;
+                modalSavedBodyStyles = {
+                    position: body.style.position,
+                    top: body.style.top,
+                    left: body.style.left,
+                    right: body.style.right,
+                    width: body.style.width,
+                    overflow: body.style.overflow
+                };
+                root.style.overflow = 'hidden';
+                body.style.overflow = 'hidden';
+                // iOS Safari can still scroll the document with overflow:hidden;
+                // pin the page at its current position until every modal closes.
+                if (window.matchMedia('(max-width: 768px)').matches) {
+                    body.style.position = 'fixed';
+                    body.style.top = `-${modalScrollLockY}px`;
+                    body.style.left = '0';
+                    body.style.right = '0';
+                    body.style.width = '100%';
+                }
+            } else if (!hasOpenModal && modalScrollLocked) {
+                modalScrollLocked = false;
+                root.style.overflow = modalSavedRootOverflow;
+                if (modalSavedBodyStyles) {
+                    Object.assign(body.style, modalSavedBodyStyles);
+                    // Empty saved strings need explicit restoration for CSSStyleDeclaration.
+                    for (const [property, value] of Object.entries(modalSavedBodyStyles)) {
+                        if (!value) body.style.removeProperty(property.replace(/[A-Z]/g, m => '-' + m.toLowerCase()));
+                    }
+                }
+                modalSavedBodyStyles = null;
+                window.scrollTo(0, modalScrollLockY);
+            }
+        }
+
+        const modalScrollObserver = new MutationObserver(syncModalScrollLock);
+        document.querySelectorAll('.modal').forEach(modal => {
+            modalScrollObserver.observe(modal, { attributes: true, attributeFilter: ['class'] });
+        });
+        syncModalScrollLock();
+
         window.closeModal = function (modalId) {
-            document.getElementById(modalId).classList.remove('active');
+            const modal = document.getElementById(modalId);
+            if (modal) modal.classList.remove('active');
+            syncModalScrollLock();
             if (modalId === 'addMissionModal') {
                 editingMissionId = null;
             }

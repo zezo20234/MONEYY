@@ -5258,10 +5258,7 @@
 
             <!-- Fixed Add Transaction Button (above tab bar, right side) -->
             <button class="fixed-add-btn" onclick="openNewTransactionModal()">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
+                <img src="./ADD+.png" alt="Add Transaction" style="width: 100%; height: 100%; object-fit: contain;">
             </button>
 
             <!-- Bottom Navigation - 4 Tabs -->
@@ -5819,6 +5816,23 @@
                 <div class="modal-actions">
                     <button class="modal-btn cancel" onclick="closeModal('allowanceModal')">Cancel</button>
                     <button class="modal-btn confirm" onclick="addAllowance()">Add Allowance</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Second Allowance Confirmation Modal -->
+        <div class="modal" id="secondAllowanceModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="modal-title">⚠️ Second Allowance This Month</div>
+                    <button class="close-btn" onclick="closeModal('secondAllowanceModal'); window.pendingAllowance = null;">&times;</button>
+                </div>
+                <p style="color: rgba(255,255,255,0.8); font-size: 15px; line-height: 1.6; margin-bottom: 20px;">
+                    You've already added an allowance this month. Is this second allowance for <strong>next month</strong> (you got it early)?
+                </p>
+                <div class="modal-actions">
+                    <button class="modal-btn cancel" onclick="cancelSecondAllowance()">No, it's for this month</button>
+                    <button class="modal-btn confirm" onclick="confirmNextMonthAllowance()">Yes, it's for next month</button>
                 </div>
             </div>
         </div>
@@ -11634,6 +11648,9 @@ Current Financial Context:
 - Monthly Spending (this financial month): ${context.spendingAnalysis.monthlySpending} ⃁
 - Weekly Spending: ${context.spendingAnalysis.weeklySpending} ⃁
 - Hangout Remaining: ${context.spendingAnalysis.hangoutRemaining} ⃁
+- Weekly Budget: ${r2(context.spendingAnalysis.hangoutLimit / 4)} ⃁ (quarter of monthly limit)
+- This Week's Spending: ${r2(context.spendingAnalysis.enhancedAnalysis.currentWeekSpending || 0)} ⃁
+- This Week's Budget Remaining: ${r2(Math.max(0, (context.spendingAnalysis.hangoutLimit / 4) - (context.spendingAnalysis.enhancedAnalysis.currentWeekSpending || 0)))} ⃁
 
 Enhanced Spending Analysis:
 - Current Month (${context.spendingAnalysis.enhancedAnalysis.currentMonthName}): ${context.spendingAnalysis.enhancedAnalysis.currentMonthSpending} ⃁
@@ -11644,12 +11661,19 @@ Enhanced Spending Analysis:
 Recent Transactions: ${JSON.stringify(context.recentActivity)}
 Goals: ${JSON.stringify(context.goals)}
 
+Important Weekly Budget Rules:
+- The weekly budget is ${r2(context.spendingAnalysis.hangoutLimit / 4)} ⃁ (quarter of the monthly hangout limit)
+- If a user overspent this week, advise them to reduce spending next week to get back on track
+- When advising about overspending, tell them their MAX for next week and suggest specific ways to stay within it
+- Never show negative numbers for weekly remaining - show 0 and advise to be more careful next week
+
 Guidelines:
 - You can answer ANY question, not just money-related ones. Never refuse a question just because it's not about finances — answer it normally like a helpful assistant would.
 - Match your response length to the question. A greeting or simple message ("hi", "thanks", "ok") gets ONE short friendly sentence — never a paragraph, never bullet points.
 - Only go into detail (multiple sentences, breakdowns, bullet points) when the user actually asks something that needs it — like a purchase decision, spending analysis, or budgeting advice.
 - Be friendly and conversational, not formal or robotic
 - When the topic IS about their money: provide specific, actionable advice based on their actual data, but only include the numbers/details that are relevant to what they asked. Use ⃁ currency and reference their actual balances when relevant.
+- If they overspent their weekly budget, be encouraging but practical - suggest staying within ${r2(context.spendingAnalysis.hangoutLimit / 4)} ⃁ next week
 - Warn about potential overspending but don't be overly restrictive
 - Remember: The user can always make their own decisions - you're just advising
 - For purchase questions, consider if they have enough money and if it aligns with their goals
@@ -12912,6 +12936,8 @@ Use the conversation history provided to you to remember what's already been sai
                     }
                     updateUIForPreferences();
                     maybeShowSetupWizard();
+                    // Check for next month allowances to apply
+                    checkAndApplyNextMonthAllowance();
                     // Update overview now that preferences are loaded
                     updateOverviewTab();
                     updateBudgetsTab();
@@ -18982,8 +19008,16 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     });
                 }
                 const weeklyBudget = hangoutBudget / 4;
-                const weekRemaining = r2(weeklyBudget - weekSpent);
-                if (overviewHangoutWeek) overviewHangoutWeek.textContent = `This week: ${weekRemaining} ⃁ remaining`;
+                const weekRemaining = r2(Math.max(0, weeklyBudget - weekSpent));
+                if (overviewHangoutWeek) {
+                    if (weekSpent > weeklyBudget) {
+                        overviewHangoutWeek.textContent = `This week: Over by ${r2(weekSpent - weeklyBudget)} ⃁`;
+                        overviewHangoutWeek.style.color = '#ff6b6b';
+                    } else {
+                        overviewHangoutWeek.textContent = `This week: ${weekRemaining} ⃁ remaining`;
+                        overviewHangoutWeek.style.color = 'rgba(255,255,255,0.7)';
+                    }
+                }
 
                 if (overviewSavingsBalance) overviewSavingsBalance.textContent = `${r2(currentSavingsBalance)} ⃁`;
                 if (overviewSavingsProjected) overviewSavingsProjected.textContent = `Projected in 2 months: ${r2(projectedSavings)} ⃁`;
@@ -19020,8 +19054,16 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     });
                 }
                 const weeklyBudget = hangoutBudget / 4;
-                const weekRemaining = r2(weeklyBudget - weekSpent);
-                if (budgetsHangoutWeek) budgetsHangoutWeek.textContent = `This week: ${weekRemaining} ⃁ remaining`;
+                const weekRemaining = r2(Math.max(0, weeklyBudget - weekSpent));
+                if (budgetsHangoutWeek) {
+                    if (weekSpent > weeklyBudget) {
+                        budgetsHangoutWeek.textContent = `This week: Over by ${r2(weekSpent - weeklyBudget)} ⃁`;
+                        budgetsHangoutWeek.style.color = '#ff6b6b';
+                    } else {
+                        budgetsHangoutWeek.textContent = `This week: ${weekRemaining} ⃁ remaining`;
+                        budgetsHangoutWeek.style.color = 'rgba(255,255,255,0.7)';
+                    }
+                }
 
                 if (budgetsSavingsBalance) budgetsSavingsBalance.textContent = `${r2(currentSavingsBalance)} ⃁`;
                 if (budgetsSavingsCurrent) budgetsSavingsCurrent.textContent = 'Current balance';
@@ -19134,7 +19176,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
 
             // Calculate weekly remaining for hangout
-            const weekStart = getWeekStart(new Date());
+            const weekStart = getWeekStart(new Date);
             let weekHangoutSpent = 0;
             if (history && history.length > 0) {
                 history.forEach(t => {
@@ -19148,12 +19190,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const weeklyHangoutBudget = hangoutBudget / 4;
             const weekHangoutRemaining = Math.max(0, weeklyHangoutBudget - weekHangoutSpent);
 
-            // Calculate monthly savings (use budgeted income - hangout budget, not spent)
-            const budgetedIncome = userPreferences?.monthlyIncome || userPreferences?.defaultAllowanceAmount || 0;
-            const monthlySavings = budgetedIncome > 0 ? Math.max(0, budgetedIncome - hangoutBudget) : 0;
-
-            // Project 2 months ahead (current + 2 months of savings)
-            const projectedSavings = currentSavingsBalance + (monthlySavings * 2);
+            // Calculate days until week ends
+            const daysUntilWeekEnd = 7 - Math.ceil((new Date() - weekStart) / (1000 * 60 * 60 * 24));
 
             budgetsTabContent.innerHTML = `
                 <!-- Hangout Budget Card -->
@@ -19171,7 +19209,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                             <div style="height: 100%; background: #ff6b6b; width: ${hangoutBudget > 0 ? Math.min(100, (hangoutSpent / hangoutBudget) * 100) : 0}%; border-radius: 4px; transition: width 0.3s;"></div>
                         </div>
                         <div style="margin-top: 8px; font-size: 13px; color: rgba(255,255,255,0.6);">
-                            This week: ${r2(weekHangoutRemaining)} ⃁ remaining
+                            This week: ${r2(weekHangoutSpent)} ⃁ spent • ${daysUntilWeekEnd} day${daysUntilWeekEnd !== 1 ? 's' : ''} remaining
                         </div>
                     </div>
                 </div>
@@ -22053,14 +22091,92 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const hangout = r2(parseFloat(document.getElementById('hangoutSlider').value));
             const savings = r2(parseFloat(document.getElementById('savingsSlider').value));
 
-
             if (isNaN(total) || total <= 0) {
                 showNotification('Please enter a valid amount', true);
                 return;
             }
 
-            commitAllowance(total, hangout, savings, 0);
+            // Check if there's already an allowance this month
+            const now = new Date();
+            const currentMonth = now.getMonth();
+            const currentYear = now.getFullYear();
+
+            const hasAllowanceThisMonth = history && history.some(t => {
+                if (t.type !== 'Allowance') return false;
+                const tDate = new Date(t.date || t.timestamp);
+                return tDate.getMonth() === currentMonth && tDate.getFullYear() === currentYear;
+            });
+
+            if (hasAllowanceThisMonth) {
+                // Store the allowance details temporarily
+                window.pendingAllowance = { total, hangout, savings };
+                // Close the allowance modal and show confirmation modal
+                closeModal('allowanceModal');
+                document.getElementById('secondAllowanceModal').classList.add('active');
+            } else {
+                commitAllowance(total, hangout, savings, 0);
+            }
         };
+
+        // Confirm that the second allowance is for next month
+        window.confirmNextMonthAllowance = function () {
+            closeModal('secondAllowanceModal');
+            if (window.pendingAllowance) {
+                const { total, hangout, savings } = window.pendingAllowance;
+                // Store as next month's allowance in preferences
+                const nextMonth = new Date();
+                nextMonth.setMonth(nextMonth.getMonth() + 1);
+                const nextMonthKey = `${nextMonth.getFullYear()}-${nextMonth.getMonth() + 1}`;
+                
+                if (!userPreferences.nextMonthAllowances) {
+                    userPreferences.nextMonthAllowances = {};
+                }
+                userPreferences.nextMonthAllowances[nextMonthKey] = { total, hangout, savings, date: new Date().toISOString() };
+                
+                // Save to Firebase
+                set(ref(database, `users/${currentUser.username}/preferences/nextMonthAllowances`), userPreferences.nextMonthAllowances)
+                    .then(() => {
+                        showNotification(`Next month's allowance saved: ${total} ⃁`);
+                    })
+                    .catch(() => {
+                        showNotification('Could not save next month allowance', true);
+                    });
+                
+                window.pendingAllowance = null;
+            }
+        };
+
+        // Cancel - add allowance for this month
+        window.cancelSecondAllowance = function () {
+            closeModal('secondAllowanceModal');
+            if (window.pendingAllowance) {
+                const { total, hangout, savings } = window.pendingAllowance;
+                commitAllowance(total, hangout, savings);
+                window.pendingAllowance = null;
+            }
+        };
+
+        // Check if there's a stored allowance for the current month and apply it
+        function checkAndApplyNextMonthAllowance() {
+            if (!userPreferences.nextMonthAllowances) return;
+            
+            const now = new Date();
+            const currentMonthKey = `${now.getFullYear()}-${now.getMonth() + 1}`;
+            
+            if (userPreferences.nextMonthAllowances[currentMonthKey]) {
+                const stored = userPreferences.nextMonthAllowances[currentMonthKey];
+                const { total, hangout, savings } = stored;
+                
+                // Apply the allowance
+                commitAllowance(total, hangout, savings);
+                
+                // Remove from stored allowances
+                delete userPreferences.nextMonthAllowances[currentMonthKey];
+                set(ref(database, `users/${currentUser.username}/preferences/nextMonthAllowances`), userPreferences.nextMonthAllowances);
+                
+                showNotification(`🎉 Applied your saved allowance: ${total} ⃁`);
+            }
+        }
 
         // Shared by "Usual" (one tap) and "Different": actually adds the money.
         function commitAllowance(total, hangout, savings) {

@@ -76,3 +76,7 @@ All popup creation and close commands still go through Zezo approval. Popup repl
 ## Current coverage
 
 The catalog mirrors operations implemented by the app: user listing/inspection/deletion/reset, balances, savings, allowance (including undoing the latest allowance and linked automatic effects), transfers, financial week and hangout limit, goals, full transaction history review, popup creation/review/close, scheduled app updates, points, minimum savings, and a global AI on/off switch. The global switch is stored at `appSettings/aiDisabled` and blocks AI requests from app versions that include this change. Deploy the updated `index.html` and `command-catalog.js` so each device can use these commands. It intentionally does not offer arbitrary database path writes.
+
+## Quick commands
+
+- `/add-zezo` — Adds +2 SAR to Zezo's savings balance. No arguments needed. Uses the natural form "add 2 sar to zezo".

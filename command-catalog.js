@@ -16,6 +16,7 @@ export const COMMAND_CATALOG = [
     { syntax: '/balance add <amount> <category> <username>', description: 'Add to hangout or savings', natural: 'add {amount} to {category} for {username}' },
     { syntax: '/balance subtract <amount> <category> <username>', description: 'Subtract from hangout or savings', natural: 'subtract {amount} from {category} for {username}', destructive: true },
     { syntax: '/save <amount>', description: "Add to Zezo's savings", natural: 'save {amount}' },
+    { syntax: '/add-zezo', description: 'Add +2 SAR to Zezo', natural: 'add 2 sar to zezo' },
     { syntax: '/allowance give <username> <amount>', description: 'Add allowance to hangout balance', natural: 'give {username} {amount} allowance' },
     { syntax: '/allowance undo-last <username>', description: 'Undo the latest allowance and its linked automatic transfers or goal deposits', natural: 'undo last allowance for {username}', destructive: true },
     { syntax: '/popup normal <all|all-except-zezo|username> <message>', description: 'Send a message popup with a five-second dismiss delay', natural: 'popup normal {all|all-except-zezo|username} {message}', destructive: true },
@@ -95,6 +96,7 @@ export function normalizeCommand(input) {
         return lowerAction === 'add' ? `add ${args[0]} to ${args[1]} for ${args[2]}` : `subtract ${args[0]} from ${args[1]} for ${args[2]}`;
     }
     if (lowerRoot === 'save') { need(1, '/save <amount>'); return `save ${args[0]}`; }
+    if (lowerRoot === 'add-zezo') { return 'add 2 sar to zezo'; }
     if (lowerRoot === 'allowance' && lowerAction === 'give') {
         need(2, '/allowance give <username> <amount>'); return `give ${args[0]} ${args[1]} allowance`;
     }

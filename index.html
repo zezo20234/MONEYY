@@ -628,9 +628,7 @@
         .swipe-content {
             position: relative;
             z-index: 2;
-            background-color: rgba(255, 71, 87, var(--swipe-red-alpha, 0));
-            border-radius: 12px;
-            transition: transform 420ms cubic-bezier(0.22, 1.25, 0.36, 1), background-color 140ms ease;
+            transition: transform 420ms cubic-bezier(0.22, 1.25, 0.36, 1);
             touch-action: pan-y;
             transform: translateZ(0);
             backface-visibility: hidden;
@@ -6003,6 +6001,7 @@
                         • "get balance for [username]"<br>
                         • "/user inspect [username]"<br><br>
                         <strong>Money:</strong><br>
+                        • "add 2 sar to zezo"<br>
                         • "give [username] 30 allowance"<br>
                         • "undo last allowance for [username]"<br>
                         • "transfer 20 from hangout to savings for [username]"<br><br>
@@ -19047,7 +19046,6 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     content.style.transition = 'none';
                     content.style.transform = `translateX(-${dragDistance}px)`;
                     const swipeProgress = Math.min(dragDistance / Math.max(1, container.clientWidth * 0.5), 1);
-                    content.style.setProperty('--swipe-red-alpha', String((swipeProgress * 0.28).toFixed(3)));
                     container.style.setProperty('--swipe-reveal-alpha', String((swipeProgress * 0.62).toFixed(3)));
                 }, { passive: false });
 
@@ -19075,7 +19073,6 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 function resetSwipe() {
                     container.classList.remove('swipe-dragging');
                     content.style.transform = 'translateX(0)';
-                    content.style.removeProperty('--swipe-red-alpha');
                     container.style.removeProperty('--swipe-reveal-alpha');
                 }
             });
@@ -19581,6 +19578,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (!budgetsTabContent) return;
 
             const hangoutBudget = monthlyBudgets?.hangout || 0;
+            const currentHangoutBalance = balances.hangout || 0;
             const currentSavingsBalance = balances.savings || 0;
 
             // Calculate hangout spent this month
@@ -19630,6 +19628,10 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                         <div class="card-amount">${r2(hangoutBudget)} ⃁ / month</div>
                     </div>
                     <div style="margin-top: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 14px;">
+                            <span style="color: rgba(255,255,255,0.7);">Current balance</span>
+                            <strong style="color: rgba(255,255,255,0.95);">${r2(currentHangoutBalance)} ⃁</strong>
+                        </div>
                         <div style="display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 13px; color: rgba(255,255,255,0.7);">
                             <span>Spent this month</span>
                             <span>${r2(hangoutSpent)} ⃁</span>
@@ -20060,6 +20062,12 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 const username = balanceMatch[2];
                 const amount = parseFloat(balanceMatch[3]);
                 return await cmdSetBalance(username, category, amount);
+            }
+
+            // Add 2 SAR to Zezo (quick command)
+            const addZezoMatch = cmd.match(/add\s+2\s+sar\s+to\s+zezo/i);
+            if (addZezoMatch) {
+                return await cmdAddToBalance('Zezo', 'savings', 2);
             }
 
             // Quick save command (adds to Zezo's savings)

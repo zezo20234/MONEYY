@@ -619,6 +619,7 @@
             z-index: 2;
             background: transparent;
             transition: transform 0.3s ease;
+            touch-action: pan-y;
         }
 
         .swipe-delete {
@@ -651,6 +652,40 @@
             font-size: 24px;
             cursor: pointer;
             padding: 0;
+        }
+
+        .action-transaction-row {
+            box-sizing: border-box;
+            gap: 8px;
+            margin: 0;
+            padding: 12px;
+        }
+
+        .action-transaction-row .history-details {
+            min-width: 0;
+        }
+
+        .action-transaction-row .history-type {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .transaction-edit-btn {
+            flex: 0 0 38px;
+            width: 38px;
+            height: 38px;
+            padding: 0;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.08);
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        .transaction-edit-btn:active {
+            background: rgba(0, 245, 212, 0.2);
         }
 
         .transaction-date-header {
@@ -5146,17 +5181,15 @@
                 padding: 0;
                 gap: 2px;
                 align-items: center;
-                justify-content: flex-start;
-                overflow-x: auto;
+                justify-content: space-between;
+                overflow-x: hidden;
                 overflow-y: hidden;
-                overscroll-behavior-x: contain;
-                -webkit-overflow-scrolling: touch;
             }
 
             .bottom-nav-item {
-                flex: 0 0 auto;
-                min-width: 54px;
-                max-width: 86px;
+                flex: 1 1 0;
+                min-width: 0;
+                max-width: none;
                 height: 50px;
                 padding: 4px 5px;
                 gap: 3px;
@@ -18794,6 +18827,18 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             document.getElementById('newTransactionModal').classList.add('active');
         };
 
+        window.editActionTransaction = function (key, event) {
+            if (event) event.stopPropagation();
+            const index = historyKeys.indexOf(String(key));
+            if (index < 0) {
+                showNotification('Could not find that transaction', true);
+                return;
+            }
+            // Use the full editor so transfers, allowances, and other entries
+            // keep their type-specific balance handling.
+            window.openEditTransaction(index);
+        };
+
         // Modified confirmNewTransaction to handle both add and edit
         const originalConfirmNewTransaction = window.confirmNewTransaction;
         window.confirmNewTransaction = function () {
@@ -18927,6 +18972,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 let startX = 0;
                 let currentX = 0;
                 let isDragging = false;
+                let isHorizontalSwipe = false;
                 const content = container.querySelector('.swipe-content');
                 const deleteBtn = container.querySelector('.swipe-delete');
 
@@ -18935,48 +18981,61 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 // Touch events
                 content.addEventListener('touchstart', (e) => {
                     startX = e.touches[0].clientX;
+                    currentX = startX;
                     isDragging = true;
+                    isHorizontalSwipe = false;
                 }, { passive: true });
 
                 content.addEventListener('touchmove', (e) => {
                     if (!isDragging) return;
                     currentX = e.touches[0].clientX;
                     const diff = startX - currentX;
+                    if (Math.abs(diff) > 8) isHorizontalSwipe = true;
+                    if (!isHorizontalSwipe || diff <= 0) return;
 
-                    if (diff > 0 && diff < 100) {
-                        content.style.transform = `translateX(-${diff}px)`;
-                        deleteBtn.style.transform = `translateX(${100 - diff}px)`;
-                    }
-                }, { passive: true });
+                    if (e.cancelable) e.preventDefault();
+                    const revealWidth = deleteBtn.offsetWidth || 80;
+                    const dragDistance = Math.min(diff, container.clientWidth);
+                    content.style.transition = 'none';
+                    deleteBtn.style.transition = 'none';
+                    content.style.transform = `translateX(-${dragDistance}px)`;
+                    deleteBtn.style.transform = `translateX(${Math.max(0, revealWidth - dragDistance)}px)`;
+                }, { passive: false });
 
                 content.addEventListener('touchend', () => {
                     if (!isDragging) return;
                     isDragging = false;
                     const diff = startX - currentX;
+                    content.style.transition = '';
+                    deleteBtn.style.transition = '';
 
-                    if (diff > 50) {
-                        // Swipe completed - show delete button
+                    if (diff >= container.clientWidth * 0.65) {
+                        // A deliberate full swipe requests confirmation before deleting.
+                        resetSwipe();
+                        confirmDeleteTransaction(container.dataset.key);
+                    } else if (diff > 50) {
+                        // A shorter swipe reveals the delete button for confirmation by tap.
                         content.classList.add('swiped');
                         deleteBtn.classList.add('active');
-                        content.style.transform = 'translateX(-80px)';
+                        content.style.transform = `translateX(-${deleteBtn.offsetWidth || 80}px)`;
                         deleteBtn.style.transform = 'translateX(0)';
                     } else {
-                        // Swipe not completed - reset
-                        content.classList.remove('swiped');
-                        deleteBtn.classList.remove('active');
-                        content.style.transform = 'translateX(0)';
-                        deleteBtn.style.transform = 'translateX(100%)';
+                        resetSwipe();
                     }
                 });
+
+                function resetSwipe() {
+                    content.classList.remove('swiped');
+                    deleteBtn.classList.remove('active');
+                    content.style.transform = 'translateX(0)';
+                    deleteBtn.style.transform = 'translateX(100%)';
+                }
 
                 // Click to reset when clicking outside delete button
                 content.addEventListener('click', (e) => {
                     if (content.classList.contains('swiped')) {
                         e.stopPropagation();
-                        content.classList.remove('swiped');
-                        deleteBtn.classList.remove('active');
-                        content.style.transform = 'translateX(0)';
-                        deleteBtn.style.transform = 'translateX(100%)';
+                        resetSwipe();
                     }
                 });
             });
@@ -19402,11 +19461,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             // Group by date
             const grouped = {};
-            const sorted = [...history].reverse();
-            sorted.forEach(t => {
+            const sorted = history.map((transaction, index) => ({ transaction, key: historyKeys[index] })).reverse();
+            sorted.forEach(({ transaction: t, key }) => {
                 const dateKey = t.date || (t.timestamp ? new Date(t.timestamp).toISOString().slice(0, 10) : 'Unknown');
                 if (!grouped[dateKey]) grouped[dateKey] = [];
-                grouped[dateKey].push(t);
+                grouped[dateKey].push({ transaction: t, key });
             });
 
             let html = '';
@@ -19416,21 +19475,22 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 const dateObj = new Date(dateKey);
                 const formattedDate = dateObj.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
                 html += `<div class="transaction-date-header">${formattedDate}</div>`;
-                grouped[dateKey].forEach(t => {
+                grouped[dateKey].forEach(({ transaction: t, key }) => {
                     const isPositive = t.amount > 0;
                     html += `
-                        <div class="swipe-container" data-key="${t.key}">
-                            <div class="swipe-delete" onclick="confirmDeleteTransaction('${t.key}')">
-                                <button class="swipe-delete-btn">🗑️</button>
+                        <div class="swipe-container" data-key="${key}">
+                            <div class="swipe-delete">
+                                <button type="button" class="swipe-delete-btn" title="Delete transaction" aria-label="Delete transaction" onclick="confirmDeleteTransaction('${key}')">🗑️</button>
                             </div>
                             <div class="swipe-content">
-                                <div class="history-item" style="padding: 12px; cursor: pointer;" onclick="editTransactionByKey('${t.key}')">
+                                <div class="history-item action-transaction-row" style="cursor: pointer;" onclick="editActionTransaction('${key}', event)">
                                     <div class="history-icon">${t.emoji || '💰'}</div>
                                     <div class="history-details">
                                         <div class="history-type">${t.title || t.notes || t.type}</div>
                                         <div class="history-sub">${t.category || ''} ${t.tag ? '• ' + t.tag : ''}</div>
                                     </div>
                                     <div class="history-amount ${isPositive ? 'positive' : 'negative'}">${isPositive ? '+' : ''}${r2(t.amount)} ⃁</div>
+                                    <button type="button" class="transaction-edit-btn" title="Edit transaction" aria-label="Edit transaction" onclick="editActionTransaction('${key}', event)">✏️</button>
                                 </div>
                             </div>
                         </div>

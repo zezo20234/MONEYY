@@ -614,6 +614,17 @@
             margin-bottom: 0;
         }
 
+        .swipe-container::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            border-radius: 12px;
+            background-color: rgba(255, 71, 87, var(--swipe-reveal-alpha, 0));
+            transition: background-color 140ms ease;
+            pointer-events: none;
+        }
+
         .swipe-content {
             position: relative;
             z-index: 2;
@@ -19034,6 +19045,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     content.style.transform = `translateX(-${dragDistance}px)`;
                     const swipeProgress = Math.min(dragDistance / Math.max(1, container.clientWidth * 0.5), 1);
                     content.style.setProperty('--swipe-red-alpha', String((swipeProgress * 0.28).toFixed(3)));
+                    container.style.setProperty('--swipe-reveal-alpha', String((swipeProgress * 0.62).toFixed(3)));
                 }, { passive: false });
 
                 content.addEventListener('touchend', () => {
@@ -19061,6 +19073,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     container.classList.remove('swipe-dragging');
                     content.style.transform = 'translateX(0)';
                     content.style.removeProperty('--swipe-red-alpha');
+                    container.style.removeProperty('--swipe-reveal-alpha');
                 }
             });
         }

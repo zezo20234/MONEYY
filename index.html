@@ -639,23 +639,6 @@
             white-space: nowrap;
         }
 
-        .transaction-edit-btn {
-            flex: 0 0 38px;
-            width: 38px;
-            height: 38px;
-            padding: 0;
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.08);
-            color: white;
-            font-size: 18px;
-            cursor: pointer;
-        }
-
-        .transaction-edit-btn:active {
-            background: rgba(0, 245, 212, 0.2);
-        }
-
         .transaction-date-header {
             font-size: 14px;
             font-weight: 700;
@@ -10027,6 +10010,40 @@
             setPendingDeletes(username, getPendingDeletes(username).filter((k) => k !== key));
         }
 
+        function persistHistoryUpdate(key) {
+            if (!currentUser) return;
+            const index = historyKeys.indexOf(key);
+            if (index < 0) return;
+            const username = currentUser.username;
+            cacheUserDataLocally(username);
+            if (String(key).startsWith('local_')) {
+                const queue = getPendingHistoryQueue(username);
+                const pending = queue.find(item => item.localId === key);
+                if (pending) {
+                    pending.entry = history[index];
+                    setPendingHistoryQueue(username, queue);
+                }
+                return;
+            }
+            set(ref(database, `users/${username}/history/${key}`), history[index])
+                .catch(error => console.warn('Transaction update could not sync:', error.message));
+        }
+
+        async function persistHistoryDelete(username, key) {
+            if (String(key).startsWith('local_')) {
+                setPendingHistoryQueue(username, getPendingHistoryQueue(username).filter(item => item.localId !== key));
+                return;
+            }
+            addPendingDelete(username, key);
+            if (!isOnline) return;
+            try {
+                await set(ref(database, `users/${username}/history/${key}`), null);
+            } catch (error) {
+                console.warn('Transaction deletion queued until sync:', error.message);
+                showNotification('Deletion saved on this device and will sync when connected.');
+            }
+        }
+
         let flushInProgress = false;
 
         // Pushes any locally-queued balances/history writes up to Firebase.
@@ -13082,6 +13099,9 @@ Use the conversation history provided to you to remember what's already been sai
                 weekReady.history = true;
                 if (snapshot.exists()) {
                     const historyData = snapshot.val();
+                    getPendingDeletes(username).forEach((key) => {
+                        if (!Object.prototype.hasOwnProperty.call(historyData, key)) removePendingDelete(username, key);
+                    });
                     const pendDel = getPendingDeletes(username);
                     const hKeys = Object.keys(historyData).filter(k => !pendDel.includes(k));
 
@@ -13103,6 +13123,7 @@ Use the conversation history provided to you to remember what's already been sai
                     maybeShowMonthlyRecap();
                     setTimeout(backfillPurchaseTags, 1500);
                 } else {
+                    getPendingDeletes(username).forEach((key) => removePendingDelete(username, key));
                     history = [];
                     historyKeys = [];
                     window.hiddenHistory = [];
@@ -18871,7 +18892,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     };
 
                     saveBalances();
-                    saveHistory();
+                    persistHistoryUpdate(editingTransactionKey);
                     playMoneySound();
                     showNotification('Transaction updated successfully');
                 }
@@ -18904,7 +18925,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         };
 
         // ===== Delete Transaction =====
-        window.confirmDeleteTransaction = function (key) {
+        window.confirmDeleteTransaction = async function (key) {
             if (!history || !historyKeys) return;
             const index = historyKeys.indexOf(key);
             if (index === -1) return;
@@ -18913,6 +18934,9 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (!transaction) return;
 
             if (confirm(`Are you sure you want to delete this transaction?\n\n${transaction.title || transaction.notes || transaction.type}\n${r2(transaction.amount)} ⃁`)) {
+                const username = currentUser?.username;
+                if (!username) return;
+
                 // Revert transaction effect on balance
                 if (transaction.category === 'hangout') {
                     balances.hangout = r2((balances.hangout || 0) - transaction.amount);
@@ -18920,18 +18944,19 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     balances.savings = r2((balances.savings || 0) - transaction.amount);
                 }
 
-                saveBalances();
-
                 // Remove from history
                 history.splice(index, 1);
                 historyKeys.splice(index, 1);
-                saveHistory();
+                cacheUserDataLocally(username);
+                const persistDelete = persistHistoryDelete(username, key);
+                saveBalances();
 
                 playMoneySound();
                 showNotification('Transaction deleted');
                 updateOverviewTab();
                 updateActionsTab();
                 updateBudgetsTab();
+                await persistDelete;
             }
         };
 
@@ -18975,8 +19000,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     const diff = startX - currentX;
                     content.style.transition = '';
 
-                    if (diff >= container.clientWidth * 0.75) {
-                        // Require a long swipe across most of the row, then confirm.
+                    if (diff >= container.clientWidth * 0.5) {
+                        // A halfway swipe requests confirmation before deleting.
                         resetSwipe();
                         confirmDeleteTransaction(container.dataset.key);
                     } else {
@@ -19251,6 +19276,14 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             breakdownEl.innerHTML = '';
         };
 
+        function getPlannedMonthlySavings() {
+            const configuredSavings = Number(monthlyBudgets?.savings);
+            if (Number.isFinite(configuredSavings) && configuredSavings > 0) return r2(configuredSavings);
+            const monthlyIncome = Number(userPreferences?.monthlyIncome || userPreferences?.defaultAllowanceAmount) || 0;
+            const hangoutBudget = Number(monthlyBudgets?.hangout) || 0;
+            return r2(Math.max(0, monthlyIncome - hangoutBudget));
+        }
+
         window.updateBudgetCards = function (prefix) {
             if (!currentUser) return;
 
@@ -19272,8 +19305,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
 
             // Calculate monthly savings (use budgeted income - hangout budget, not spent)
-            const budgetedIncome = userPreferences?.monthlyIncome || userPreferences?.defaultAllowanceAmount || 0;
-            const monthlySavings = budgetedIncome > 0 ? Math.max(0, budgetedIncome - hangoutBudget) : 0;
+            const monthlySavings = getPlannedMonthlySavings();
             const projectedSavings = currentSavingsBalance + (monthlySavings * 2);
 
             // Update overview budget cards
@@ -19387,7 +19419,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return;
             }
 
-            const recent = history.slice(-3).reverse();
+            // `history` is stored newest-first, so keep its first three entries.
+            const recent = history.slice(0, 3);
             let html = '';
             recent.forEach(t => {
                 const isPositive = t.amount > 0;
@@ -19443,7 +19476,6 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                                         <div class="history-sub">${t.category || ''} ${t.tag ? '• ' + t.tag : ''}</div>
                                     </div>
                                     <div class="history-amount ${isPositive ? 'positive' : 'negative'}">${isPositive ? '+' : ''}${r2(t.amount)} ⃁</div>
-                                    <button type="button" class="transaction-edit-btn" title="Edit transaction" aria-label="Edit transaction" onclick="editActionTransaction('${key}', event)">✏️</button>
                                 </div>
                             </div>
                         </div>
@@ -19497,16 +19529,9 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             // Calculate days until week ends
             const daysUntilWeekEnd = 7 - Math.ceil((new Date() - weekStart) / (1000 * 60 * 60 * 24));
 
-            // Calculate monthly savings
-            let monthlySavings = 0;
-            if (history && history.length > 0) {
-                history.forEach(t => {
-                    const tDate = new Date(t.date || t.timestamp);
-                    if (tDate >= monthStart && t.amount > 0 && t.category === 'savings') {
-                        monthlySavings += t.amount;
-                    }
-                });
-            }
+            // Project planned savings from the allowance setup, even before
+            // this month's allowance transaction has been recorded.
+            const monthlySavings = getPlannedMonthlySavings();
 
             // Calculate projected savings in 2 months
             const projectedSavings = currentSavingsBalance + (monthlySavings * 2);

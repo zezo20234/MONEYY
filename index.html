@@ -19928,7 +19928,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 ...preferences,
                 showSetupAgain: true
             });
-            return `✅ Setup Guide scheduled for ${username}. It will open the next time they launch Money.`;
+            return `✅ Setup Guide scheduled for ${username}. It will open the next time they launch Money, or immediately if they are already signed in.`;
         }
 
         async function parseAndExecuteCommand(command) {
@@ -21211,12 +21211,14 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         // ===== Setup wizard =====
         // Shown the next time the app opens whenever monthly income / split
         // haven't been set yet. "Later" only snoozes it for this session.
+        const SETUP_GUIDE_VERSION = 2;
         let setupSnoozedFor = null;
         const swState = { step: 1, income: '', ps: true, hang: 50, save: 38, fromSettings: false, budgetMode: 'balanced' };
 
         function needsSetupWizard() {
             if (!currentUser) return false;
-            if (currentUser.username.toLowerCase() === 'asser' && !userPreferences?.showSetupAgain) return false; // Asser's plan is preconfigured unless explicitly requested
+            const guideNeedsUpgrade = Number(userPreferences?.setupGuideVersion || 0) < SETUP_GUIDE_VERSION;
+            if (currentUser.username.toLowerCase() === 'asser' && !guideNeedsUpgrade && !userPreferences?.showSetupAgain) return false; // Asser's plan is preconfigured unless explicitly requested or the guide changed
             console.log('needsSetupWizard check:', {
                 hasPrefs: !!userPreferences,
                 setupCompleted: userPreferences?.setupCompleted,
@@ -21224,7 +21226,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 defaultAllowanceAmount: userPreferences?.defaultAllowanceAmount
             });
             // Show setup wizard for all users who haven't completed it or want to update
-            return !(userPreferences && userPreferences.setupCompleted) || (userPreferences && userPreferences.showSetupAgain);
+            return guideNeedsUpgrade || !(userPreferences && userPreferences.setupCompleted) || (userPreferences && userPreferences.showSetupAgain);
         }
 
         function maybeShowSetupWizard() {
@@ -21470,6 +21472,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 hangoutBudgetPerDay: Math.round(hangoutAmount / 30),
                 minimumSavings: 0,
                 setupCompleted: true,
+                setupGuideVersion: SETUP_GUIDE_VERSION,
                 showSetupAgain: false,
                 aiPriceRatingsEnabled: document.getElementById('swPriceRatings').checked
             });

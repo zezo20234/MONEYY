@@ -5172,7 +5172,25 @@
         .adm-tx-a.pos { color: var(--accent-1, #00f5d4); }
         .adm-tx-a.neg { color: #ff6b6b; }
         .adm-raw { margin: 10px 0 0; max-height: 420px; overflow: auto; font-size: 11px; line-height: 1.5; background: rgba(0,0,0,0.4); padding: 10px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; }
-    </style>
+    
+        /* Solid theme surfaces: keep the selected palette without translucent glass. */
+        *, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+        body::before { display: none !important; }
+        .header, .balance-card, .history-item.liquid-glass, [class*='liquid-glass'], .modal-content, .bottom-nav,
+        .ai-weekly-card, .transaction-feedback, .section, .card, .rw-balance, .rw-card, .rw-item, .sw-choice, .settings-disclosure {
+            background-color: var(--bg-color-2, #1a1a2e) !important;
+            background-image: none !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        .balance-card::before { display: none !important; }
+        #startupSplash { background: var(--bg-color, #0a0a0a) !important; }
+        .settings-disclosure > summary { cursor: pointer; list-style: none; }
+        .settings-disclosure > summary::-webkit-details-marker { display: none; }
+        .settings-disclosure > summary::after { content: '⌄'; margin-left: auto; transition: transform .18s ease; }
+        .settings-disclosure[open] > summary::after { transform: rotate(180deg); }
+        .settings-disclosure-body { padding-top: 12px; }
+</style>
     <style>
         /* ===== Rewards (points for logging purchases) ===== */
         .rw-chip { display:inline-flex; align-items:center; gap:6px; margin:8px 4px 0; padding:6px 12px; border-radius: 10px;
@@ -6670,7 +6688,7 @@
                         onkeydown="if(event.key==='Enter'){setupNext();}">
                     <span>⃁</span>
                 </div>
-                <div class="sw-hint">This is the allowance you get each month. You can change it later in Settings.</div>
+                <div class="sw-hint">This is the allowance you get each month. Run the Setup Guide again to change it.</div>
                 <div class="sw-error" id="swError" aria-live="polite"></div>
                 <button type="button" class="modal-btn confirm sw-next" onclick="setupNext()">Next</button>
             </section>
@@ -6767,7 +6785,7 @@
                 <div class="ac-head"><span class="ac-name">Different</span></div>
                 <div class="ac-desc">Change the amount or the split for this allowance only. Your usual stays the same.</div>
             </button>
-            <button type="button" class="ac-link" onclick="closeModal('allowanceChoiceModal'); openSettingsModal();">Change my usual in Settings</button>
+            <button type="button" class="ac-link" onclick="closeModal('allowanceChoiceModal'); openSetupWizard(true);">Change my usual in Setup Guide</button>
         </div>
     </div>
 
@@ -6872,71 +6890,7 @@
                 <button type="button" class="modal-btn cancel" style="width:100%; margin-top:12px; padding:12px; font-size:14px;"
                     onclick="resetThemeToDefault()">↺ Reset to Default Colors</button>
 
-                <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1);">
-                    <label class="form-label">🪟 Glass Clarity</label>
-                    <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:12px;">Adjust how blurry the glass effect is. Lower = more transparent, Higher = more matte.</small>
-                    <input type="range" id="glassBlurSlider" class="slider" min="0" max="30" value="1" step="1"
-                        style="width:100%;"
-                        oninput="updateGlassBlur(this.value)">
-                    <div style="display:flex; justify-content:space-between; margin-top:8px; font-size:12px; color:rgba(255,255,255,0.5);">
-                        <span>Clear</span>
-                        <span id="glassBlurValue">1px</span>
-                        <span>Matte</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label class="form-label">💵 Monthly Income (⃁)</label>
-                <input type="number" class="form-input" id="settingsMonthlyIncome" inputmode="numeric" placeholder="e.g. 120" oninput="updateSettingsSplitRemainder()">
-                <small style="color: rgba(255,255,255,0.5); display:block; margin-top:6px;">This is your usual allowance. "I Got Allowance" can add it in one tap using the split below.</small>
-                <button type="button" class="modal-btn cancel"
-                    style="width:100%; margin-top:10px; padding:12px; font-size:14px;"
-                    onclick="closeModal('settingsModal'); openSetupWizard(true);">Run the setup guide again</button>
-            </div>
-
-            <div class="form-group">
-                <label class="form-label">Hangout Limit (⃁)</label>
-                <input type="number" class="form-input" id="settingsHangoutLimit" placeholder="140">
-                <small style="color: rgba(255,255,255,0.5);">Maximum amount before excess moves to Savings</small>
-            </div>
-
-            <div class="form-group" id="homeLayoutSettings">
-                <label class="form-label">🏠 Home Screen Choices</label>
-                <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">Choose which balance card and shortcut button appear first on your Home screen.</small>
-                <label for="homeFirstBalanceCard" style="font-size:13px; display:block; margin-bottom:6px;">First balance card</label>
-                <select class="form-input" id="homeFirstBalanceCard">
-                    <option value="hangout">Hangout</option>
-                    <option value="savings">Savings</option>
-                </select>
-                <label for="homeFirstAction" style="font-size:13px; display:block; margin:12px 0 6px;">First shortcut button</label>
-                <select class="form-input" id="homeFirstAction">
-                    <option value="allowance">I Got Allowance</option>
-                    <option value="addMoney">Add Money</option>
-                    <option value="transfer">Transfer</option>
-                    <option value="purchase">Log Purchase</option>
-                    <option value="setMoney">Set Exact Money</option>
-                    <option value="goals">Goals</option>
-                    <option value="message">Add Message</option>
-                </select>
-            </div>
-
-            <div class="form-group" id="fixedAmountSettings">
-                <label class="form-label">Default Allowance Split (⃁)</label>
-                <div id="settingsAmountSplitGrid"
-                    style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
-                    <div>
-                        <label style="font-size: 12px; color: rgba(255,255,255,0.6);">Hangout</label>
-                        <input type="number" class="form-input" id="settingsFixedHangout" inputmode="numeric" min="0"
-                            placeholder="35" oninput="updateSettingsSplitRemainder()">
-                    </div>
-                    <div>
-                        <label style="font-size: 12px; color: rgba(255,255,255,0.6);">Savings</label>
-                        <input type="number" class="form-input" id="settingsFixedSavings" inputmode="numeric" min="0"
-                            placeholder="25" oninput="updateSettingsSplitRemainder()">
-                    </div>
-                </div>
-                <small id="settingsSplitNote" style="color: rgba(255,255,255,0.5); display:block; margin-top:6px;"></small>
+                
             </div>
 
             <!-- AI Settings (Groq and Gemini — both keys supported) -->
@@ -6962,17 +6916,7 @@
 
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Each provider uses <strong>your own</strong> API key — nothing is bundled into this file. Saved only on this device.</small>
 
-                <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08);">
-                    <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
-                        <input type="checkbox" id="aiActionsEnabledToggle" checked
-                            onchange="setAIActionsEnabled(this.checked)" style="width:18px; height:18px;">
-                        <span style="font-size: 14px;">🤖 Let the AI take actions when I ask it to (purchases,
-                            transfers, budget settings)</span>
-                    </label>
-                    <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">The AI only proposes
-                        an action when you explicitly ask for one — it will always show you exactly what it wants to
-                        do and wait for your approval first. Nothing happens without you tapping Approve.</small>
-                </div>
+                <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">When you ask, AI can suggest an action. It always waits for your approval before doing it.</small>
             </div>
 
             <!-- App Lock (PIN) section -->
@@ -7012,105 +6956,6 @@
                         onclick="disconnectDiscordFromSettings()">Disconnect</button>
                 </div>
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Ask Zezo for the webhook URL.</small>
-            </div>
-
-            <!-- Budget Planning section -->
-            <div class="form-group" id="budgetSettingsSection"
-                style="border-top: 1px solid rgba(255,255,255,0.12); padding-top: 16px;">
-                <label class="form-label">📊 Monthly Budget Planning</label>
-                <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-                    <button type="button" class="mode-option-btn selected" id="budgetModeAutoBtn" style="flex:1;"
-                        onclick="setBudgetMode('auto')">Auto<span class="mode-option-sub">From your allowance</span></button>
-                    <button type="button" class="mode-option-btn" id="budgetModeCustomBtn" style="flex:1;"
-                        onclick="setBudgetMode('custom')">Custom<span class="mode-option-sub">Set it yourself</span></button>
-                </div>
-                <small id="budgetModeNote" style="color: rgba(255,255,255,0.5); display:block; margin-bottom: 12px;"></small>
-
-                <!-- Auto: read-only, calculated from the monthly income + allowance split above -->
-                <div id="budgetAutoView" style="margin-bottom: 16px;"></div>
-
-                <!-- Custom: the user's own numbers -->
-                <div id="budgetCustomView" style="display:none;">
-                    <div class="form-group">
-                        <label class="form-label">Monthly Budget Target (⃁)</label>
-                        <input type="number" class="form-input" id="monthlyBudgetTarget" placeholder="140" inputmode="numeric" oninput="updateBudgetCustomTotal()">
-                        <small style="color: rgba(255,255,255,0.5);">Your total monthly spending goal</small>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Budget Category Breakdown</label>
-                        <div id="budgetCategoryGrid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
-                            <div>
-                                <label style="font-size: 12px; color: rgba(255,255,255,0.6);">Hangout %</label>
-                                <input type="number" class="form-input" id="budgetHangoutPercent" value="50" min="0" max="100" oninput="updateBudgetCustomTotal()">
-                            </div>
-                            <div>
-                                <label style="font-size: 12px; color: rgba(255,255,255,0.6);">Savings %</label>
-                                <input type="number" class="form-input" id="budgetSavingsPercent" value="30" min="0" max="100" oninput="updateBudgetCustomTotal()">
-                            </div>
-                        </div>
-                        <small id="budgetCustomTotal" style="display:block; margin-top: 8px; color: rgba(255,255,255,0.5);"></small>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label">Budget Alert Threshold (%)</label>
-                    <input type="number" class="form-input" id="budgetAlertThreshold" placeholder="80" min="50" max="100">
-                    <small style="color: rgba(255,255,255,0.5);">Get notified when you've used this % of your budget</small>
-                </div>
-            </div>
-
-            <!-- Monthly Cycle section (Zezo only) -->
-            <div class="form-group" id="monthCycleSettingsSection"
-                style="display:none; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 16px;">
-                <label class="form-label">🗓️ Monthly Cycle (Zezo only)</label>
-                <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:12px;">Controls when "this
-                    month" starts for everyone's charts, budgets and reports. Use this when allowance lands a few
-                    days early so those purchases still count toward the old month instead of the new one.</small>
-                <div style="background: rgba(255,255,255,0.05); border-radius: 12px; padding: 14px; margin-bottom: 12px;">
-                    <div style="font-size: 12px; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 0.5px;">Current Month</div>
-                    <div id="cycleSettingsLabel" style="font-size: 19px; font-weight: 800; margin: 4px 0 2px; color: var(--accent-1, #00f5d4);">—</div>
-                    <div id="cycleSettingsStarted" style="font-size: 13px; color: rgba(255,255,255,0.6);"></div>
-                    <div id="cycleSettingsNow" style="font-size: 12px; color: rgba(255,255,255,0.4); margin-top: 6px;"></div>
-                </div>
-                <div style="background: rgba(255,255,255,0.05); border-radius: 12px; padding: 14px; margin-bottom: 12px;">
-                    <div style="font-size: 12px; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 0.5px;">Current Week</div>
-                    <div id="weekSettingsCurrent" style="font-size: 19px; font-weight: 800; margin: 4px 0 10px; color: var(--accent-1, #00f5d4);">—</div>
-                    <div id="weekSettingsMode" style="font-size:12px; color: rgba(255,255,255,0.55); margin-bottom:6px;"></div>
-                    <div class="week-pick" id="weekPick">
-                        <button type="button" onclick="setWeekManually(1)">1</button>
-                        <button type="button" onclick="setWeekManually(2)">2</button>
-                        <button type="button" onclick="setWeekManually(3)">3</button>
-                        <button type="button" onclick="setWeekManually(4)">4</button>
-                    </div>
-                    <div class="week-mode-row">
-                        <button type="button" id="weekAutoBtn" onclick="setWeekAuto()">🔄 Follow the date (Auto)</button>
-                    </div>
-                    <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Tap a week number to switch everyone to it. It stays on that week until you change it, and the weekly Hangout / Savings budgets start counting from that moment. Auto = by date: 1-7 = Week 1, 8-14 = Week 2, 15-21 = Week 3, 22 onwards = Week 4. Starting a new month puts a manual week back to Week 1. From the 28th to the 1st the app asks every day if you got your allowance yet.</small>
-                </div>
-                <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                    <button type="button" class="modal-btn confirm" style="flex:1; min-width:140px;"
-                        onclick="openStartNewMonthModal(false)">🚀 Start New Month</button>
-                    <button type="button" class="modal-btn cancel" id="revertMonthBtn" style="flex:1; min-width:140px;"
-                        onclick="revertToLastMonth()">↩️ Go Back to Last Month</button>
-                </div>
-            </div>
-
-            <!-- Backup & Restore section -->
-            <div class="form-group" id="backupSettingsSection"
-                style="border-top: 1px solid rgba(255,255,255,0.12); padding-top: 16px;">
-                <label class="form-label">💾 Backup & Restore</label>
-                <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:12px;">Export your data as a
-                    file for safekeeping, or restore it on this or another device.</small>
-                <div style="display:flex; gap:10px; flex-wrap: wrap;">
-                    <button type="button" class="modal-btn cancel" style="flex:1; min-width:140px;"
-                        onclick="exportBackupData()">⬇️ Export Backup</button>
-                    <button type="button" class="modal-btn cancel" style="flex:1; min-width:140px;"
-                        onclick="document.getElementById('backupRestoreFileInput').click()">⬆️ Restore Backup</button>
-                </div>
-                <input type="file" id="backupRestoreFileInput" accept="application/json,.json" style="display:none;"
-                    onchange="importBackupData(event)">
-                <div id="backupStatusText" style="font-size: 13px; color: rgba(255,255,255,0.6); margin-top: 10px;">
-                </div>
             </div>
 
             <!-- Updates section — always at the very bottom of Settings -->
@@ -7213,7 +7058,7 @@
                 </div>
             </div>
 
-            <div class="form-group">
+            <div class="form-group" id="bugReportsSettingsSection">
                 <label class="form-label">🐛 Bug Reports</label>
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">Report bugs or view bug reports inbox.</small>
                 <button type="button" class="modal-btn cancel" style="width:100%;"
@@ -7221,8 +7066,7 @@
             </div>
 
             <div class="modal-actions">
-                <button class="modal-btn cancel" onclick="closeModal('settingsModal')">Cancel</button>
-                <button class="modal-btn confirm" onclick="saveSettings()">Save Settings</button>
+                <button class="modal-btn confirm" onclick="saveSettings()">Done</button>
             </div>
         </div>
     </div>
@@ -7246,33 +7090,6 @@
     </div>
 
     <!-- AI API Key Modal (removed - keys now edited inline in Settings) -->
-
-    <!-- Start New Month Modal (Zezo only) -->
-    <div class="modal" id="startNewMonthModal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <div class="modal-title">🚀 Start New Month</div>
-                <button class="close-btn" onclick="cancelStartNewMonth()">&times;</button>
-            </div>
-            <div id="newMonthReasonNote" style="display:none; background: rgba(0,245,212,0.1); border: 1px solid rgba(0,245,212,0.3); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: rgba(255,255,255,0.85); margin-bottom: 14px;">
-                💡 Looks like you just added your allowance — want this to be the start of a new month?
-            </div>
-            <p style="color: rgba(255,255,255,0.6); font-size: 14px; margin-bottom: 16px;">Everything logged from
-                right now counts toward this new month — for everyone. Anything logged before this moment stays in
-                the old month.</p>
-            <div class="form-group">
-                <label class="form-label">Month name</label>
-                <input type="text" class="form-input" id="newMonthLabelInput" placeholder="September 2026">
-                <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Auto-filled with the
-                    current month — edit it if you'd rather call it something else.</small>
-            </div>
-            <div id="newMonthDateNote" style="font-size:13px; color: rgba(255,255,255,0.5); margin-bottom: 4px;"></div>
-            <div class="modal-actions">
-                <button class="modal-btn cancel" onclick="cancelStartNewMonth()">Not now</button>
-                <button class="modal-btn confirm" onclick="confirmStartNewMonth()">Start New Month</button>
-            </div>
-        </div>
-    </div>
 
     <!-- First-time PIN setup prompt -->
     <div class="modal" id="pinPromptModal">
@@ -7742,17 +7559,10 @@
         };
         window.resetThemeToDefault = function () {
             localStorage.removeItem(THEME_STORAGE);
-            localStorage.removeItem('glass_blur');
             applyTheme(DEFAULT_THEME);
             populateAppearanceInputs();
             renderThemePresets();
             showNotification('Appearance reset to default');
-        };
-        window.updateGlassBlur = function (value) {
-            const px = value + 'px';
-            document.documentElement.style.setProperty('--glass-blur', px);
-            document.getElementById('glassBlurValue').textContent = px;
-            localStorage.setItem('glass_blur', value);
         };
         function populateAppearanceInputs() {
             const theme = getSavedTheme();
@@ -7761,12 +7571,6 @@
                 const el = document.getElementById(map[k]);
                 if (el) el.value = theme[k];
             });
-            const glassBlur = localStorage.getItem('glass_blur') || '1';
-            const slider = document.getElementById('glassBlurSlider');
-            if (slider) {
-                slider.value = glassBlur;
-                document.getElementById('glassBlurValue').textContent = glassBlur + 'px';
-            }
         }
         // Renders the 10 preset swatch cards and highlights whichever one
         // matches the currently-applied theme (if any).
@@ -7810,9 +7614,6 @@
         applyTheme(getSavedTheme());
         renderThemePresets();
 
-        // Apply saved glass blur setting
-        const savedGlassBlur = localStorage.getItem('glass_blur');
-        document.documentElement.style.setProperty('--glass-blur', (savedGlassBlur || '1') + 'px');
 
         // ===== Saudi Riyal symbol (U+20C1) compatibility fallback =====
         // The official Saudi Riyal sign was only added to Unicode in version
@@ -8057,7 +7858,7 @@
             const today = todayOverride || riyadhDayString(riyadhNow());
             const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), dom = Number(today.slice(8, 10));
             let week = dateWeekOf(dom);
-            const manual = !todayOverride && weekState && weekState.mode === 'manual' && weekState.week >= 1 && weekState.week <= 4;
+            const manual = false;
             if (manual) week = weekState.week;
             let period = null; // "YYYY-MM-28" of the month the allowance period started in
             if (dom >= 28) period = today.slice(0, 7) + '-28';
@@ -8069,7 +7870,7 @@
         // Never earlier than the start of the current financial month.
         function getWeekStartMs() {
             const cycleStart = getCurrentCycle().startDate.getTime();
-            if (weekState && weekState.mode === 'manual' && weekState.startedAt) {
+            if (false) {
                 const t = Date.parse(weekState.startedAt);
                 if (Number.isFinite(t)) return Math.max(t, cycleStart);
             }
@@ -8087,7 +7888,7 @@
             const y = Number(w.today.slice(0, 4)), m = Number(w.today.slice(5, 7)), dom = Number(w.today.slice(8, 10));
             const dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
             let endDom = [7, 14, 21, dim][dateWeekOf(dom) - 1];
-            if (w.manual) {
+            if (false) {
                 if (w.week === 4) endDom = dim;
                 else {
                     const st = new Date(getWeekStartMs() + RIYADH_OFFSET_MS);
@@ -8725,12 +8526,7 @@
             });
             g('reminderSettings/windows', (v) => { admGWins = v || {}; });
             g('reminderSettings/dayOverrides', (v) => { admGDays = v || {}; });
-            g('financialCycle/history', (v) => {
-                const cycles = Object.values(v || {});
-                const latest = cycles.map((c) => new Date(c.startDate).getTime()).filter(Boolean).sort((a, b) => a - b).pop();
-                const today = riyadhDayString(riyadhNow());
-                admCycleStartDay = latest ? riyadhDayString(new Date(latest + RIYADH_OFFSET_MS)) : today.slice(0, 8) + '01';
-            });
+            { const today = riyadhDayString(riyadhNow()); admCycleStartDay = today.slice(0, 8) + '01'; }
 
             // connection indicator
             admUnsubs.push(onValue(ref(database, '.info/connected'), (sn) => admSetLive(sn.val() === true)));
@@ -8774,9 +8570,8 @@
             sumEl.textContent = 'Loading users…';
             listEl.innerHTML = '';
             try {
-                const [namesRes, histSnap, daysSnap, winSnap, dayOvSnap, keepSnap] = await Promise.all([
+                const [namesRes, daysSnap, winSnap, dayOvSnap, keepSnap] = await Promise.all([
                     fetch(`${firebaseConfig.databaseURL}/users.json?shallow=true`).then((r) => r.json()),
-                    get(ref(database, 'financialCycle/history')),
                     get(ref(database, 'reminderSettings/intervalDays')),
                     get(ref(database, 'reminderSettings/windows')),
                     get(ref(database, 'reminderSettings/dayOverrides')),
@@ -8788,10 +8583,8 @@
                 admGDays = dayOvSnap.exists() ? dayOvSnap.val() : {};
                 const gd = daysSnap.exists() ? Number(daysSnap.val()) : 3;
                 admGlobalDays = gd >= 1 ? gd : 3;
-                const cycles = Object.values(histSnap.exists() ? histSnap.val() : {});
-                const latest = cycles.map((c) => new Date(c.startDate).getTime()).filter(Boolean).sort((a, b) => a - b).pop();
                 const today = riyadhDayString(riyadhNow());
-                admCycleStartDay = latest ? riyadhDayString(new Date(latest + RIYADH_OFFSET_MS)) : today.slice(0, 8) + '01';
+                admCycleStartDay = today.slice(0, 8) + '01';
 
                 const names = Object.keys(namesRes || {});
                 const fields = ['discordWebhook', 'lastPurchaseAt', 'lastActive', 'lastReminderDay', 'lastReminderAt', 'reminderClockStart',
@@ -11310,10 +11103,7 @@ Rules:
         // enabled, nothing ever executes without the user tapping Approve on the
         // specific action card shown in chat — see AI_ACTIONS / handleAIActionBlock.
         const AI_ACTIONS_ENABLED_STORAGE = 'mm_ai_actions_enabled';
-        function isAIActionsEnabled() {
-            const stored = localStorage.getItem(AI_ACTIONS_ENABLED_STORAGE);
-            return stored === null ? true : stored === '1'; // default ON
-        }
+        function isAIActionsEnabled() { return true; }
         window.setAIActionsEnabled = function (enabled) {
             localStorage.setItem(AI_ACTIONS_ENABLED_STORAGE, enabled ? '1' : '0');
             showNotification(enabled ? 'AI can now propose actions (with your approval each time)' : 'AI actions turned off');
@@ -11894,7 +11684,7 @@ Rules:
                 '- These actions cover every setting, every bucket balance, purchases, transfers, and goals in the app — there is no separate "chart" action, because charts are just a live view of this same balance/history data and update automatically whenever any of the above runs.',
                 '- Always include a short, plain-language "summary" on each task describing exactly what will happen — this is shown to the user on the permission card, so make it clear and specific (amounts, buckets, names).',
                 '- Never say an action is already done — say something like "Here\'s what I\'ll do, just confirm below." Everything, including a whole batch of tasks, still only runs after the user taps Approve, and after they approve they get a Revert button that undoes the entire batch in one tap.'
-            ].join('\n') : 'The user has turned OFF AI actions in Settings → AI Settings. You cannot propose, perform, or claim to perform any action (purchases, transfers, or settings changes). If they ask you to do one of these, tell them to turn on "Let the AI take actions" in Settings → AI Settings first.';
+            ].join('\n') : 'You may propose actions when the user asks. Always show the exact action and wait for the user to approve it before making any change.';
 
             const systemPrompt = `You are the built-in assistant for a personal money management app. You're a friendly, general-purpose helper — you can chat about anything the user brings up (school, random questions, advice, whatever). You also happen to have access to the user's financial data below, so when the conversation is about money, budgeting, purchases, or their balances, use that data to give personalized, practical advice.
 
@@ -11902,7 +11692,7 @@ Current Financial Context:
 - Total Balance: ${context.userProfile.totalBalance} ⃁
 - Hangout Balance: ${context.userProfile.balances.hangout} ⃁ (Limit: ${context.spendingAnalysis.hangoutLimit} ⃁)
 - Savings Balance: ${context.userProfile.balances.savings} ⃁
-- Financial month (custom cycle): ${context.spendingAnalysis.currentMonth} (started ${context.spendingAnalysis.financialMonthStarted})
+- Calendar month: ${context.spendingAnalysis.currentMonth} (started ${context.spendingAnalysis.financialMonthStarted})
 - Monthly Spending (this financial month): ${context.spendingAnalysis.monthlySpending} ⃁
 - Weekly Spending: ${context.spendingAnalysis.weeklySpending} ⃁
 - Hangout Remaining: ${context.spendingAnalysis.hangoutRemaining} ⃁
@@ -12610,7 +12400,6 @@ Use the conversation history provided to you to remember what's already been sai
         // actually lands), instead of always being the 1st of the calendar month.
         // Stored at a shared Firebase path (not per-user) so every account's
         // charts/budgets/reports agree on when the current month began.
-        let cycleHistory = []; // sorted ascending by startDate: [{ key, label, startDate }]
         let cycleListenerAttached = false;
         let cycleClockInterval = null;
 
@@ -15047,7 +14836,7 @@ Use the conversation history provided to you to remember what's already been sai
         };
 
         // ===== Category-Specific Alerts (feature 10) =====
-        // Uses the existing per-category budget % (Settings → Monthly Budget Planning)
+        // The Setup Guide budget split controls each category automatically.
         // to warn when a category's spend-this-month crosses the alert threshold.
         function getMonthlySpendingByCategory() {
             const firstDayOfMonth = getCurrentCycle().startDate;
@@ -15066,7 +14855,7 @@ Use the conversation history provided to you to remember what's already been sai
         // ===== Budget breakdown: Auto (follows the allowance split) or Custom (edited by the user) =====
         // Auto is the default for everyone: the monthly budget is the usual allowance and each
         // category's budget is that category's share of it, so it updates by itself whenever the
-        // income or split changes. Custom keeps the numbers the user typed in Settings.
+        // income or split changes. The setup guide split controls both category budgets automatically.
         const BUDGET_LEGACY_DEFAULTS = { target: 140, hangout: 50, savings: 30 };
         const BUDGET_CATEGORY_LABELS = { hangout: 'Hangout', savings: 'Savings' };
 
@@ -15112,27 +14901,28 @@ Use the conversation history provided to you to remember what's already been sai
         }
 
         function getAutoBudgetPlan() {
-            const total = getUsualAllowanceAmount();
-            const split = computeAllowanceSplit(total, 'normal');
-            return makeBudgetPlan('auto', total, split, userPreferences.enablePlaystation);
+            const p = userPreferences || {};
+            const categories = monthlyBudgets || {};
+            let hangout = Math.max(0, Math.round(Number(categories.hangout ?? p.fixedHangoutAmount ?? 0)));
+            let savings = Math.max(0, Math.round(Number(categories.savings ?? p.fixedSavingsAmount ?? 0)));
+            const income = Math.max(0, Math.round(Number(p.monthlyIncome || p.defaultAllowanceAmount || (hangout + savings))));
+            // Older accounts may not have a monthlyBudgets record yet; rebuild their auto split from Setup Guide preferences.
+            if (hangout + savings === 0 && income > 0) {
+                if (p.useFixedAmounts && (Number(p.fixedHangoutAmount) + Number(p.fixedSavingsAmount) > 0)) {
+                    hangout = Math.max(0, Math.round(Number(p.fixedHangoutAmount) || 0));
+                    savings = Math.max(0, Math.round(Number(p.fixedSavingsAmount) || 0));
+                } else {
+                    const legacySplit = computeAllowanceSplit(income, 'normal');
+                    hangout = Math.max(0, Math.round(Number(legacySplit.hangout) || 0));
+                    savings = Math.max(0, Math.round(Number(legacySplit.savings) || 0));
+                }
+            }
+            const target = income || hangout + savings;
+            return makeBudgetPlan('auto', target, { hangout, savings }, false);
         }
 
         function getBudgetPlan() {
-            const p = userPreferences || {};
-            if (!isBudgetCustom(p)) return getAutoBudgetPlan();
-            const d = BUDGET_LEGACY_DEFAULTS;
-            const psOn = !!p.enablePlaystation;
-            const target = budgetNum(p.monthlyBudgetTarget, d.target) > 0 ? budgetNum(p.monthlyBudgetTarget, d.target) : d.target;
-            const pct = {
-                hangout: budgetNum(p.budgetHangoutPercent, d.hangout),
-                savings: budgetNum(p.budgetSavingsPercent, d.savings),
-    
-            };
-            return makeBudgetPlan('custom', target, {
-                hangout: target * pct.hangout / 100,
-                savings: target * pct.savings / 100,
-    
-            }, psOn);
+            return getAutoBudgetPlan();
         }
 
         // Turn the current (auto) numbers into saved custom numbers, so a change to one of them
@@ -15154,7 +14944,7 @@ Use the conversation history provided to you to remember what's already been sai
             if (!card || !list || !currentUser) return;
 
             const plan = getBudgetPlan();
-            const alertThreshold = userPreferences.budgetAlertThreshold || 80;
+            const alertThreshold = 80;
             const cats = plan.cats;
             const spentByCategory = getMonthlySpendingByCategory();
             const modeTag = document.getElementById('categoryBudgetModeTag');
@@ -16198,10 +15988,7 @@ Be specific, mention actual amounts and categories. Be encouraging but honest. N
             const navUsers = document.getElementById('nav-users');
             if (navUsers) navUsers.style.display = isZezo ? 'flex' : 'none';
 
-            // Monthly Cycle controls in Settings — Zezo only (everyone still sees
-            // the read-only "current month" badge at the top of Home)
-            const cycleSection = document.getElementById('monthCycleSettingsSection');
-            if (cycleSection) cycleSection.style.display = isZezo ? 'block' : 'none';
+            // Everyone follows the same calendar month automatically.
 
             // Admin Panel button in Settings — Zezo only (and close the page if someone else logs in)
             const adminSection = document.getElementById('adminPanelSettingsSection');
@@ -16223,75 +16010,38 @@ Be specific, mention actual amounts and categories. Be encouraging but honest. N
         }
 
         /* ============================================================
-           FINANCIAL MONTH CYCLE (shared, controlled by Zezo)
+           CALENDAR MONTH CYCLE (automatic, Riyadh time)
            ============================================================
-           Everything below reads/writes `financialCycle/history` in Firebase —
-           a shared path (not under users/<name>) so the "current month"
-           boundary is the same for every account. Only Zezo can start or
-           undo a new month, but everyone's charts/budgets/reports follow it.
+           All charts, budgets, and reports use the current calendar month.
         */
 
         // Attach the shared listener once. Mirrors listenForUpdates() above.
         function listenForFinancialCycle() {
             if (cycleListenerAttached) return;
             cycleListenerAttached = true;
-            const cycleRef = ref(database, 'financialCycle/history');
-            onValue(cycleRef, (snapshot) => {
-                const val = snapshot.exists() ? snapshot.val() : {};
-                cycleHistory = Object.entries(val)
-                    .map(([key, v]) => ({ key, label: v.label, startDate: v.startDate }))
-                    .sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
-                renderMonthCycleUI();
-                if (currentUser) updateUI();
-            });
-
-            // Zezo's manual week (shared, same idea as the month cycle)
-            onValue(ref(database, 'financialCycle/week'), (snapshot) => {
-                weekState = snapshot.exists() ? snapshot.val() : null;
-                renderMonthCycleUI();
-            });
-
-            // Live-updating clock in the header/settings (every 30s is plenty).
-            if (!cycleClockInterval) {
-                cycleClockInterval = setInterval(renderMonthCycleUI, 30000);
-            }
+            renderMonthCycleUI();
+            if (!cycleClockInterval) cycleClockInterval = setInterval(renderMonthCycleUI, 30000);
         }
 
-        // The active month: the most recently started custom cycle, or (if
-        // Zezo has never started one) the current calendar month as a sane default.
+        // The active month is always the current calendar month in Riyadh time.
         function getCurrentCycle() {
-            if (cycleHistory.length > 0) {
-                const last = cycleHistory[cycleHistory.length - 1];
-                return { label: last.label, startDate: new Date(last.startDate) };
-            }
-            // No month started yet: use the calendar month in Riyadh time, so every device agrees
             const rNow = new Date(Date.now() + 3 * 60 * 60 * 1000);
             const y = rNow.getUTCFullYear(), m = rNow.getUTCMonth();
+            const startDate = new Date(Date.UTC(y, m, 1) - 3 * 60 * 60 * 1000);
             return {
                 label: new Date(Date.UTC(y, m, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
-                startDate: new Date(Date.UTC(y, m, 1) - 3 * 60 * 60 * 1000)
+                startDate
             };
         }
 
-        // The month right before the active one, used for month-over-month
-        // comparisons. Falls back to the plain calendar month before the
-        // active cycle's start if there's no earlier custom cycle recorded.
         function getPreviousCycle() {
-            if (cycleHistory.length > 1) {
-                const prev = cycleHistory[cycleHistory.length - 2];
-                const cur = cycleHistory[cycleHistory.length - 1];
-                return { label: prev.label, startDate: new Date(prev.startDate), endDate: new Date(cur.startDate) };
-            }
             const cur = getCurrentCycle();
-            // Before the first custom month (e.g. "October" started mid-September),
-            // spending still belongs to the calendar month you were in — September stays September.
-            let startOfPrev = new Date(cur.startDate.getFullYear(), cur.startDate.getMonth(), 1);
-            if (startOfPrev.getTime() >= cur.startDate.getTime()) {
-                startOfPrev = new Date(cur.startDate.getFullYear(), cur.startDate.getMonth() - 1, 1);
-            }
+            const rNow = new Date(cur.startDate.getTime() + 3 * 60 * 60 * 1000);
+            const y = rNow.getUTCFullYear(), m = rNow.getUTCMonth();
+            const startDate = new Date(Date.UTC(y, m - 1, 1) - 3 * 60 * 60 * 1000);
             return {
-                label: startOfPrev.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
-                startDate: startOfPrev,
+                label: new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+                startDate,
                 endDate: cur.startDate
             };
         }
@@ -16343,19 +16093,9 @@ Be specific, mention actual amounts and categories. Be encouraging but honest. N
             return fromStart;
         }
 
-        // Refreshes both the home-header badge and the Settings panel. Safe to
-        // call often — it no-ops quietly if the elements aren't in the DOM/tab.
+        // Refresh the current calendar month badge.
         function renderMonthCycleUI() {
             const cycle = getCurrentCycle();
-            const startedText = cycle.startDate.toLocaleString('en-US', {
-                month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
-            });
-            const nowText = new Date().toLocaleString('en-US', {
-                weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
-            });
-
-            // Home header badge (visible to everyone) — just the month name,
-            // kept short and clean for phones.
             const badge = document.getElementById('monthCycleBadge');
             const badgeLabel = document.getElementById('monthCycleLabel');
             if (badge && badgeLabel) {
@@ -16364,99 +16104,12 @@ Be specific, mention actual amounts and categories. Be encouraging but honest. N
                 renderWeekBadge();
                 maybeShowAllowanceDayPopup();
             }
-
-            // Settings panel (Zezo only — the section itself is hidden for others)
-            const settingsLabel = document.getElementById('cycleSettingsLabel');
-            const settingsStarted = document.getElementById('cycleSettingsStarted');
-            const settingsNow = document.getElementById('cycleSettingsNow');
-            const revertBtn = document.getElementById('revertMonthBtn');
-            if (settingsLabel) settingsLabel.textContent = cycle.label;
-            if (settingsStarted) settingsStarted.textContent = `Started ${startedText}`;
-            if (settingsNow) settingsNow.textContent = `Right now: ${nowText}`;
-            if (revertBtn) {
-                revertBtn.disabled = cycleHistory.length === 0;
-                revertBtn.style.opacity = cycleHistory.length === 0 ? '0.5' : '1';
-            }
         }
 
-        // Opens the rename/confirm modal, pre-filled with the current month name.
-        window.openStartNewMonthModal = function (prefillReason) {
-            if (!currentUser || currentUser.username.toLowerCase() !== 'zezo') {
-                showNotification('Only Zezo can start a new month', true);
-                return;
-            }
-            const now = new Date();
-            const labelInput = document.getElementById('newMonthLabelInput');
-            const noteEl = document.getElementById('newMonthDateNote');
-            const reasonEl = document.getElementById('newMonthReasonNote');
-            if (labelInput) labelInput.value = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-            if (noteEl) {
-                noteEl.textContent = `Starts right now — ${now.toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Everything logged before this moment stays in the old month.`;
-            }
-            if (reasonEl) reasonEl.style.display = prefillReason ? 'block' : 'none';
-            document.getElementById('startNewMonthModal').classList.add('active');
-        };
-
-        // Writes a new cycle boundary starting now, under the name Zezo typed in.
-        window.confirmStartNewMonth = function () {
-            if (!currentUser || currentUser.username.toLowerCase() !== 'zezo') {
-                showNotification('Only Zezo can start a new month', true);
-                return;
-            }
-            const labelInput = document.getElementById('newMonthLabelInput');
-            const label = (labelInput.value || '').trim();
-            if (!label) {
-                showNotification('Please enter a name for the new month', true);
-                return;
-            }
-            const newCycleRef = push(ref(database, 'financialCycle/history'));
-            set(newCycleRef, {
-                label,
-                startDate: new Date().toISOString(),
-                startedBy: currentUser.username
-            }).then(() => {
-                closeModal('startNewMonthModal');
-                localStorage.setItem('newMonthStartedOn', getTodayDateStr());
-                if (weekState && weekState.mode === 'manual') {
-                    set(ref(database, 'financialCycle/week'), { mode: 'manual', week: 1, startedAt: new Date().toISOString(), by: currentUser.username }).catch(() => { });
-                }
-                showNotification(`📅 ${label} started! New activity now counts toward it.`);
-            }).catch((error) => {
-                showNotification('Failed to start new month: ' + error.message, true);
-            });
-        };
-
-        // Closing the modal without confirming counts as "not today" so the
-        // automated allowance-day prompt doesn't nag again until tomorrow.
-        window.cancelStartNewMonth = function () {
-            localStorage.setItem('newMonthPromptDismissedOn', getTodayDateStr());
-            closeModal('startNewMonthModal');
-        };
-
-        // Undoes the most recently started cycle (one level of undo), handing
-        // "this month" back to whatever cycle was active before it.
-        window.revertToLastMonth = function () {
-            if (!currentUser || currentUser.username.toLowerCase() !== 'zezo') {
-                showNotification('Only Zezo can do this', true);
-                return;
-            }
-            if (cycleHistory.length === 0) {
-                showNotification('There is no custom month to go back from yet', true);
-                return;
-            }
-            const last = cycleHistory[cycleHistory.length - 1];
-            const restoredLabel = cycleHistory.length > 1
-                ? cycleHistory[cycleHistory.length - 2].label
-                : getPreviousCycle().label;
-            if (!confirm(`Undo "${last.label}"? Purchases logged since it started will go back to counting toward ${restoredLabel}.`)) {
-                return;
-            }
-            remove(ref(database, `financialCycle/history/${last.key}`)).then(() => {
-                showNotification(`↩️ Back to ${restoredLabel}`);
-            }).catch((error) => {
-                showNotification('Failed to go back: ' + error.message, true);
-            });
-        };
+        window.openStartNewMonthModal = function () {};
+        window.confirmStartNewMonth = function () {};
+        window.cancelStartNewMonth = function () {};
+        window.revertToLastMonth = function () {};
 
         // Automation hook: called right after Zezo adds their own allowance.
         // If a new month hasn't already been started today, offer to start one
@@ -18179,22 +17832,9 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         // None of these run automatically, no matter what the AI says.
         const BUCKETS = ['hangout', 'savings'];
         const AI_SETTING_KEYS = {
-            hangoutLimit: 'Hangout Limit',
-            monthlyBudgetTarget: 'Monthly Budget Target',
-            budgetAlertThreshold: 'Budget Alert Threshold (%)',
-            budgetHangoutPercent: 'Hangout Budget %',
-            budgetSavingsPercent: 'Savings Budget %',
-            useFixedAmounts: 'Use Fixed Split Amounts',
-            hangoutPercent: 'Hangout Split %',
-            savingsPercent: 'Savings Split %',
-            fixedHangoutAmount: 'Fixed Hangout Amount',
-            fixedSavingsAmount: 'Fixed Savings Amount',
-            weeklyHangoutBudget: 'Hangout Days Per Week',
-            hangoutBudgetPerDay: 'Hangout Budget Per Day',
             minimumSavings: 'Minimum Savings Requirement'
         };
-        // Settings whose value is a true/false toggle rather than a number.
-        const AI_BOOLEAN_SETTING_KEYS = ['useFixedAmounts'];
+        const AI_BOOLEAN_SETTING_KEYS = [];
 
         function aiActionValidate(action, params) {
             if (!params || typeof params !== 'object') return 'Missing parameters.';
@@ -18278,9 +17918,6 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                         value = (value === true || value === 'true');
                     } else {
                         value = Number(value);
-                    }
-                    if (['monthlyBudgetTarget', 'budgetHangoutPercent', 'budgetSavingsPercent'].includes(params.key)) {
-                        seedCustomBudgetFromPlan(); // editing a budget number means the user wants Custom
                     }
                     userPreferences[params.key] = value;
                     const prefsRef = ref(database, `users/${currentUser.username}/preferences`);
@@ -21574,8 +21211,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             document.getElementById('swBarS').style.width = swState.save + '%';
             document.getElementById('swIncomeEcho').textContent = `Based on ${swState.income} ${'\u20c1'} a month.`;
             document.getElementById('swNote').textContent = swState.ps
-                ? 'You can change this anytime in Settings.'
-                : 'Hang and Save always add up to 100%. You can change this anytime in Settings.';
+                ? 'You can update this anytime by running the Setup Guide again.'
+                : 'Hang and Save always add up to 100%. You can update this anytime by running the Setup Guide again.';
         }
 
         window.skipSetupWizard = function () {
@@ -21610,7 +21247,12 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             userPreferences = Object.assign({}, userPreferences, {
                 monthlyIncome: income,
                 defaultAllowanceAmount: income,
-                budgetMode: swState.budgetMode || 'balanced',
+                useFixedAmounts: true,
+                fixedHangoutAmount: hangoutAmount,
+                fixedSavingsAmount: savingsAmount,
+                hangoutPercent: income > 0 ? Math.round(hangoutAmount / income * 1000) / 10 : 0,
+                savingsPercent: income > 0 ? Math.round(savingsAmount / income * 1000) / 10 : 0,
+                budgetMode: 'auto',
                 hangoutLimit: hangoutAmount / 4, // Weekly hangout limit
                 weeklyHangoutBudget: 4,
                 hangoutBudgetPerDay: Math.round(hangoutAmount / 30),
@@ -21643,340 +21285,44 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         };
 
         // Settings modal functions
+        function ensureSettingsDisclosure(id, title) {
+            const section = document.getElementById(id);
+            if (!section || section.closest('.settings-disclosure')) return;
+            const disclosure = document.createElement('details');
+            disclosure.className = 'settings-disclosure';
+            const summary = document.createElement('summary');
+            summary.textContent = title;
+            const body = document.createElement('div');
+            body.className = 'settings-disclosure-body';
+            section.parentNode.insertBefore(disclosure, section);
+            disclosure.append(summary, body);
+            body.appendChild(section);
+        }
+
         window.openSettingsModal = function () {
-            // Load current preferences
-            document.getElementById('settingsHangoutLimit').value = userPreferences.hangoutLimit;
-            document.getElementById('homeFirstBalanceCard').value = userPreferences.homeFirstBalanceCard || 'hangout';
-            document.getElementById('homeFirstAction').value = userPreferences.homeFirstAction || 'allowance';
-            document.getElementById('settingsEnablePlaystation').value = 'false';
-            document.getElementById('settingsMonthlyIncome').value = userPreferences.monthlyIncome || userPreferences.defaultAllowanceAmount || '';
-
-            // Load budget settings (Auto follows the allowance split; Custom uses the saved numbers)
-            document.getElementById('budgetAlertThreshold').value = userPreferences.budgetAlertThreshold || 80;
-            budgetDraftMode = isBudgetCustom() ? 'custom' : 'auto';
-            budgetCustomPrefilled = false;
-            if (budgetDraftMode === 'custom') {
-                const d = BUDGET_LEGACY_DEFAULTS;
-                document.getElementById('monthlyBudgetTarget').value = budgetNum(userPreferences.monthlyBudgetTarget, d.target);
-                document.getElementById('budgetHangoutPercent').value = budgetNum(userPreferences.budgetHangoutPercent, d.hangout);
-                document.getElementById('budgetSavingsPercent').value = budgetNum(userPreferences.budgetSavingsPercent, d.savings);
-
-                budgetCustomPrefilled = true;
-            }
-
-            // Split is edited in ⃁ amounts. Older accounts that stored percentages
-            // are converted using the monthly income.
-            {
-                const p = userPreferences;
-                const inc = p.monthlyIncome || p.defaultAllowanceAmount || 0;
-                let h, s;
-                if (p.useFixedAmounts) {
-                    h = p.fixedHangoutAmount; s = p.fixedSavingsAmount;
-                } else if (inc > 0) {
-                    h = Math.round(inc * (p.hangoutPercent != null ? p.hangoutPercent : 50) / 100);
-                    s = Math.round(inc * (p.savingsPercent != null ? p.savingsPercent : 37.5) / 100);
-                } else {
-                    h = p.fixedHangoutAmount || 35; s = p.fixedSavingsAmount || 25;
-                }
-                document.getElementById('settingsFixedHangout').value = h;
-                document.getElementById('settingsFixedSavings').value = s;
-            }
-
-            // Hide the PlayStation field in the split if the bucket is disabled
-            toggleSettingsPlaystationVisibility();
-            renderBudgetSettings();
-
-            // Updates section (version display + Zezo's send-update controls)
+            ensureSettingsDisclosure('apiKeySettingsSection', '🔑 AI Settings');
+            ensureSettingsDisclosure('pinSettingsSection', '🔒 App Lock (PIN)');
+            ensureSettingsDisclosure('discordSettingsSection', '💬 Discord Notifications');
+            ensureSettingsDisclosure('updatesSettingsSection', '📦 Updates');
+            ensureSettingsDisclosure('adminPanelSettingsSection', '🛠️ Admin Panel');
+            ensureSettingsDisclosure('bugReportsSettingsSection', '🐛 Bug Reports');
+            if (!currentUser) { showNotification('Please login first', true); return; }
+            document.querySelectorAll('#settingsModal .settings-disclosure').forEach(el => { el.open = false; });
             renderUpdatesSettingsUI();
-
-            // PIN lock status
             renderPinSettingsStatus();
-
-            // Discord status
             renderDiscordSettingsStatus();
-
-            // AI API key status
             renderApiKeySettingsStatus();
-
-            // AI Actions toggle status
-            const aiActionsToggle = document.getElementById('aiActionsEnabledToggle');
-            if (aiActionsToggle) aiActionsToggle.checked = isAIActionsEnabled();
-
-            // Appearance (custom theme colors)
             populateAppearanceInputs();
             renderThemePresets();
-
             document.getElementById('settingsModal').classList.add('active');
         };
 
-        // Show/hide the PlayStation % field in the Default Allowance Split
-        // (and the Budget Category Breakdown) based on whether the
-        // PlayStation/Mobily bucket is enabled.
-        window.toggleSettingsPlaystationVisibility = function () {
-            const enablePlaystation = document.getElementById('settingsEnablePlaystation').value === 'true';
-            const psGroup = document.getElementById('settingsPlaystationAmountGroup');
-            const grid = document.getElementById('settingsAmountSplitGrid');
-            if (psGroup) psGroup.style.display = enablePlaystation ? 'block' : 'none';
-            if (grid) grid.style.gridTemplateColumns = enablePlaystation ? '1fr 1fr 1fr' : '1fr 1fr';
-            updateSettingsSplitRemainder();
-
-            const budgetPsGroup = document.getElementById('budgetPlaystationPercentGroup');
-            const budgetGrid = document.getElementById('budgetCategoryGrid');
-            if (budgetPsGroup) budgetPsGroup.style.display = enablePlaystation ? 'block' : 'none';
-            if (budgetGrid) budgetGrid.style.gridTemplateColumns = enablePlaystation ? '1fr 1fr 1fr' : '1fr 1fr';
-        };
-
-        // The last bucket is always "the rest" of the income:
-        //   PlayStation on  -> PlayStation = income - Hangout - Savings
-        //   PlayStation off -> Savings     = income - Hangout
-        window.updateSettingsSplitRemainder = function () {
-            const p = userPreferences || {};
-            const income = parseFloat(document.getElementById('settingsMonthlyIncome').value) || p.monthlyIncome || p.defaultAllowanceAmount || 0;
-            const ps = document.getElementById('settingsEnablePlaystation').value === 'true';
-            const hEl = document.getElementById('settingsFixedHangout');
-            const sEl = document.getElementById('settingsFixedSavings');
-            const psEl = document.getElementById('settingsPlaystationAmount');
-            const note = document.getElementById('settingsSplitNote');
-            const h = parseFloat(hEl.value) || 0;
-            sEl.disabled = !ps && income > 0;
-            let rest;
-            if (ps) {
-                rest = income - h - (parseFloat(sEl.value) || 0);
-                psEl.value = income > 0 ? Math.round(rest) : '';
-            } else if (income > 0) {
-                rest = income - h;
-                sEl.value = Math.round(rest);
-            }
-            const over = income > 0 && rest < 0;
-            note.style.color = over ? '#ff6b7a' : 'rgba(255,255,255,0.5)';
-            note.textContent = over
-                ? 'These add up to more than your monthly income.'
-                : (ps ? 'PlayStation gets whatever is left of your monthly income.' : 'Savings gets whatever is left of your monthly income.');
-            renderBudgetSettings(); // keep the Auto budget preview in step with the split
-        };
-
-        // ----- Budget settings (Auto / Custom) -----
-        let budgetDraftMode = 'auto';
-        let budgetCustomPrefilled = false;
-
-        // What the Auto breakdown would be right now, based on what's typed in the income + split fields.
-        function getAutoBudgetPreviewFromForm() {
-            const incomeEl = document.getElementById('settingsMonthlyIncome');
-            const hEl = document.getElementById('settingsFixedHangout');
-            const sEl = document.getElementById('settingsFixedSavings');
-            const psSel = document.getElementById('settingsEnablePlaystation');
-            if (!incomeEl || !hEl || !sEl || !psSel) return getAutoBudgetPlan();
-            const psOn = psSel.value === 'true';
-            const income = Math.round(parseFloat(incomeEl.value) || 0);
-            if (!(income > 0)) return getAutoBudgetPlan();
-            const hangout = Math.min(Math.max(parseFloat(hEl.value) || 0, 0), income);
-            let savings;
-            if (psOn) {
-                savings = Math.min(Math.max(parseFloat(sEl.value) || 0, 0), income - hangout);
-            } else {
-                savings = income - hangout;
-            }
-            return makeBudgetPlan('auto', income, { hangout, savings }, false);
-        }
-
-        window.renderBudgetSettings = function () {
-            const autoView = document.getElementById('budgetAutoView');
-            const customView = document.getElementById('budgetCustomView');
-            if (!autoView || !customView) return;
-            const isAuto = budgetDraftMode !== 'custom';
-            document.getElementById('budgetModeAutoBtn').classList.toggle('selected', isAuto);
-            document.getElementById('budgetModeCustomBtn').classList.toggle('selected', !isAuto);
-            autoView.style.display = isAuto ? 'block' : 'none';
-            customView.style.display = isAuto ? 'none' : 'block';
-            document.getElementById('budgetModeNote').textContent = isAuto
-                ? 'Worked out from your monthly income and allowance split. It updates by itself when those change.'
-                : 'You choose the total and how it is shared. Switch back to Auto anytime.';
-
-            if (isAuto) {
-                const plan = getAutoBudgetPreviewFromForm();
-                autoView.innerHTML = `
-                    <div style="display:flex; justify-content: space-between; font-size: 14px; font-weight: 700; margin-bottom: 10px;">
-                        <span>Monthly budget</span><span>${plan.target} \u20c1</span>
-                    </div>` + plan.cats.filter(c => c.enabled).map(c => `
-                    <div style="margin-bottom: 10px;">
-                        <div style="display:flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px;">
-                            <span>${c.label}</span><span>${c.amount} \u20c1 \u00b7 ${c.pct}%</span>
-                        </div>
-                        <div style="background: rgba(255,255,255,0.1); border-radius: 8px; height: 6px; overflow: hidden;">
-                            <div style="height:100%; width:${Math.min(c.pct, 100)}%; background: linear-gradient(90deg, var(--accent-3, #667eea), #2ed573);"></div>
-                        </div>
-                    </div>`).join('');
-            } else {
-                updateBudgetCustomTotal();
-            }
-        };
-
-        window.setBudgetMode = function (mode) {
-            budgetDraftMode = mode === 'custom' ? 'custom' : 'auto';
-            if (budgetDraftMode === 'custom' && !budgetCustomPrefilled) {
-                // First time in Custom: start from the current Auto numbers so nothing has to be typed from scratch.
-                const plan = getAutoBudgetPreviewFromForm();
-                const w = budgetWholePercents(plan);
-                document.getElementById('monthlyBudgetTarget').value = plan.target;
-                document.getElementById('budgetHangoutPercent').value = w.hangout;
-                document.getElementById('budgetSavingsPercent').value = w.savings;
-
-                budgetCustomPrefilled = true;
-            }
-            renderBudgetSettings();
-        };
-
-        window.updateBudgetCustomTotal = function () {
-            const note = document.getElementById('budgetCustomTotal');
-            if (!note) return;
-            const psOn = document.getElementById('settingsEnablePlaystation').value === 'true';
-            const target = parseFloat(document.getElementById('monthlyBudgetTarget').value) || 0;
-            const h = parseFloat(document.getElementById('budgetHangoutPercent').value) || 0;
-            const s = parseFloat(document.getElementById('budgetSavingsPercent').value) || 0;
-            const p = psOn ? (parseFloat(document.getElementById('budgetPlaystationPercent').value) || 0) : 0;
-            const total = Math.round((h + s + p) * 10) / 10;
-            const ok = Math.abs(total - 100) < 0.05;
-            note.style.color = ok ? '#2ed573' : '#ff6b7a';
-            const amt = (pct) => Math.round(target * pct / 100);
-            note.textContent = ok
-                ? `Adds up to 100% \u00b7 Hangout ${amt(h)}, Savings ${amt(s)}` + (psOn ? `, PlayStation ${amt(p)}` : '') + ' \u20c1'
-                : `Adds up to ${total}% \u2014 it needs to be 100%.`;
-        };
-
         window.openBudgetSettings = function () {
-            openSettingsModal();
-            setTimeout(() => {
-                const el = document.getElementById('budgetSettingsSection');
-                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }, 120);
+            openSetupWizard(true);
         };
 
         window.saveSettings = function () {
-            const hangoutLimit = parseInt(document.getElementById('settingsHangoutLimit').value) || 140;
-            const enablePlaystation = document.getElementById('settingsEnablePlaystation').value === 'true';
-
-            // Budget breakdown: Auto stores nothing new (it is always calculated); Custom is validated and saved.
-            const bd = BUDGET_LEGACY_DEFAULTS;
-            const budgetVals = {
-                target: budgetNum(userPreferences.monthlyBudgetTarget, bd.target),
-                hangout: budgetNum(userPreferences.budgetHangoutPercent, bd.hangout),
-                savings: budgetNum(userPreferences.budgetSavingsPercent, bd.savings),
-
-            };
-            const budgetMode = budgetDraftMode === 'custom' ? 'custom' : 'auto';
-            if (budgetMode === 'custom') {
-                const t = parseFloat(document.getElementById('monthlyBudgetTarget').value);
-                const h = parseFloat(document.getElementById('budgetHangoutPercent').value);
-                const s = parseFloat(document.getElementById('budgetSavingsPercent').value);
-                const ps = 0;
-                if (!(t > 0)) {
-                    showNotification('Enter your monthly budget target', true);
-                    return;
-                }
-                if ([h, s, ps].some(v => isNaN(v) || v < 0)) {
-                    showNotification('Enter a percentage for each budget category (0 or more)', true);
-                    return;
-                }
-                const sum = h + s + (enablePlaystation ? ps : 0);
-                if (Math.abs(sum - 100) > 0.05) {
-                    showNotification(`Budget categories add up to ${Math.round(sum * 10) / 10}% \u2014 they need to be 100%`, true);
-                    return;
-                }
-                budgetVals.target = Math.round(t);
-                budgetVals.hangout = Math.round(h * 10) / 10;
-                budgetVals.savings = Math.round(s * 10) / 10;
-
-            }
-            const alertRaw = parseInt(document.getElementById('budgetAlertThreshold').value);
-            const budgetAlertThreshold = isNaN(alertRaw) ? 80 : Math.min(100, Math.max(50, alertRaw));
-
-            let newPreferences = {
-                hangoutLimit,
-                homeFirstBalanceCard: document.getElementById('homeFirstBalanceCard').value === 'savings' ? 'savings' : 'hangout',
-                homeFirstAction: document.getElementById('homeFirstAction').value || 'allowance',
-                enablePlaystation,
-                weeklyHangoutBudget: 4,
-                hangoutBudgetPerDay: 15,
-                minimumSavings: userPreferences.minimumSavings || 0, // Preserve existing minimumSavings
-                allowanceSchedule: userPreferences.allowanceSchedule || null, // Preserve Asser's allowance schedule
-                budgetMode,
-                monthlyBudgetTarget: budgetVals.target,
-                budgetAlertThreshold,
-                budgetHangoutPercent: budgetVals.hangout,
-                budgetSavingsPercent: budgetVals.savings,
-
-            };
-
-            // Monthly income = the usual allowance used by the one-tap "Usual" option
-            const incomeInput = parseFloat(document.getElementById('settingsMonthlyIncome').value);
-            if (incomeInput > 0) {
-                newPreferences.monthlyIncome = Math.round(incomeInput);
-                newPreferences.defaultAllowanceAmount = Math.round(incomeInput);
-                newPreferences.setupCompleted = true;
-            } else {
-                if (userPreferences.monthlyIncome > 0) newPreferences.monthlyIncome = userPreferences.monthlyIncome;
-                if (userPreferences.defaultAllowanceAmount > 0) newPreferences.defaultAllowanceAmount = userPreferences.defaultAllowanceAmount;
-                if (userPreferences.setupCompleted) newPreferences.setupCompleted = true;
-            }
-
-            // Split is saved as ⃁ amounts
-            const income = newPreferences.monthlyIncome || 0;
-            const hRaw = parseFloat(document.getElementById('settingsFixedHangout').value);
-            if (isNaN(hRaw) || hRaw < 0) {
-                showNotification('Enter the Hangout amount', true);
-                return;
-            }
-            const fixedHangout = Math.round(hRaw);
-            let fixedSavings;
-            if (enablePlaystation) {
-                const sRaw = parseFloat(document.getElementById('settingsFixedSavings').value);
-                if (isNaN(sRaw) || sRaw < 0) {
-                    showNotification('Enter the Savings amount', true);
-                    return;
-                }
-                fixedSavings = Math.round(sRaw);
-                if (income > 0 && fixedHangout + fixedSavings > income) {
-                    showNotification('Hangout + Savings can\'t be more than your income', true);
-                    return;
-                }
-            } else {
-                if (income > 0 && fixedHangout > income) {
-                    showNotification('Hangout can\'t be more than your income', true);
-                    return;
-                }
-                fixedSavings = income > 0 ? income - fixedHangout : (userPreferences.fixedSavingsAmount || 25);
-            }
-
-            newPreferences.useFixedAmounts = true;
-            newPreferences.fixedHangoutAmount = fixedHangout;
-            newPreferences.fixedSavingsAmount = fixedSavings;
-            // Keep the percentage fields in sync (other parts of the app still read them)
-            if (income > 0) {
-                const hp = Math.round(fixedHangout / income * 1000) / 10;
-                const sp = enablePlaystation ? Math.round(fixedSavings / income * 1000) / 10 : Math.round((100 - hp) * 10) / 10;
-                newPreferences.hangoutPercent = hp;
-                newPreferences.savingsPercent = sp;
-    
-            } else {
-                newPreferences.hangoutPercent = userPreferences.hangoutPercent != null ? userPreferences.hangoutPercent : 50;
-                newPreferences.savingsPercent = userPreferences.savingsPercent != null ? userPreferences.savingsPercent : 37.5;
-    
-            }
-
-            const oldPreferencesForAudit = { ...userPreferences };
-            userPreferences = newPreferences;
-
-            // Save preferences to database
-            const prefsRef = ref(database, `users/${currentUser.username}/preferences`);
-            logAppAudit('settings_changed', 'Updated settings', { before: oldPreferencesForAudit, after: { ...newPreferences } });
-            set(prefsRef, userPreferences).then(() => {
-                closeModal('settingsModal');
-                showNotification('Settings updated!');
-                updateUIForPreferences();
-                updateUI();
-            }).catch((error) => {
-                showNotification('Failed to save settings: ' + error.message, true);
-            });
+            closeModal('settingsModal');
         };
 
         // Update budget progress
@@ -22007,7 +21353,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (budgetProgressText) budgetProgressText.textContent = `${r2(monthlySpending)} / ${budgetTarget} ⃁ spent this month (${r2(remaining)} ⃁ remaining)`;
 
             // Change color based on threshold
-            const alertThreshold = userPreferences.budgetAlertThreshold || 80;
+            const alertThreshold = 80;
             if (budgetProgressBar) {
                 if (progressPercent >= alertThreshold) {
                     budgetProgressBar.style.background = 'linear-gradient(90deg, #ff6b6b, #ee5a24)';
@@ -23958,46 +23304,20 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             });
         }
 
-        // Returns the last `n` months (newest first) as { label, startDate, endDate }
-        // objects. endDate is null for the current, still-open month. Uses the
-        // real custom-cycle history when available, otherwise falls back to
-        // plain calendar months so there's always something to pick from.
+        // Returns calendar months in Riyadh time (newest first) for reports.
         function getRecentCycles(n = 4) {
             const cycles = [];
-            if (cycleHistory.length > 0) {
-                const recent = cycleHistory.slice(-n);
-                for (let i = recent.length - 1; i >= 0; i--) {
-                    const entry = recent[i];
-                    const nextEntry = cycleHistory[cycleHistory.indexOf(entry) + 1];
-                    cycles.push({
-                        label: entry.label,
-                        startDate: new Date(entry.startDate),
-                        endDate: nextEntry ? new Date(nextEntry.startDate) : null
-                    });
-                }
-                const prev = getPreviousCycle();
-                const newest = cycles[0];
-                if (newest && prev.startDate < newest.startDate) {
-                    const hasPrev = cycles.some(c => c.startDate.getTime() === prev.startDate.getTime());
-                    if (!hasPrev && cycles.length < n) {
-                        cycles.push({
-                            label: prev.label,
-                            startDate: prev.startDate,
-                            endDate: prev.endDate || newest.startDate
-                        });
-                    }
-                }
-            } else {
-                const now = new Date();
-                for (let i = 0; i < n; i++) {
-                    const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
-                    const end = i === 0 ? null : new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
-                    cycles.push({
-                        label: start.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
-                        startDate: start,
-                        endDate: end
-                    });
-                }
+            const current = getCurrentCycle();
+            const rNow = new Date(current.startDate.getTime() + RIYADH_OFFSET_MS);
+            const y = rNow.getUTCFullYear(), m = rNow.getUTCMonth();
+            for (let i = 0; i < n; i++) {
+                const monthStart = new Date(Date.UTC(y, m - i, 1));
+                const nextMonthStart = new Date(Date.UTC(y, m - i + 1, 1));
+                cycles.push({
+                    label: monthStart.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+                    startDate: new Date(monthStart.getTime() - RIYADH_OFFSET_MS),
+                    endDate: i === 0 ? null : new Date(nextMonthStart.getTime() - RIYADH_OFFSET_MS)
+                });
             }
             return cycles;
         }
@@ -24604,7 +23924,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             const budgetTarget = getBudgetPlan().target;
             const budgetProgress = (monthlySpending / budgetTarget) * 100;
-            const alertThreshold = userPreferences.budgetAlertThreshold || 80;
+            const alertThreshold = 80;
 
             // Show notification if budget threshold reached
             if (budgetProgress >= alertThreshold) {

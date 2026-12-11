@@ -224,7 +224,7 @@
             width: 56px;
             height: 56px;
             border-radius: 16px;
-            background: linear-gradient(135deg, var(--accent-1, #00f5d4) 0%, var(--accent-2, #00d9f5) 100%);
+            background: transparent;
             border: none;
             color: #0a0a0a;
             font-size: 28px;
@@ -234,7 +234,7 @@
             justify-content: center;
             cursor: pointer;
             transition: all 0.3s ease;
-            box-shadow: 0 4px 20px rgba(0, 245, 212, 0.4);
+            box-shadow: none;
             line-height: 1;
             padding: 0;
             z-index: 1001;
@@ -242,7 +242,6 @@
 
         .fixed-add-btn:hover {
             transform: scale(1.05);
-            box-shadow: 0 6px 25px rgba(0, 245, 212, 0.5);
         }
 
         .fixed-add-btn:active {
@@ -2192,10 +2191,10 @@
 
         .bottom-nav-items {
             display: flex;
-            justify-content: space-around;
+            justify-content: space-evenly;
             align-items: center;
             width: 100%;
-            padding: 0 16px;
+            padding: 0;
             gap: 0;
         }
 
@@ -2207,14 +2206,13 @@
             gap: 4px;
             color: rgba(255, 255, 255, 0.6);
             text-decoration: none;
-            padding: 8px 12px;
+            padding: 8px 0;
             border-radius: 12px;
             transition: all 0.3s ease;
             cursor: pointer;
             white-space: nowrap;
-            min-width: 60px;
             flex: 1;
-            max-width: 80px;
+            max-width: none;
         }
 
         /* Desktop: thicker padding for better usability */
@@ -2224,13 +2222,12 @@
             }
 
             .bottom-nav-items {
-                padding: 8px 16px;
-                gap: 8px;
+                padding: 0;
+                gap: 0;
             }
 
             .bottom-nav-item {
-                padding: 10px 16px;
-                min-width: 70px;
+                padding: 10px 0;
                 gap: 4px;
             }
 
@@ -2370,11 +2367,10 @@
         @media (max-width: 374px) {
             /* Very small phones - tighter spacing, hide labels to fit more tabs */
             .bottom-nav-items {
-                padding: 0 8px;
+                padding: 0;
             }
             .bottom-nav-item {
-                padding: 6px 8px;
-                min-width: auto;
+                padding: 6px 0;
                 flex: 1;
                 max-width: none;
                 gap: 2px;
@@ -2394,11 +2390,10 @@
         @media (min-width: 375px) and (max-width: 428px) {
             /* Small to medium phones - slightly tighter */
             .bottom-nav-items {
-                padding: 0 12px;
+                padding: 0;
             }
             .bottom-nav-item {
-                padding: 8px 10px;
-                min-width: auto;
+                padding: 8px 0;
                 flex: 1;
                 max-width: none;
             }
@@ -2407,11 +2402,10 @@
         @media (min-width: 429px) and (max-width: 768px) {
             /* Large phones/tablets - more tabs visible */
             .bottom-nav-items {
-                padding: 0 16px;
+                padding: 0;
             }
             .bottom-nav-item {
-                padding: 10px 12px;
-                min-width: auto;
+                padding: 10px 0;
                 flex: 1;
                 max-width: none;
             }

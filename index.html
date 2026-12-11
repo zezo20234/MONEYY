@@ -7121,8 +7121,9 @@
                     onclick="closeModal('settingsModal'); switchTab('bugReport');">Open Bug Reports</button>
             </div>
 
-            <div class="modal-actions">
-                <button class="modal-btn confirm" onclick="saveSettings()">Done</button>
+            <div class="modal-actions" style="justify-content:space-between; align-items:center;">
+                <small style="color:rgba(255,255,255,.58);">Changes save automatically.</small>
+                <button type="button" class="modal-btn cancel" onclick="closeModal('settingsModal')">Close</button>
             </div>
         </div>
     </div>
@@ -19896,6 +19897,25 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
 
         async function cmdRerunSetupGuide(username) {
             if (!admIsZezo()) return '❌ Only Zezo can request a setup guide rerun.';
+            if (String(username).toLowerCase() === 'all') {
+                const usersSnap = await get(ref(database, 'users'));
+                const users = usersSnap.val() || {};
+                const usernames = Object.keys(users).filter(name => users[name] && typeof users[name] === 'object');
+                if (!usernames.length) return '❌ No user accounts were found.';
+                const outcomes = await Promise.all(usernames.map(async name => {
+                    try {
+                        await update(ref(database, `users/${name}/preferences`), { showSetupAgain: true });
+                        return true;
+                    } catch (error) {
+                        console.warn(`Could not request setup guide for ${name}:`, error);
+                        return false;
+                    }
+                }));
+                const queued = outcomes.filter(Boolean).length;
+                return queued
+                    ? `✅ Setup Guide requested for ${queued}/${usernames.length} users. It opens immediately for users with Money open and next time for everyone else.`
+                    : '❌ Could not request the Setup Guide for any users.';
+            }
             const userRef = ref(database, `users/${username}`);
             const userSnap = await get(userRef);
             if (!userSnap.exists()) return `❌ User "${username}" was not found.`;
@@ -21207,7 +21227,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
 
         function maybeShowSetupWizard() {
             if (!needsSetupWizard()) return;
-            if (setupSnoozedFor === currentUser.username) return;
+            if (setupSnoozedFor === currentUser.username && !userPreferences?.showSetupAgain) return;
             const modal = document.getElementById('setupModal');
             if (modal && modal.classList.contains('active')) return;
             openSetupWizard(false);

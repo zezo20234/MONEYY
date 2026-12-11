@@ -5,7 +5,7 @@ export const COMMAND_CATALOG = [
     { syntax: '/batch <JSON list of slash commands>', description: 'Ask once to approve or reject 2–10 commands that run in order', natural: 'batch {JSON list of 2–10 slash commands}', destructive: true },
     { syntax: '/users list', description: 'List account names', natural: 'list users' },
     { syntax: '/user inspect <username>', description: 'View balances, preferences, goals, and recent transactions', natural: 'inspect user {username}' },
-    { syntax: '/setup rerun <username>', description: 'Ask a user to complete the Setup Guide next time they open Money', natural: 'rerun setup guide for {username}', destructive: true },
+    { syntax: '/setup rerun <username|all>', description: 'Ask one user or every app user to complete the Setup Guide; open apps show it immediately', natural: 'rerun setup guide for {username|all}', destructive: true },
     { syntax: '/history list <username> [limit|all]', description: 'View a user\'s transactions', natural: 'list transactions for {username} [limit|all]' },
     { syntax: '/ai status', description: 'Read the global AI switch status', natural: 'get ai status' },
     { syntax: '/ai disable all', description: 'Turn off AI features for every app user', natural: 'disable ai for all', destructive: true },
@@ -79,7 +79,7 @@ export function normalizeCommand(input) {
         need(1, '/user inspect <username>'); return `inspect user ${args[0]}`;
     }
     if (lowerRoot === 'setup' && lowerAction === 'rerun') {
-        need(1, '/setup rerun <username>'); return `rerun setup guide for ${args[0]}`;
+        need(1, '/setup rerun <username|all>'); return `rerun setup guide for ${args[0]}`;
     }
     if (lowerRoot === 'ai' && lowerAction === 'status') return 'get ai status';
     if (lowerRoot === 'ai' && ['disable', 'enable'].includes(lowerAction) && String(args[0] || '').toLowerCase() === 'all') {

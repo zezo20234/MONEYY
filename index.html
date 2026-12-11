@@ -13,7 +13,7 @@
     </script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#1a1a2e">
+    <meta name="theme-color" content="#16261a">
     <meta name="apple-mobile-web-app-title" content="Zezo UI">
     <meta name="format-detection" content="telephone=no">
     <meta name="apple-touch-fullscreen" content="yes">
@@ -27,6 +27,12 @@
         // dependency-free since it has to run this early.
         (function () {
             try {
+                // One-time migration: Forest becomes the default for everyone,
+                // including returning users. Later theme choices are preserved.
+                if (localStorage.getItem('mm_forest_default_v1') !== 'done') {
+                    localStorage.removeItem('mm_theme_colors');
+                    localStorage.setItem('mm_forest_default_v1', 'done');
+                }
                 var saved = JSON.parse(localStorage.getItem('mm_theme_colors') || '{}');
                 var root = document.documentElement.style;
                 if (saved.bg) root.setProperty('--bg-color', saved.bg);
@@ -64,12 +70,12 @@
             /* Theme colors — customizable from Settings > Appearance.
                These defaults match the original look; the app overrides
                them inline (on <html>) once a user picks their own colors. */
-            --bg-color: #0a0a0a;
-            --bg-color-2: #1a1a2e;
-            --accent-1: #00f5d4;
-            --accent-2: #00d9f5;
-            --accent-3: #667eea;
-            --accent-4: #764ba2;
+            --bg-color: #0a140d;
+            --bg-color-2: #16261a;
+            --accent-1: #2ed573;
+            --accent-2: #7bed9f;
+            --accent-3: #1dd1a1;
+            --accent-4: #10ac84;
             --glass-blur: 1px;
         }
 
@@ -6711,7 +6717,7 @@
             <div class="sw-top">
                 <button type="button" class="sw-back" id="swBack" onclick="setupBack()" aria-label="Back"
                     style="visibility:hidden;">&#8249;</button>
-                <div class="sw-progress" id="swProgress"><span></span><span></span></div>
+                <div class="sw-progress" id="swProgress"><span></span><span></span><span></span><span></span><span></span></div>
                 <button type="button" class="sw-skip" onclick="skipSetupWizard()">Later</button>
             </div>
 
@@ -6760,14 +6766,51 @@
                 <div class="sw-sub">How much do you want for hangout each month? The rest goes to savings.</div>
                 <div class="sw-income">
                     <input type="number" id="swHangoutAmount" inputmode="numeric" min="0" placeholder="Type here"
-                        oninput="updateSavingsPreview()"
-                        onkeydown="if(event.key==='Enter'){swFinish();}">
+                        oninput="updateSavingsPreview();document.getElementById('swHangError').textContent=''"
+                        onkeydown="if(event.key==='Enter'){setupNext();}">
                     <span>⃁</span>
                 </div>
                 <div class="sw-remainder">
                     <span>Savings: <strong id="swSavingsPreview">0 ⃁</strong></span>
                 </div>
                 <div class="sw-note" id="swBudgetNote"></div>
+                <div class="sw-error" id="swHangError" aria-live="polite"></div>
+                <button type="button" class="modal-btn confirm sw-next" onclick="setupNext()">Next</button>
+            </section>
+
+            <!-- 4. Personalization -->
+            <section class="sw-step" data-step="4">
+                <div class="sw-title">Make it yours</div>
+                <div class="sw-sub">Choose a theme and optional savings goal.</div>
+                <label class="sw-hint" for="swTheme">App theme</label>
+                <select id="swTheme" class="form-input" style="margin:8px 0 16px;">
+                    <option value="current">Keep my current theme</option>
+                    <option value="forest">Forest (default)</option>
+                    <option value="midnight">Midnight</option>
+                    <option value="sunset">Sunset Blaze</option>
+                    <option value="ocean">Ocean Breeze</option>
+                    <option value="royal">Royal Purple</option>
+                    <option value="rosegold">Rose Gold</option>
+                    <option value="cyberpunk">Cyberpunk</option>
+                    <option value="monoslate">Mono Slate</option>
+                    <option value="goldenhour">Golden Hour</option>
+                    <option value="arctic">Arctic</option>
+                </select>
+                <input type="text" id="swGoalName" class="form-input" maxlength="50" placeholder="Optional savings goal (e.g. New headphones)" style="margin-bottom:10px;">
+                <input type="number" id="swGoalAmount" class="form-input" inputmode="decimal" min="1" placeholder="Goal target in ⃁ (optional)">
+                <div class="sw-error" id="swPersonalError" aria-live="polite"></div>
+                <button type="button" class="modal-btn confirm sw-next" onclick="setupNext()">Next</button>
+            </section>
+
+            <!-- 5. Automation -->
+            <section class="sw-step" data-step="5">
+                <div class="sw-title">Smart purchase tips</div>
+                <div class="sw-sub">Let Money rate new purchases from today based on whether the price seems reasonable. You can change this later.</div>
+                <label style="display:flex;align-items:center;gap:12px;padding:16px;border:1px solid rgba(255,255,255,.12);border-radius:14px;margin:18px 0;">
+                    <input type="checkbox" id="swPriceRatings" style="width:22px;height:22px;accent-color:#2ed573;">
+                    <span>Automatically check new purchase prices</span>
+                </label>
+                <div class="sw-hint">Your selected theme and setup choices can be changed later in the app.</div>
                 <button type="button" class="modal-btn confirm sw-next" id="swFinishBtn" onclick="swFinish()">Finish setup</button>
             </section>
         </div>
@@ -7535,12 +7578,12 @@
         // ===== Custom theme colors (Settings > Appearance) =====
         const THEME_STORAGE = 'mm_theme_colors';
         const DEFAULT_THEME = {
-            bg: '#0a0a0a',
-            bg2: '#1a1a2e',
-            accent1: '#00f5d4',
-            accent2: '#00d9f5',
-            accent3: '#667eea',
-            accent4: '#764ba2'
+            bg: '#0a140d',
+            bg2: '#16261a',
+            accent1: '#2ed573',
+            accent2: '#7bed9f',
+            accent3: '#1dd1a1',
+            accent4: '#10ac84'
         };
         // Ready-made presets shown as one-tap swatches in Settings > Appearance.
         // Each is a full color set (id + name + the same fields as DEFAULT_THEME).
@@ -17898,7 +17941,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 emoji: emoji || fallbackEmoji(type, category),
                 date: (customDate && !Number.isNaN(new Date(customDate).getTime())) ? new Date(customDate).toISOString() : new Date().toISOString(),
                 ...(extra || {}),
-                ...(type === 'Purchase' && userHasAI() ? { priceRatingPending: true } : {})
+                ...(type === 'Purchase' && userHasAI() && userPreferences?.aiPriceRatingsEnabled !== false ? { priceRatingPending: true } : {})
             };
 
             // Show it right away.
@@ -19875,9 +19918,24 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             }
         }
 
+        async function cmdRerunSetupGuide(username) {
+            if (!admIsZezo()) return '❌ Only Zezo can request a setup guide rerun.';
+            const userRef = ref(database, `users/${username}`);
+            const userSnap = await get(userRef);
+            if (!userSnap.exists()) return `❌ User "${username}" was not found.`;
+            const preferences = userSnap.val()?.preferences || {};
+            await set(ref(database, `users/${username}/preferences`), {
+                ...preferences,
+                showSetupAgain: true
+            });
+            return `✅ Setup Guide scheduled for ${username}. It will open the next time they launch Money.`;
+        }
+
         async function parseAndExecuteCommand(command) {
             console.log('parseAndExecuteCommand called with:', command);
             const cmd = normalizeCommand(command); // keep username case; slash commands share the same executor
+            const rerunSetupMatch = cmd.match(/^rerun setup guide for (\w+)$/i);
+            if (rerunSetupMatch) return await cmdRerunSetupGuide(rerunSetupMatch[1]);
             const batchMatch = cmd.match(/^batch\s+([\s\S]+)$/i);
             if (batchMatch) {
                 let commands;
@@ -21154,11 +21212,11 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         // Shown the next time the app opens whenever monthly income / split
         // haven't been set yet. "Later" only snoozes it for this session.
         let setupSnoozedFor = null;
-        const swState = { step: 1, income: '', ps: true, hang: 50, save: 38, fromSettings: false };
+        const swState = { step: 1, income: '', ps: true, hang: 50, save: 38, fromSettings: false, budgetMode: 'balanced' };
 
         function needsSetupWizard() {
             if (!currentUser) return false;
-            if (currentUser.username.toLowerCase() === 'asser') return false; // Asser's plan is preconfigured
+            if (currentUser.username.toLowerCase() === 'asser' && !userPreferences?.showSetupAgain) return false; // Asser's plan is preconfigured unless explicitly requested
             console.log('needsSetupWizard check:', {
                 hasPrefs: !!userPreferences,
                 setupCompleted: userPreferences?.setupCompleted,
@@ -21171,7 +21229,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
 
         function maybeShowSetupWizard() {
             if (!needsSetupWizard()) return;
-            if (setupSnoozedFor === currentUser.username && !userPreferences?.showSetupAgain) return;
+            if (setupSnoozedFor === currentUser.username) return;
             const modal = document.getElementById('setupModal');
             if (modal && modal.classList.contains('active')) return;
             openSetupWizard(false);
@@ -21208,6 +21266,16 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             swState.fromSettings = !!fromSettings;
             swState.step = 1;
             swState.ps = false;
+            const currentPalette = getSavedTheme();
+            const matchingTheme = THEME_PRESETS.find(theme => theme.bg === currentPalette.bg && theme.bg2 === currentPalette.bg2);
+            document.getElementById('swTheme').value = matchingTheme ? matchingTheme.id : 'current';
+            document.getElementById('swGoalName').value = '';
+            document.getElementById('swGoalAmount').value = '';
+            document.getElementById('swPriceRatings').checked = p.aiPriceRatingsEnabled !== false;
+            document.getElementById('swPersonalError').textContent = '';
+            document.getElementById('swHangError').textContent = '';
+            swState.budgetMode = p.budgetMode === 'saving' || p.budgetMode === 'flexible' ? p.budgetMode : 'balanced';
+            document.querySelectorAll('.sw-choice').forEach(btn => btn.classList.toggle('selected', btn.dataset.mode === swState.budgetMode));
 
             let income = p.monthlyIncome > 0 ? p.monthlyIncome : (fromSettings && p.defaultAllowanceAmount > 0 ? p.defaultAllowanceAmount : '');
             swState.income = income;
@@ -21242,7 +21310,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 el.classList.toggle('on', i < swState.step);
             });
             document.getElementById('swBack').style.visibility = swState.step > 1 ? 'visible' : 'hidden';
-            if (swState.step === 3) swRenderSplit();
+            if (swState.step === 3) window.updateSavingsPreview();
         }
 
         window.setupBack = function () {
@@ -21280,6 +21348,32 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 document.getElementById('swHangoutAmount').value = suggestedHangout;
                 updateSavingsPreview();
                 return;
+            }
+            if (swState.step === 3) {
+                const hangoutAmount = Number(document.getElementById('swHangoutAmount').value);
+                if (!Number.isFinite(hangoutAmount) || hangoutAmount < 0 || hangoutAmount > swState.income) {
+                    document.getElementById('swHangError').textContent = 'Enter a hangout amount from 0 up to your monthly income.';
+                    return;
+                }
+                swState.hangoutAmount = hangoutAmount;
+                swState.savingsAmount = swState.income - hangoutAmount;
+                swState.step = 4;
+                swRender('fwd');
+                return;
+            }
+            if (swState.step === 4) {
+                const goalName = document.getElementById('swGoalName').value.trim();
+                const goalAmount = Number(document.getElementById('swGoalAmount').value);
+                const error = document.getElementById('swPersonalError');
+                error.textContent = '';
+                if ((goalName && !(goalAmount > 0)) || (!goalName && goalAmount > 0)) {
+                    error.textContent = 'Enter both a goal name and a target, or leave both empty.';
+                    return;
+                }
+                swState.goalName = goalName;
+                swState.goalAmount = goalAmount;
+                swState.step = 5;
+                swRender('fwd');
             }
         };
 
@@ -21348,10 +21442,10 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 return;
             }
 
-            const hangoutAmount = swState.hangoutAmount || 0;
-            const savingsAmount = swState.savingsAmount || 0;
+            const hangoutAmount = Number(document.getElementById('swHangoutAmount').value);
+            const savingsAmount = income - hangoutAmount;
 
-            if (hangoutAmount < 0 || savingsAmount < 0) {
+            if (!Number.isFinite(hangoutAmount) || hangoutAmount < 0 || savingsAmount < 0) {
                 showNotification('Please enter valid amounts', true);
                 return;
             }
@@ -21375,8 +21469,13 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 weeklyHangoutBudget: 4,
                 hangoutBudgetPerDay: Math.round(hangoutAmount / 30),
                 minimumSavings: 0,
-                setupCompleted: true
+                setupCompleted: true,
+                showSetupAgain: false,
+                aiPriceRatingsEnabled: document.getElementById('swPriceRatings').checked
             });
+
+            const chosenTheme = document.getElementById('swTheme').value;
+            if (chosenTheme !== 'current') window.applyThemePreset(chosenTheme);
 
             // Save to Firebase
             const prefsRef = ref(database, `users/${currentUser.username}/preferences`);
@@ -21384,10 +21483,20 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
 
             console.log('Saving setup wizard data:', { userPreferences, monthlyBudgets });
 
-            Promise.all([
+            const saves = [
                 set(prefsRef, userPreferences),
                 set(budgetsRef, monthlyBudgets)
-            ]).then(() => {
+            ];
+            if (swState.goalName && swState.goalAmount > 0) {
+                saves.push(push(ref(database, `users/${currentUser.username}/goals`), {
+                    name: swState.goalName,
+                    amount: swState.goalAmount,
+                    saved: 0,
+                    paused: false,
+                    createdAt: new Date().toISOString()
+                }));
+            }
+            Promise.all(saves).then(() => {
                 console.log('Setup wizard data saved successfully');
                 closeModal('setupModal');
                 showNotification(`All set! Your budget is ${hangoutAmount} ⃁ hangout, ${savingsAmount} ⃁ savings.`);

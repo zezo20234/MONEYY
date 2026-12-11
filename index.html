@@ -617,9 +617,16 @@
         .swipe-content {
             position: relative;
             z-index: 2;
-            background: transparent;
-            transition: transform 0.3s ease;
+            background-color: rgba(255, 71, 87, var(--swipe-red-alpha, 0));
+            border-radius: 12px;
+            transition: transform 420ms cubic-bezier(0.22, 1.25, 0.36, 1), background-color 140ms ease;
             touch-action: pan-y;
+            transform: translateZ(0);
+            backface-visibility: hidden;
+        }
+
+        .swipe-container.swipe-dragging .swipe-content {
+            will-change: transform;
         }
 
         .action-transaction-row {
@@ -5425,9 +5432,37 @@
 
             <!-- Actions Tab - All Transactions Grouped by Date -->
             <div class="section" id="actionsSection" style="display: none;">
-                <div class="section-title">Actions</div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px;">
+                    <div class="section-title" style="margin:0;">Actions</div>
+                    <button type="button" class="modal-btn cancel" id="actionsFilterButton" onclick="openActionsFilterModal()" style="padding:9px 14px;">⚙ Filter</button>
+                </div>
                 <div id="actionsTransactionsList">
                     <div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">No transactions yet</div>
+                </div>
+            </div>
+
+            <div class="modal" id="actionsFilterModal" onclick="if (event.target === this) closeModal('actionsFilterModal')">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <div class="modal-title">Filter transactions</div>
+                        <button type="button" class="close-btn" onclick="closeModal('actionsFilterModal')">&times;</button>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="actionsFilterMonth">Month</label>
+                        <select class="form-select" id="actionsFilterMonth"><option value="all">All months</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="actionsFilterCategory">Category</label>
+                        <select class="form-select" id="actionsFilterCategory">
+                            <option value="all">All categories</option>
+                            <option value="hangout">Hangout</option>
+                            <option value="savings">Savings</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; gap:10px; margin-top:16px;">
+                        <button type="button" class="modal-btn cancel" style="flex:1;" onclick="resetActionsFilters()">Clear</button>
+                        <button type="button" class="modal-btn confirm" style="flex:1;" onclick="applyActionsFilters()">Apply</button>
+                    </div>
                 </div>
             </div>
 
@@ -18965,9 +19000,10 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const containers = document.querySelectorAll('.swipe-container');
             containers.forEach(container => {
                 let startX = 0;
+                let startY = 0;
                 let currentX = 0;
                 let isDragging = false;
-                let isHorizontalSwipe = false;
+                let gestureAxis = null;
                 const content = container.querySelector('.swipe-content');
 
                 if (!content) return;
@@ -18975,23 +19011,29 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 // Touch events
                 content.addEventListener('touchstart', (e) => {
                     startX = e.touches[0].clientX;
+                    startY = e.touches[0].clientY;
                     currentX = startX;
                     isDragging = true;
-                    isHorizontalSwipe = false;
+                    gestureAxis = null;
                 }, { passive: true });
 
                 content.addEventListener('touchmove', (e) => {
                     if (!isDragging) return;
                     currentX = e.touches[0].clientX;
                     const diff = startX - currentX;
-                    if (Math.abs(diff) > 8) isHorizontalSwipe = true;
-                    if (!isHorizontalSwipe || diff <= 0) return;
+                    const verticalDiff = startY - e.touches[0].clientY;
+                    if (!gestureAxis && (Math.abs(diff) > 8 || Math.abs(verticalDiff) > 8)) {
+                        gestureAxis = Math.abs(diff) > Math.abs(verticalDiff) ? 'horizontal' : 'vertical';
+                    }
+                    if (gestureAxis !== 'horizontal') return;
 
                     if (e.cancelable) e.preventDefault();
-                    container.classList.add('swipe-dragging');
-                    const dragDistance = Math.min(diff, container.clientWidth * 0.85);
+                    const dragDistance = Math.max(0, Math.min(diff, container.clientWidth * 0.85));
+                    if (dragDistance > 0) container.classList.add('swipe-dragging');
                     content.style.transition = 'none';
                     content.style.transform = `translateX(-${dragDistance}px)`;
+                    const swipeProgress = Math.min(dragDistance / Math.max(1, container.clientWidth * 0.5), 1);
+                    content.style.setProperty('--swipe-red-alpha', String((swipeProgress * 0.28).toFixed(3)));
                 }, { passive: false });
 
                 content.addEventListener('touchend', () => {
@@ -19000,7 +19042,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     const diff = startX - currentX;
                     content.style.transition = '';
 
-                    if (diff >= container.clientWidth * 0.5) {
+                    if (container.clientWidth > 0 && diff >= container.clientWidth * 0.5) {
                         // A halfway swipe requests confirmation before deleting.
                         resetSwipe();
                         confirmDeleteTransaction(container.dataset.key);
@@ -19018,6 +19060,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 function resetSwipe() {
                     container.classList.remove('swipe-dragging');
                     content.style.transform = 'translateX(0)';
+                    content.style.removeProperty('--swipe-red-alpha');
                 }
             });
         }
@@ -19081,76 +19124,45 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             const statusEl = document.getElementById('aiOverviewStatus');
             if (!contentEl) return;
 
-            if (statusEl) statusEl.textContent = 'Loading...';
+            const now = new Date();
+            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+            let monthlySpending = 0;
+            let hangoutSpent = 0;
+            let savingsSpent = 0;
+            let monthlyIncome = 0;
+            let hasCurrentMonthTransactions = false;
 
-            const generateAttempt = (attempt = 0) => {
-                if (!currentUser) return;
-
-                // Build context for AI
-                const now = new Date();
-                const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-                let monthlyIncome = 0;
-                let monthlySpending = 0;
-                let hangoutSpent = 0;
-                let savingsSpent = 0;
-
-                if (history && history.length > 0) {
-                    history.forEach(t => {
-                        const tDate = new Date(t.date || t.timestamp);
-                        if (tDate >= monthStart) {
-                            if (t.amount > 0) {
-                                monthlyIncome += t.amount;
-                            } else {
-                                monthlySpending += Math.abs(t.amount);
-                                if (t.category === 'hangout') {
-                                    hangoutSpent += Math.abs(t.amount);
-                                } else if (t.category === 'savings') {
-                                    savingsSpent += Math.abs(t.amount);
-                                }
-                            }
-                        }
-                    });
+            (Array.isArray(history) ? history : []).forEach(transaction => {
+                const transactionDate = new Date(transaction.date || transaction.timestamp || NaN);
+                if (Number.isNaN(transactionDate.getTime()) || transactionDate < monthStart || transactionDate > now) return;
+                hasCurrentMonthTransactions = true;
+                const amount = Number(transaction.amount) || 0;
+                if (amount > 0) {
+                    monthlyIncome += amount;
+                } else if (amount < 0) {
+                    const spent = Math.abs(amount);
+                    monthlySpending += spent;
+                    if (transaction.category === 'hangout') hangoutSpent += spent;
+                    if (transaction.category === 'savings') savingsSpent += spent;
                 }
+            });
 
-                const totalBalance = r2((balances.hangout || 0) + (balances.savings || 0));
-                const hangoutBudget = monthlyBudgets?.hangout || 0;
-                const savingsBudget = monthlyBudgets?.savings || 0;
-                const savingRate = monthlyIncome > 0 ? r2((monthlyIncome - monthlySpending) / monthlyIncome * 100) : 0;
-                const cashFlow = r2(monthlyIncome - monthlySpending);
+            const hangoutBalance = r2(Number(balances?.hangout) || 0);
+            const savingsBalance = r2(Number(balances?.savings) || 0);
+            const totalBalance = r2(hangoutBalance + savingsBalance);
+            const hangoutBudget = r2(Number(monthlyBudgets?.hangout) || 0);
+            const latest = (Array.isArray(history) ? history : []).slice(0, 3).map(transaction => {
+                const title = transaction.title || transaction.notes || transaction.type || 'Transaction';
+                const amount = Number(transaction.amount) || 0;
+                return `${title} (${amount > 0 ? '+' : ''}${r2(amount)} SAR)`;
+            });
 
-                const prompt = `Give a brief 2-3 sentence overview of the user's finances this month. Current stats: Total balance ${totalBalance} SAR, Monthly income ${r2(monthlyIncome)} SAR, Monthly spending ${r2(monthlySpending)} SAR, Saving rate ${savingRate}%, Cash flow ${cashFlow > 0 ? '+' : ''}${cashFlow} SAR, Hangout spent ${r2(hangoutSpent)} of ${r2(hangoutBudget)} budget, Savings spent ${r2(savingsSpent)} of ${r2(savingsBudget)} budget. Be encouraging but realistic. Keep it concise.`;
-
-                // Use existing AI function if available
-                if (typeof generateAIResponse === 'function') {
-                    generateAIResponse(prompt)
-                        .then(response => {
-                            contentEl.innerHTML = `<div style="line-height: 1.6;">${response}</div>`;
-                            if (statusEl) statusEl.textContent = 'Ready';
-                        })
-                        .catch(error => {
-                            console.error('AI overview error:', error);
-                            if (attempt < 2) {
-                                setTimeout(() => generateAttempt(attempt + 1), 2000 * (attempt + 1));
-                            } else {
-                                contentEl.innerHTML = '<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">Unable to load AI overview. Tap to chat instead.</div>';
-                                if (statusEl) statusEl.textContent = 'Error';
-                            }
-                        });
-                } else {
-                    // Fallback if AI function not available
-                    contentEl.innerHTML = `<div style="line-height: 1.6;">
-                        <p><strong>This month:</strong></p>
-                        <p>• Total balance: ${totalBalance} SAR</p>
-                        <p>• Income: ${r2(monthlyIncome)} SAR | Spending: ${r2(monthlySpending)} SAR</p>
-                        <p>• Saving rate: ${savingRate}% | Cash flow: ${cashFlow > 0 ? '+' : ''}${cashFlow} SAR</p>
-                        <p>• Hangout: ${r2(hangoutSpent)} / ${r2(hangoutBudget)} SAR</p>
-                        <p>• Savings: ${r2(savingsSpent)} / ${r2(savingsBudget)} SAR</p>
-                    </div>`;
-                    if (statusEl) statusEl.textContent = 'Ready';
-                }
-            };
-
-            generateAttempt();
+            const activity = hasCurrentMonthTransactions
+                ? `This month’s history records ${r2(monthlyIncome)} SAR received and ${r2(monthlySpending)} SAR spent.`
+                : 'There are no transactions recorded this month.';
+            const latestActivity = latest.length ? ` Latest: ${latest.join(', ')}.` : '';
+            contentEl.textContent = `Current total balance: ${totalBalance} SAR (Hangout: ${hangoutBalance} SAR; Savings: ${savingsBalance} SAR). ${activity} Hangout spending is ${r2(hangoutSpent)} of the ${hangoutBudget} SAR monthly budget; Savings spending is ${r2(savingsSpent)} SAR.${latestActivity}`;
+            if (statusEl) statusEl.textContent = 'Live data';
         };
 
         // ===== Update Tabs Data =====
@@ -19210,11 +19222,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             updateBudgetCards('overview');
             updateRecentTransactions();
 
-            // Auto-generate AI overview (only once per session)
-            if (!window._aiOverviewGenerated) {
-                window._aiOverviewGenerated = true;
-                autoGenerateOverviewAI();
-            }
+            // Keep the overview in sync with any transaction or balance changes.
+            autoGenerateOverviewAI();
         };
 
         window.updateSpendingPieChart = function (hangoutSpent, savingsSpent) {
@@ -19439,6 +19448,48 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             if (recentEl) recentEl.innerHTML = html;
         };
 
+        window.actionsFilterState = window.actionsFilterState || { month: 'all', category: 'all' };
+
+        function getActionsTransactionMonth(transaction) {
+            const date = new Date(transaction?.date || transaction?.timestamp || NaN);
+            if (Number.isNaN(date.getTime())) return '';
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        window.openActionsFilterModal = function () {
+            const modal = document.getElementById('actionsFilterModal');
+            const monthSelect = document.getElementById('actionsFilterMonth');
+            const categorySelect = document.getElementById('actionsFilterCategory');
+            if (!modal || !monthSelect || !categorySelect) return;
+
+            const months = [...new Set((history || []).map(getActionsTransactionMonth).filter(Boolean))].sort().reverse();
+            monthSelect.innerHTML = '<option value="all">All months</option>' + months.map(month => {
+                const [year, monthNumber] = month.split('-').map(Number);
+                const label = new Date(year, monthNumber - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                return `<option value="${month}">${label}</option>`;
+            }).join('');
+            monthSelect.value = months.includes(window.actionsFilterState.month) ? window.actionsFilterState.month : 'all';
+            categorySelect.value = ['hangout', 'savings'].includes(window.actionsFilterState.category) ? window.actionsFilterState.category : 'all';
+            modal.classList.add('active');
+        };
+
+        window.applyActionsFilters = function () {
+            const monthSelect = document.getElementById('actionsFilterMonth');
+            const categorySelect = document.getElementById('actionsFilterCategory');
+            window.actionsFilterState = {
+                month: monthSelect?.value || 'all',
+                category: categorySelect?.value || 'all'
+            };
+            closeModal('actionsFilterModal');
+            window.updateActionsTab();
+        };
+
+        window.resetActionsFilters = function () {
+            window.actionsFilterState = { month: 'all', category: 'all' };
+            closeModal('actionsFilterModal');
+            window.updateActionsTab();
+        };
+
         window.updateActionsTab = function () {
             const listEl = document.getElementById('actionsTransactionsList');
             if (!listEl) return;
@@ -19448,9 +19499,28 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 return;
             }
 
+            const filters = window.actionsFilterState || { month: 'all', category: 'all' };
+            const filterButton = document.getElementById('actionsFilterButton');
+            if (filterButton) {
+                const monthLabel = filters.month === 'all' ? '' : filters.month;
+                const categoryLabel = filters.category === 'all' ? '' : (filters.category === 'hangout' ? 'Hangout' : 'Savings');
+                const activeFilters = [monthLabel, categoryLabel].filter(Boolean);
+                filterButton.textContent = activeFilters.length ? `⚙ ${activeFilters.join(' · ')}` : '⚙ Filter';
+            }
+
             // Group by date
             const grouped = {};
-            const sorted = history.map((transaction, index) => ({ transaction, key: historyKeys[index] })).reverse();
+            const sorted = history.map((transaction, index) => ({ transaction, key: historyKeys[index] }))
+                .filter(({ transaction }) => {
+                    if (filters.month !== 'all' && getActionsTransactionMonth(transaction) !== filters.month) return false;
+                    if (filters.category !== 'all' && transaction.category !== filters.category) return false;
+                    return true;
+                })
+                .reverse();
+            if (sorted.length === 0) {
+                listEl.innerHTML = '<div style="text-align:center; color:rgba(255,255,255,0.5); padding:20px;">No transactions match these filters</div>';
+                return;
+            }
             sorted.forEach(({ transaction: t, key }) => {
                 const dateKey = t.date || (t.timestamp ? new Date(t.timestamp).toISOString().slice(0, 10) : 'Unknown');
                 if (!grouped[dateKey]) grouped[dateKey] = [];

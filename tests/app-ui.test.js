@@ -66,6 +66,31 @@ test('Actions rows pass each transaction key to edit and swipe controls', () => 
     assert.ok(!element.innerHTML.includes('transaction-edit-btn'));
 });
 
+test('Actions month and bucket filters show only matching transactions', () => {
+    const element = { innerHTML: '' };
+    const filterButton = { textContent: '' };
+    const context = {
+        history: sampleHistory,
+        historyKeys: ['key-new', 'key-second', 'key-third', 'key-old'],
+        window: { actionsFilterState: { month: '2026-12', category: 'savings' } },
+        document: { getElementById: id => id === 'actionsTransactionsList' ? element : id === 'actionsFilterButton' ? filterButton : null },
+        r2: value => Number(value || 0),
+        closeModal() {},
+        initSwipeHandlers() {}
+    };
+    vm.runInNewContext(sourceBetween(
+        'window.actionsFilterState = window.actionsFilterState',
+        'window.updateBudgetsTab = function ()'
+    ), context);
+
+    context.window.updateActionsTab();
+
+    assert.ok(element.innerHTML.includes('Second newest'));
+    assert.ok(!element.innerHTML.includes('Newest'));
+    assert.ok(!element.innerHTML.includes('Oldest'));
+    assert.match(filterButton.textContent, /2026-12.*Savings/);
+});
+
 test('Tapping a transaction resolves its key to the matching full-editor record', () => {
     let openedIndex = -1;
     let propagationStopped = false;
@@ -164,8 +189,44 @@ test('Monthly savings uses the allowance plan before any allowance is logged', (
     assert.equal(context.getPlannedMonthlySavings(), 48);
 });
 
+test('Overview summary uses live balances and recorded spending instead of AI guesses', () => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const content = { textContent: '' };
+    const status = { textContent: '' };
+    const context = {
+        currentUser: { username: 'tester' },
+        history: [
+            { title: 'Hangout purchase', amount: -10.5, category: 'hangout', type: 'Purchase', date: today },
+            { title: 'Savings purchase', amount: -2, category: 'savings', type: 'Purchase', date: today },
+            { title: 'Allowance', amount: 150, category: 'hangout', type: 'Add Money', date: today }
+        ],
+        balances: { hangout: 85, savings: 81.43 },
+        monthlyBudgets: { hangout: 80 },
+        window: {},
+        document: { getElementById: id => id === 'overviewAIContent' ? content : id === 'aiOverviewStatus' ? status : null },
+        r2: value => Math.round(value * 100) / 100
+    };
+    vm.runInNewContext(sourceBetween(
+        'window.autoGenerateOverviewAI = function ()',
+        '// ===== Update Tabs Data ====='
+    ), context);
+
+    context.window.autoGenerateOverviewAI();
+
+    assert.match(content.textContent, /166\.43 SAR/);
+    assert.match(content.textContent, /10\.5 of the 80 SAR monthly budget/);
+    assert.match(content.textContent, /12\.5 SAR spent/);
+    assert.doesNotMatch(content.textContent, /no income or spending/i);
+    assert.equal(status.textContent, 'Live data');
+});
+
 test('Phone navigation covers the screen bottom and delete triggers at halfway', () => {
     assert.match(html, /\.bottom-nav\s*\{[^}]*bottom:\s*0;[^}]*background:\s*#141419;/s);
     assert.match(html, /diff\s*>=\s*container\.clientWidth\s*\*\s*0\.5/);
+    assert.match(html, /\.swipe-content\s*\{[^}]*transition:\s*transform\s+420ms\s+cubic-bezier\(0\.22,\s*1\.25,\s*0\.36,\s*1\)/s);
+    assert.match(html, /background-color:\s*rgba\(255,\s*71,\s*87,\s*var\(--swipe-red-alpha,\s*0\)\)/);
+    assert.match(html, /setProperty\('--swipe-red-alpha'/);
+    assert.match(html, /id="actionsFilterButton" onclick="openActionsFilterModal\(\)"/);
     assert.ok(!html.includes('swipe-delete-btn'));
 });

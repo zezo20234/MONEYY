@@ -6717,7 +6717,7 @@
             <div class="sw-top">
                 <button type="button" class="sw-back" id="swBack" onclick="setupBack()" aria-label="Back"
                     style="visibility:hidden;">&#8249;</button>
-                <div class="sw-progress" id="swProgress"><span></span><span></span><span></span><span></span><span></span></div>
+                <div class="sw-progress" id="swProgress"><span></span><span></span><span></span><span></span></div>
                 <button type="button" class="sw-skip" onclick="skipSetupWizard()">Later</button>
             </div>
 
@@ -6736,36 +6736,12 @@
                 <button type="button" class="modal-btn confirm sw-next" onclick="setupNext()">Next</button>
             </section>
 
-            <!-- 2. Budget Mode -->
+            <!-- 2. Hangout Limit -->
             <section class="sw-step" data-step="2">
-                <div class="sw-title">Budget Mode</div>
-                <div class="sw-sub">Choose your saving style. <span id="swIncomeEcho"></span></div>
-                <div class="sw-choices">
-                    <button type="button" class="sw-choice" data-mode="saving" onclick="selectBudgetMode('saving')">
-                        <span class="sw-ico">💰</span>
-                        <b>Saving</b>
-                        <small>70% savings, 30% hangout</small>
-                    </button>
-                    <button type="button" class="sw-choice" data-mode="balanced" onclick="selectBudgetMode('balanced')">
-                        <span class="sw-ico">⚖️</span>
-                        <b>Balanced</b>
-                        <small>50% savings, 50% hangout</small>
-                    </button>
-                    <button type="button" class="sw-choice" data-mode="flexible" onclick="selectBudgetMode('flexible')">
-                        <span class="sw-ico">🎮</span>
-                        <b>Flexible</b>
-                        <small>30% savings, 70% hangout</small>
-                    </button>
-                </div>
-                <button type="button" class="modal-btn confirm sw-next" onclick="setupNext()">Next</button>
-            </section>
-
-            <!-- 3. Hangout Amount -->
-            <section class="sw-step" data-step="3">
-                <div class="sw-title">Hangout Budget</div>
-                <div class="sw-sub">How much do you want for hangout each month? The rest goes to savings.</div>
+                <div class="sw-title">Monthly Hangout Limit</div>
+                <div class="sw-sub">Set your monthly Hangout limit. Default is 80 ⃁, and the rest of your income goes to savings.</div>
                 <div class="sw-income">
-                    <input type="number" id="swHangoutAmount" inputmode="numeric" min="0" placeholder="Type here"
+                    <input type="number" id="swHangoutAmount" inputmode="numeric" min="0" placeholder="80"
                         oninput="updateSavingsPreview();document.getElementById('swHangError').textContent=''"
                         onkeydown="if(event.key==='Enter'){setupNext();}">
                     <span>⃁</span>
@@ -6778,8 +6754,8 @@
                 <button type="button" class="modal-btn confirm sw-next" onclick="setupNext()">Next</button>
             </section>
 
-            <!-- 4. Personalization -->
-            <section class="sw-step" data-step="4">
+            <!-- 3. Personalization -->
+            <section class="sw-step" data-step="3">
                 <div class="sw-title">Make it yours</div>
                 <div class="sw-sub">Choose a theme and optional savings goal.</div>
                 <label class="sw-hint" for="swTheme">App theme</label>
@@ -6802,8 +6778,8 @@
                 <button type="button" class="modal-btn confirm sw-next" onclick="setupNext()">Next</button>
             </section>
 
-            <!-- 5. Automation -->
-            <section class="sw-step" data-step="5">
+            <!-- 4. Automation -->
+            <section class="sw-step" data-step="4">
                 <div class="sw-title">Smart purchase tips</div>
                 <div class="sw-sub">Let Money rate new purchases from today based on whether the price seems reasonable. You can change this later.</div>
                 <label style="display:flex;align-items:center;gap:12px;padding:16px;border:1px solid rgba(255,255,255,.12);border-radius:14px;margin:18px 0;">
@@ -21211,9 +21187,9 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         // ===== Setup wizard =====
         // Shown the next time the app opens whenever monthly income / split
         // haven't been set yet. "Later" only snoozes it for this session.
-        const SETUP_GUIDE_VERSION = 2;
+        const SETUP_GUIDE_VERSION = 3;
         let setupSnoozedFor = null;
-        const swState = { step: 1, income: '', ps: true, hang: 50, save: 38, fromSettings: false, budgetMode: 'balanced' };
+        const swState = { step: 1, income: '', ps: true, hang: 50, save: 38, fromSettings: false };
 
         function needsSetupWizard() {
             if (!currentUser) return false;
@@ -21276,9 +21252,6 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             document.getElementById('swPriceRatings').checked = p.aiPriceRatingsEnabled !== false;
             document.getElementById('swPersonalError').textContent = '';
             document.getElementById('swHangError').textContent = '';
-            swState.budgetMode = p.budgetMode === 'saving' || p.budgetMode === 'flexible' ? p.budgetMode : 'balanced';
-            document.querySelectorAll('.sw-choice').forEach(btn => btn.classList.toggle('selected', btn.dataset.mode === swState.budgetMode));
-
             let income = p.monthlyIncome > 0 ? p.monthlyIncome : (fromSettings && p.defaultAllowanceAmount > 0 ? p.defaultAllowanceAmount : '');
             swState.income = income;
 
@@ -21312,7 +21285,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 el.classList.toggle('on', i < swState.step);
             });
             document.getElementById('swBack').style.visibility = swState.step > 1 ? 'visible' : 'hidden';
-            if (swState.step === 3) window.updateSavingsPreview();
+            if (swState.step === 2) window.updateSavingsPreview();
         }
 
         window.setupBack = function () {
@@ -21331,27 +21304,13 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                     return;
                 }
                 swState.income = Math.round(v);
-                document.getElementById('swIncomeEcho').textContent = `Based on ${swState.income} ⃁ a month.`;
+                document.getElementById('swHangoutAmount').value = Math.min(80, swState.income);
+                window.updateSavingsPreview();
                 swState.step = 2;
                 swRender('fwd');
                 return;
             }
-            // Step 2: Budget Mode
             if (swState.step === 2) {
-                if (!swState.budgetMode) {
-                    showNotification('Please select a budget mode', true);
-                    return;
-                }
-                swState.step = 3;
-                swRender('fwd');
-                // Pre-fill hangout amount based on mode
-                const hangoutPercent = swState.budgetMode === 'saving' ? 30 : (swState.budgetMode === 'balanced' ? 50 : 70);
-                const suggestedHangout = Math.round(swState.income * hangoutPercent / 100);
-                document.getElementById('swHangoutAmount').value = suggestedHangout;
-                updateSavingsPreview();
-                return;
-            }
-            if (swState.step === 3) {
                 const hangoutAmount = Number(document.getElementById('swHangoutAmount').value);
                 if (!Number.isFinite(hangoutAmount) || hangoutAmount < 0 || hangoutAmount > swState.income) {
                     document.getElementById('swHangError').textContent = 'Enter a hangout amount from 0 up to your monthly income.';
@@ -21359,11 +21318,11 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 }
                 swState.hangoutAmount = hangoutAmount;
                 swState.savingsAmount = swState.income - hangoutAmount;
-                swState.step = 4;
+                swState.step = 3;
                 swRender('fwd');
                 return;
             }
-            if (swState.step === 4) {
+            if (swState.step === 3) {
                 const goalName = document.getElementById('swGoalName').value.trim();
                 const goalAmount = Number(document.getElementById('swGoalAmount').value);
                 const error = document.getElementById('swPersonalError');
@@ -21374,16 +21333,9 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 }
                 swState.goalName = goalName;
                 swState.goalAmount = goalAmount;
-                swState.step = 5;
+                swState.step = 4;
                 swRender('fwd');
             }
-        };
-
-        window.selectBudgetMode = function (mode) {
-            swState.budgetMode = mode;
-            document.querySelectorAll('.sw-choice').forEach(btn => {
-                btn.classList.toggle('selected', btn.dataset.mode === mode);
-            });
         };
 
         window.updateSavingsPreview = function () {

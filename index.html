@@ -217,6 +217,38 @@
             transform: scale(0.95);
         }
 
+        .fixed-add-btn {
+            position: fixed;
+            bottom: calc(70px + env(safe-area-inset-bottom));
+            right: 16px;
+            width: 56px;
+            height: 56px;
+            border-radius: 16px;
+            background: linear-gradient(135deg, var(--accent-1, #00f5d4) 0%, var(--accent-2, #00d9f5) 100%);
+            border: none;
+            color: #0a0a0a;
+            font-size: 28px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px rgba(0, 245, 212, 0.4);
+            line-height: 1;
+            padding: 0;
+            z-index: 1001;
+        }
+
+        .fixed-add-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 25px rgba(0, 245, 212, 0.5);
+        }
+
+        .fixed-add-btn:active {
+            transform: scale(0.95);
+        }
+
         .header-logo {
             width: 80px;
             height: 80px;
@@ -572,7 +604,7 @@
         }
 
         .history-item.liquid-glass:hover {
-            background: rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.1);
             transform: translateY(-1px);
         }
 
@@ -2129,12 +2161,11 @@
 
         .bottom-nav-items {
             display: flex;
-            overflow-x: auto;
-            overflow-y: hidden;
-            padding: 1px 3px;
-            gap: 1px;
-            scrollbar-width: none;
-            -ms-overflow-style: none;
+            justify-content: space-around;
+            align-items: center;
+            width: 100%;
+            padding: 0;
+            gap: 0;
         }
 
         .bottom-nav-items::-webkit-scrollbar {
@@ -2208,6 +2239,12 @@
             font-size: 14px;
         }
 
+        .bottom-nav-icon-img {
+            width: 24px;
+            height: 24px;
+            object-fit: contain;
+        }
+
         .bottom-nav-label {
             font-size: 8px;
             font-weight: 600;
@@ -2238,6 +2275,67 @@
 
         .bottom-nav-add-mini:active {
             transform: scale(0.9);
+        }
+
+        /* Transaction Success Animation */
+        .transaction-success-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .transaction-success-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .success-checkmark {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #2ed573, #26de81);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: successPop 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        .success-checkmark svg {
+            width: 50px;
+            height: 50px;
+            stroke: white;
+            stroke-width: 3;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-dasharray: 50;
+            stroke-dashoffset: 50;
+            animation: drawCheck 0.4s ease 0.3s forwards;
+        }
+
+        @keyframes successPop {
+            0% {
+                transform: scale(0);
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        @keyframes drawCheck {
+            to {
+                stroke-dashoffset: 0;
+            }
         }
 
         /* Responsive tab layout based on device width */
@@ -5039,24 +5137,28 @@
                 </div>
             </div>
 
+            <!-- Fixed Add Transaction Button (above tab bar, right side) -->
+            <button class="fixed-add-btn" onclick="openNewTransactionModal()">
+                <img src="./ADD+.jpg" alt="Add Transaction" style="width: 100%; height: 100%; object-fit: contain;">
+            </button>
+
             <!-- Bottom Navigation - 4 Tabs -->
             <div class="bottom-nav" id="bottomNav">
                 <div class="bottom-nav-items">
                     <div class="bottom-nav-item active" onclick="switchTab('overview')" id="nav-overview">
-                        <span class="bottom-nav-icon">📊</span>
+                        <img src="./OVERVIEW.png" alt="Overview" class="bottom-nav-icon-img">
                         <span class="bottom-nav-label">Overview</span>
                     </div>
                     <div class="bottom-nav-item" onclick="switchTab('actions')" id="nav-actions">
-                        <span class="bottom-nav-icon">📝</span>
+                        <img src="./TRANSACTIONS.png" alt="Actions" class="bottom-nav-icon-img">
                         <span class="bottom-nav-label">Actions</span>
                     </div>
-                    <div class="bottom-nav-item combined" id="nav-budgets" onclick="switchTab('budgets')">
-                        <span class="bottom-nav-icon">💰</span>
+                    <div class="bottom-nav-item" onclick="switchTab('budgets')" id="nav-budgets">
+                        <img src="./BUDGETS.png" alt="Budgets" class="bottom-nav-icon-img">
                         <span class="bottom-nav-label">Budgets</span>
-                        <span class="bottom-nav-add-mini" onclick="event.stopPropagation(); openNewTransactionModal()">+</span>
                     </div>
                     <div class="bottom-nav-item" onclick="switchTab('goals')" id="nav-goals">
-                        <span class="bottom-nav-icon">🎯</span>
+                        <img src="./GOALS.png" alt="Goals" class="bottom-nav-icon-img">
                         <span class="bottom-nav-label">Goals</span>
                     </div>
                 </div>
@@ -6774,7 +6876,14 @@
         </div>
     </div>
 
-
+    <!-- Transaction Success Animation Overlay -->
+    <div class="transaction-success-overlay" id="transactionSuccessOverlay">
+        <div class="success-checkmark">
+            <svg viewBox="0 0 24 24">
+                <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+        </div>
+    </div>
 
     <!-- AI API Key Modal (removed - keys now edited inline in Settings) -->
 
@@ -13419,7 +13528,7 @@ Use the conversation history provided to you to remember what's already been sai
                     const dateObj = new Date(item.date || item.timestamp);
                     const timeStr = dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
                     html += `
-                        <div class="history-item liquid-glass" style="cursor: pointer;" onclick="editTransactionByKey('${item.key || historyKeys[index] || index}')">
+                        <div class="history-item" style="cursor: pointer;" onclick="editTransactionByKey('${item.key || historyKeys[index] || index}')">
                             <div class="history-icon">${emoji}</div>
                             <div class="history-details">
                                 <div class="history-type">${item.title || historyTypeLabel(item)}</div>
@@ -18429,11 +18538,22 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             addToHistory(transactionType, finalAmount, category, title, emoji, { tag: type, date: date, title: title });
 
             closeModal('newTransactionModal');
-            showNotification('Transaction added successfully!');
+            showTransactionSuccessAnimation();
             updateOverviewTab();
             updateActionsTab();
             updateBudgetsTab();
         };
+
+        // Show transaction success animation
+        function showTransactionSuccessAnimation() {
+            const overlay = document.getElementById('transactionSuccessOverlay');
+            if (overlay) {
+                overlay.classList.add('active');
+                setTimeout(() => {
+                    overlay.classList.remove('active');
+                }, 1500);
+            }
+        }
 
         // ===== Budget Edit Modal =====
         window.editBudget = function (budgetType) {
@@ -18814,7 +18934,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             recent.forEach(t => {
                 const isPositive = t.amount > 0;
                 html += `
-                    <div class="history-item liquid-glass" style="padding: 12px;">
+                    <div class="history-item" style="padding: 12px;">
                         <div class="history-icon">${t.emoji || '💰'}</div>
                         <div class="history-details">
                             <div class="history-type">${t.title || t.notes || t.type}</div>
@@ -18854,7 +18974,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 grouped[dateKey].forEach(t => {
                     const isPositive = t.amount > 0;
                     html += `
-                        <div class="history-item liquid-glass" style="padding: 12px; cursor: pointer;" onclick="editTransactionByKey('${t.key}')">
+                        <div class="history-item" style="padding: 12px; cursor: pointer;" onclick="editTransactionByKey('${t.key}')">
                             <div class="history-icon">${t.emoji || '💰'}</div>
                             <div class="history-details">
                                 <div class="history-type">${t.title || t.notes || t.type}</div>

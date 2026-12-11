@@ -21185,9 +21185,10 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         };
 
         // ===== Setup wizard =====
-        // Shown the next time the app opens whenever monthly income / split
-        // haven't been set yet. "Later" only snoozes it for this session.
-        const SETUP_GUIDE_VERSION = 3;
+        // Show each guide version once per account. Reruns can be requested
+        // explicitly, and viewing a prompt is saved remotely so cache clears
+        // do not make the guide appear repeatedly.
+        const SETUP_GUIDE_VERSION = 4;
         let setupSnoozedFor = null;
         const swState = { step: 1, income: '', ps: true, hang: 50, save: 38, fromSettings: false };
 
@@ -21201,8 +21202,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 monthlyIncome: userPreferences?.monthlyIncome,
                 defaultAllowanceAmount: userPreferences?.defaultAllowanceAmount
             });
-            // Show setup wizard for all users who haven't completed it or want to update
-            return guideNeedsUpgrade || !(userPreferences && userPreferences.setupCompleted) || (userPreferences && userPreferences.showSetupAgain);
+            return guideNeedsUpgrade || !!userPreferences?.showSetupAgain;
         }
 
         function maybeShowSetupWizard() {
@@ -21241,6 +21241,17 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
 
         window.openSetupWizard = function (fromSettings) {
             const p = userPreferences || {};
+            // Record that the account has been shown this guide version.
+            // Keep this on Firebase so clearing browser data cannot cause the
+            // same completed user's onboarding prompt to appear on every reload.
+            if (currentUser && (Number(p.setupGuideVersion || 0) < SETUP_GUIDE_VERSION || p.showSetupAgain)) {
+                userPreferences = { ...p, setupGuideVersion: SETUP_GUIDE_VERSION, showSetupAgain: false };
+                update(ref(database, `users/${currentUser.username}/preferences`), {
+                    setupGuideVersion: SETUP_GUIDE_VERSION,
+                    showSetupAgain: false
+                }).catch(error => console.warn('Could not save setup guide shown state:', error));
+                cacheUserDataLocally(currentUser.username);
+            }
             swState.fromSettings = !!fromSettings;
             swState.step = 1;
             swState.ps = false;

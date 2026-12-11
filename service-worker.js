@@ -1,4 +1,4 @@
-const CACHE_NAME = 'money-manager-v17';
+const CACHE_NAME = 'money-manager-v18';
 const urlsToCache = [
     './',
     './index.html',

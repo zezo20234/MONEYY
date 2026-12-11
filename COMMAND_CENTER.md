@@ -60,7 +60,7 @@ Use `/allowance undo-last <username>` (or `undo last allowance for <username>`) 
 - The standalone Command Center also has a **Popup History & Replies** view with each popup's audience, recipients, confirmed views, dismissals, and answers. New views record when the popup opened; older popups with a response count as seen.
 - The **Activity History** view shows everything done in the app across all users: purchases, add money, allowance, transfers, balance edits, goal and shared-goal changes, transaction edits (with a field-by-field before → after), deletions, settings changes, account resets, and every command run from the Command Center or admin console. Filter by user, kind, or free text. Events are recorded in `appAuditLog` by the main app, so deploy the updated `index.html` for new event types to appear.
 - `/user inspect <username>` shows balances, safe settings, goals, and recent activity. `/history list <username> [limit|all]` shows full transaction details (100 by default, up to 500 by number, or all up to 1000).
-- `/setup rerun <username>` asks that user to complete the expanded Setup Guide the next time they open Money. It requires Zezo's approval through the normal Command Center flow.
+- `/setup rerun <username>` asks that user to complete the expanded Setup Guide. `/setup rerun all` asks every account; users with Money open see it immediately, and others see it when they open Money. Both require Zezo's approval through the normal Command Center flow.
 
 All popup creation and close commands still go through Zezo approval. Popup replies are stored under the popup so the Command Center can read them.
 
@@ -76,7 +76,7 @@ All popup creation and close commands still go through Zezo approval. Popup repl
 
 ## Current coverage
 
-The catalog mirrors operations implemented by the app: user listing/inspection/deletion/reset, setup guide reruns, balances, savings, allowance (including undoing the latest allowance and linked automatic effects), transfers, financial week and hangout limit, goals, full transaction history review, popup creation/review/close, scheduled app updates, points, minimum savings, and a global AI on/off switch. The global switch is stored at `appSettings/aiDisabled` and blocks AI requests from app versions that include this change. Deploy the updated `index.html` and `command-catalog.js` so each device can use these commands. It intentionally does not offer arbitrary database path writes.
+The catalog mirrors operations implemented by the app: user listing/inspection/deletion/reset, setup guide reruns for one or all users, balances, savings, allowance (including undoing the latest allowance and linked automatic effects), transfers, financial week and hangout limit, goals, full transaction history review, popup creation/review/close, scheduled app updates, points, minimum savings, and a global AI on/off switch. The global switch is stored at `appSettings/aiDisabled` and blocks AI requests from app versions that include this change. Deploy the updated `index.html` and `command-catalog.js` so each device can use these commands. It intentionally does not offer arbitrary database path writes.
 
 ## Quick commands
 

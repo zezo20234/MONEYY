@@ -622,38 +622,6 @@
             touch-action: pan-y;
         }
 
-        .swipe-delete {
-            position: absolute;
-            top: 0;
-            right: 0;
-            bottom: 0;
-            width: 80px;
-            background: #ff4757;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 1;
-            transform: translateX(100%);
-            transition: transform 0.3s ease;
-        }
-
-        .swipe-delete.active {
-            transform: translateX(0);
-        }
-
-        .swipe-content.swiped {
-            transform: translateX(-80px);
-        }
-
-        .swipe-delete-btn {
-            background: none;
-            border: none;
-            color: white;
-            font-size: 24px;
-            cursor: pointer;
-            padding: 0;
-        }
-
         .action-transaction-row {
             box-sizing: border-box;
             gap: 8px;
@@ -5163,16 +5131,18 @@
             }
 
             .bottom-nav {
-                height: 66px;
-                max-height: 66px;
-                bottom: 6px;
-                left: 8px;
-                right: 8px;
-                padding: 5px 6px;
+                box-sizing: border-box;
+                height: calc(66px + env(safe-area-inset-bottom, 0px));
+                max-height: none;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                padding: 5px 6px calc(5px + env(safe-area-inset-bottom, 0px));
                 display: flex !important;
                 align-items: center;
                 overflow: hidden;
-                border-radius: 12px;
+                border-radius: 12px 12px 0 0;
+                background: #141419;
             }
 
             .bottom-nav-items {
@@ -18974,9 +18944,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 let isDragging = false;
                 let isHorizontalSwipe = false;
                 const content = container.querySelector('.swipe-content');
-                const deleteBtn = container.querySelector('.swipe-delete');
 
-                if (!content || !deleteBtn) return;
+                if (!content) return;
 
                 // Touch events
                 content.addEventListener('touchstart', (e) => {
@@ -18994,12 +18963,10 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     if (!isHorizontalSwipe || diff <= 0) return;
 
                     if (e.cancelable) e.preventDefault();
-                    const revealWidth = deleteBtn.offsetWidth || 80;
-                    const dragDistance = Math.min(diff, container.clientWidth);
+                    container.classList.add('swipe-dragging');
+                    const dragDistance = Math.min(diff, container.clientWidth * 0.85);
                     content.style.transition = 'none';
-                    deleteBtn.style.transition = 'none';
                     content.style.transform = `translateX(-${dragDistance}px)`;
-                    deleteBtn.style.transform = `translateX(${Math.max(0, revealWidth - dragDistance)}px)`;
                 }, { passive: false });
 
                 content.addEventListener('touchend', () => {
@@ -19007,37 +18974,26 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     isDragging = false;
                     const diff = startX - currentX;
                     content.style.transition = '';
-                    deleteBtn.style.transition = '';
 
-                    if (diff >= container.clientWidth * 0.65) {
-                        // A deliberate full swipe requests confirmation before deleting.
+                    if (diff >= container.clientWidth * 0.75) {
+                        // Require a long swipe across most of the row, then confirm.
                         resetSwipe();
                         confirmDeleteTransaction(container.dataset.key);
-                    } else if (diff > 50) {
-                        // A shorter swipe reveals the delete button for confirmation by tap.
-                        content.classList.add('swiped');
-                        deleteBtn.classList.add('active');
-                        content.style.transform = `translateX(-${deleteBtn.offsetWidth || 80}px)`;
-                        deleteBtn.style.transform = 'translateX(0)';
                     } else {
                         resetSwipe();
                     }
                 });
 
-                function resetSwipe() {
-                    content.classList.remove('swiped');
-                    deleteBtn.classList.remove('active');
-                    content.style.transform = 'translateX(0)';
-                    deleteBtn.style.transform = 'translateX(100%)';
-                }
-
-                // Click to reset when clicking outside delete button
-                content.addEventListener('click', (e) => {
-                    if (content.classList.contains('swiped')) {
-                        e.stopPropagation();
-                        resetSwipe();
-                    }
+                content.addEventListener('touchcancel', () => {
+                    isDragging = false;
+                    content.style.transition = '';
+                    resetSwipe();
                 });
+
+                function resetSwipe() {
+                    container.classList.remove('swipe-dragging');
+                    content.style.transform = 'translateX(0)';
+                }
             });
         }
 
@@ -19479,9 +19435,6 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                     const isPositive = t.amount > 0;
                     html += `
                         <div class="swipe-container" data-key="${key}">
-                            <div class="swipe-delete">
-                                <button type="button" class="swipe-delete-btn" title="Delete transaction" aria-label="Delete transaction" onclick="confirmDeleteTransaction('${key}')">🗑️</button>
-                            </div>
                             <div class="swipe-content">
                                 <div class="history-item action-transaction-row" style="cursor: pointer;" onclick="editActionTransaction('${key}', event)">
                                     <div class="history-icon">${t.emoji || '💰'}</div>

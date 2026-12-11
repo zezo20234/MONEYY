@@ -219,15 +219,15 @@
 
         .fixed-add-btn {
             position: fixed;
-            bottom: calc(80px + env(safe-area-inset-bottom));
+            bottom: calc(75px + env(safe-area-inset-bottom));
             right: 16px;
-            width: 70px;
-            height: 70px;
-            border-radius: 20px;
+            width: 72px;
+            height: 72px;
+            border-radius: 22px;
             background: transparent;
             border: none;
             color: #0a0a0a;
-            font-size: 32px;
+            font-size: 36px;
             font-weight: 700;
             display: flex;
             align-items: center;
@@ -605,6 +605,52 @@
         .history-item.liquid-glass:hover {
             background: rgba(255, 255, 255, 0.1);
             transform: translateY(-1px);
+        }
+
+        /* Swipe-to-delete styles */
+        .swipe-container {
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 0;
+        }
+
+        .swipe-content {
+            position: relative;
+            z-index: 2;
+            background: transparent;
+            transition: transform 0.3s ease;
+        }
+
+        .swipe-delete {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 80px;
+            background: #ff4757;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1;
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+        }
+
+        .swipe-delete.active {
+            transform: translateX(0);
+        }
+
+        .swipe-content.swiped {
+            transform: translateX(-80px);
+        }
+
+        .swipe-delete-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
         }
 
         .transaction-date-header {
@@ -2194,8 +2240,8 @@
             justify-content: space-between;
             align-items: center;
             width: 100%;
-            padding: 0 8px;
-            gap: 8px;
+            padding: 0 12px;
+            gap: 12px;
         }
 
         .bottom-nav-item {
@@ -2206,7 +2252,7 @@
             gap: 4px;
             color: rgba(255, 255, 255, 0.6);
             text-decoration: none;
-            padding: 8px 0;
+            padding: 8px 4px;
             border-radius: 12px;
             transition: all 0.3s ease;
             cursor: pointer;
@@ -2367,7 +2413,9 @@
         @media (max-width: 374px) {
             /* Very small phones - tighter spacing, hide labels to fit more tabs */
             .bottom-nav-items {
-                padding: 0;
+                padding: 0 4px;
+                gap: 4px;
+                justify-content: space-between;
             }
             .bottom-nav-item {
                 padding: 6px 0;
@@ -2385,29 +2433,48 @@
                 width: 20px;
                 height: 20px;
             }
+            .fixed-add-btn {
+                width: 64px;
+                height: 64px;
+                bottom: calc(75px + env(safe-area-inset-bottom));
+            }
         }
 
         @media (min-width: 375px) and (max-width: 428px) {
             /* Small to medium phones - slightly tighter */
             .bottom-nav-items {
-                padding: 0;
+                padding: 0 16px;
+                gap: 16px;
+                justify-content: space-between;
             }
             .bottom-nav-item {
                 padding: 8px 0;
                 flex: 1;
                 max-width: none;
             }
+            .fixed-add-btn {
+                width: 72px;
+                height: 72px;
+                bottom: calc(72px + env(safe-area-inset-bottom));
+            }
         }
 
         @media (min-width: 429px) and (max-width: 768px) {
             /* Large phones/tablets - more tabs visible */
             .bottom-nav-items {
-                padding: 0;
+                padding: 0 20px;
+                gap: 20px;
+                justify-content: space-between;
             }
             .bottom-nav-item {
                 padding: 10px 0;
                 flex: 1;
                 max-width: none;
+            }
+            .fixed-add-btn {
+                width: 72px;
+                height: 72px;
+                bottom: calc(72px + env(safe-area-inset-bottom));
             }
         }
 
@@ -18697,6 +18764,224 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
         }
 
+        // ===== Edit Transaction =====
+        let editingTransactionKey = null;
+
+        window.editTransactionByKey = function (key) {
+            if (!history || !historyKeys) return;
+            const index = historyKeys.indexOf(key);
+            if (index === -1) return;
+
+            const transaction = history[index];
+            if (!transaction) return;
+
+            editingTransactionKey = key;
+
+            // Populate modal with existing data
+            document.getElementById('newTransactionTitle').value = transaction.title || transaction.notes || transaction.type || '';
+            document.getElementById('newTransactionAmount').value = Math.abs(transaction.amount).toString();
+            document.getElementById('newTransactionDate').value = transaction.date || (transaction.timestamp ? new Date(transaction.timestamp).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10));
+            document.getElementById('newTransactionCategory').value = transaction.category || 'hangout';
+            document.getElementById('newTransactionType').value = transaction.tag || transaction.type || 'food';
+
+            // Set transaction type (expense/income)
+            setTransactionType(transaction.amount >= 0 ? 'income' : 'expense');
+
+            // Change modal title to indicate editing
+            const modalTitle = document.querySelector('#newTransactionModal .modal-title');
+            if (modalTitle) modalTitle.textContent = 'Edit Transaction';
+
+            document.getElementById('newTransactionModal').classList.add('active');
+        };
+
+        // Modified confirmNewTransaction to handle both add and edit
+        const originalConfirmNewTransaction = window.confirmNewTransaction;
+        window.confirmNewTransaction = function () {
+            if (!currentUser) {
+                showNotification('Please login first', true);
+                return;
+            }
+
+            const title = document.getElementById('newTransactionTitle').value.trim();
+            const amount = parseFloat(document.getElementById('newTransactionAmount').value);
+            const date = document.getElementById('newTransactionDate').value;
+            const category = document.getElementById('newTransactionCategory').value;
+            const type = document.getElementById('newTransactionType').value;
+
+            if (!title) {
+                showNotification('Please enter a title', true);
+                return;
+            }
+            if (isNaN(amount) || amount <= 0) {
+                showNotification('Please enter a valid amount', true);
+                return;
+            }
+            if (!date) {
+                showNotification('Please select a date', true);
+                return;
+            }
+
+            const finalAmount = currentTransactionType === 'expense' ? -amount : amount;
+
+            if (editingTransactionKey) {
+                // Edit existing transaction
+                const index = historyKeys.indexOf(editingTransactionKey);
+                if (index !== -1) {
+                    const oldTransaction = history[index];
+                    const oldAmount = oldTransaction.amount;
+
+                    // Revert old transaction effect on balance
+                    if (oldTransaction.category === 'hangout') {
+                        balances.hangout = r2((balances.hangout || 0) - oldAmount);
+                    } else {
+                        balances.savings = r2((balances.savings || 0) - oldAmount);
+                    }
+
+                    // Apply new transaction effect
+                    if (category === 'hangout') {
+                        balances.hangout = r2((balances.hangout || 0) + finalAmount);
+                    } else {
+                        balances.savings = r2((balances.savings || 0) + finalAmount);
+                    }
+
+                    // Update transaction
+                    history[index] = {
+                        ...oldTransaction,
+                        title: title,
+                        amount: finalAmount,
+                        category: category,
+                        tag: type,
+                        date: date,
+                        emoji: currentTransactionType === 'expense' ? '🛒' : '💰'
+                    };
+
+                    saveBalances();
+                    saveHistory();
+                    playMoneySound();
+                    showNotification('Transaction updated successfully');
+                }
+                editingTransactionKey = null;
+            } else {
+                // Add new transaction (original logic)
+                if (category === 'hangout') {
+                    balances.hangout = r2((balances.hangout || 0) + finalAmount);
+                } else {
+                    balances.savings = r2((balances.savings || 0) + finalAmount);
+                }
+
+                saveBalances();
+                playMoneySound();
+
+                const transactionType = currentTransactionType === 'expense' ? 'Purchase' : 'Add Money';
+                const emoji = currentTransactionType === 'expense' ? '🛒' : '💰';
+                addToHistory(transactionType, finalAmount, category, title, emoji, { tag: type, date: date, title: title });
+            }
+
+            // Reset modal title
+            const modalTitle = document.querySelector('#newTransactionModal .modal-title');
+            if (modalTitle) modalTitle.textContent = 'Add Transaction';
+
+            closeModal('newTransactionModal');
+            showTransactionSuccessAnimation();
+            updateOverviewTab();
+            updateActionsTab();
+            updateBudgetsTab();
+        };
+
+        // ===== Delete Transaction =====
+        window.confirmDeleteTransaction = function (key) {
+            if (!history || !historyKeys) return;
+            const index = historyKeys.indexOf(key);
+            if (index === -1) return;
+
+            const transaction = history[index];
+            if (!transaction) return;
+
+            if (confirm(`Are you sure you want to delete this transaction?\n\n${transaction.title || transaction.notes || transaction.type}\n${r2(transaction.amount)} ⃁`)) {
+                // Revert transaction effect on balance
+                if (transaction.category === 'hangout') {
+                    balances.hangout = r2((balances.hangout || 0) - transaction.amount);
+                } else {
+                    balances.savings = r2((balances.savings || 0) - transaction.amount);
+                }
+
+                saveBalances();
+
+                // Remove from history
+                history.splice(index, 1);
+                historyKeys.splice(index, 1);
+                saveHistory();
+
+                playMoneySound();
+                showNotification('Transaction deleted');
+                updateOverviewTab();
+                updateActionsTab();
+                updateBudgetsTab();
+            }
+        };
+
+        // ===== Swipe-to-Delete Handlers =====
+        function initSwipeHandlers() {
+            const containers = document.querySelectorAll('.swipe-container');
+            containers.forEach(container => {
+                let startX = 0;
+                let currentX = 0;
+                let isDragging = false;
+                const content = container.querySelector('.swipe-content');
+                const deleteBtn = container.querySelector('.swipe-delete');
+
+                if (!content || !deleteBtn) return;
+
+                // Touch events
+                content.addEventListener('touchstart', (e) => {
+                    startX = e.touches[0].clientX;
+                    isDragging = true;
+                }, { passive: true });
+
+                content.addEventListener('touchmove', (e) => {
+                    if (!isDragging) return;
+                    currentX = e.touches[0].clientX;
+                    const diff = startX - currentX;
+
+                    if (diff > 0 && diff < 100) {
+                        content.style.transform = `translateX(-${diff}px)`;
+                        deleteBtn.style.transform = `translateX(${100 - diff}px)`;
+                    }
+                }, { passive: true });
+
+                content.addEventListener('touchend', () => {
+                    if (!isDragging) return;
+                    isDragging = false;
+                    const diff = startX - currentX;
+
+                    if (diff > 50) {
+                        // Swipe completed - show delete button
+                        content.classList.add('swiped');
+                        deleteBtn.classList.add('active');
+                        content.style.transform = 'translateX(-80px)';
+                        deleteBtn.style.transform = 'translateX(0)';
+                    } else {
+                        // Swipe not completed - reset
+                        content.classList.remove('swiped');
+                        deleteBtn.classList.remove('active');
+                        content.style.transform = 'translateX(0)';
+                        deleteBtn.style.transform = 'translateX(100%)';
+                    }
+                });
+
+                // Click to reset when clicking outside delete button
+                content.addEventListener('click', (e) => {
+                    if (content.classList.contains('swiped')) {
+                        e.stopPropagation();
+                        content.classList.remove('swiped');
+                        deleteBtn.classList.remove('active');
+                        content.style.transform = 'translateX(0)';
+                        deleteBtn.style.transform = 'translateX(100%)';
+                    }
+                });
+            });
+        }
+
         // ===== Budget Edit Modal =====
         window.editBudget = function (budgetType) {
             if (!currentUser) {
@@ -19125,25 +19410,37 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             });
 
             let html = '';
-            Object.keys(grouped).forEach(dateKey => {
+            // Sort date keys in descending order (latest first)
+            const sortedDateKeys = Object.keys(grouped).sort((a, b) => new Date(b) - new Date(a));
+            sortedDateKeys.forEach(dateKey => {
                 const dateObj = new Date(dateKey);
                 const formattedDate = dateObj.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
                 html += `<div class="transaction-date-header">${formattedDate}</div>`;
                 grouped[dateKey].forEach(t => {
                     const isPositive = t.amount > 0;
                     html += `
-                        <div class="history-item" style="padding: 12px; cursor: pointer;" onclick="editTransactionByKey('${t.key}')">
-                            <div class="history-icon">${t.emoji || '💰'}</div>
-                            <div class="history-details">
-                                <div class="history-type">${t.title || t.notes || t.type}</div>
-                                <div class="history-sub">${t.category || ''} ${t.tag ? '• ' + t.tag : ''}</div>
+                        <div class="swipe-container" data-key="${t.key}">
+                            <div class="swipe-delete" onclick="confirmDeleteTransaction('${t.key}')">
+                                <button class="swipe-delete-btn">🗑️</button>
                             </div>
-                            <div class="history-amount ${isPositive ? 'positive' : 'negative'}">${isPositive ? '+' : ''}${r2(t.amount)} ⃁</div>
+                            <div class="swipe-content">
+                                <div class="history-item" style="padding: 12px; cursor: pointer;" onclick="editTransactionByKey('${t.key}')">
+                                    <div class="history-icon">${t.emoji || '💰'}</div>
+                                    <div class="history-details">
+                                        <div class="history-type">${t.title || t.notes || t.type}</div>
+                                        <div class="history-sub">${t.category || ''} ${t.tag ? '• ' + t.tag : ''}</div>
+                                    </div>
+                                    <div class="history-amount ${isPositive ? 'positive' : 'negative'}">${isPositive ? '+' : ''}${r2(t.amount)} ⃁</div>
+                                </div>
+                            </div>
                         </div>
                     `;
                 });
             });
             listEl.innerHTML = html;
+
+            // Initialize swipe handlers
+            initSwipeHandlers();
         };
 
         window.updateBudgetsTab = function () {
@@ -19186,6 +19483,20 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             // Calculate days until week ends
             const daysUntilWeekEnd = 7 - Math.ceil((new Date() - weekStart) / (1000 * 60 * 60 * 24));
+
+            // Calculate monthly savings
+            let monthlySavings = 0;
+            if (history && history.length > 0) {
+                history.forEach(t => {
+                    const tDate = new Date(t.date || t.timestamp);
+                    if (tDate >= monthStart && t.amount > 0 && t.category === 'savings') {
+                        monthlySavings += t.amount;
+                    }
+                });
+            }
+
+            // Calculate projected savings in 2 months
+            const projectedSavings = currentSavingsBalance + (monthlySavings * 2);
 
             budgetsTabContent.innerHTML = `
                 <!-- Hangout Budget Card -->
@@ -21488,6 +21799,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
             if (modalId === 'goalScanModal' && window.goalStopScanner) {
                 window.goalStopScanner();
+            }
+            if (modalId === 'newTransactionModal') {
+                editingTransactionKey = null;
+                const modalTitle = document.querySelector('#newTransactionModal .modal-title');
+                if (modalTitle) modalTitle.textContent = 'Add Transaction';
             }
         };
 

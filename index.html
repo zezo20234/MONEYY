@@ -153,7 +153,10 @@
             height: 40px;
             border-radius: 12px;
             object-fit: cover;
+            cursor: pointer;
         }
+
+        .money-logo:focus-visible { outline: 2px solid var(--accent-1, #00f5d4); outline-offset: 3px; }
 
         .welcome-text {
             font-size: 16px;
@@ -5185,11 +5188,34 @@
         }
         .balance-card::before { display: none !important; }
         #startupSplash { background: var(--bg-color, #0a0a0a) !important; }
-        .settings-disclosure > summary { cursor: pointer; list-style: none; }
+        .settings-disclosure {
+            display: block;
+            margin: 0 0 12px;
+            padding: 12px 14px;
+            border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 12px;
+        }
+        .settings-disclosure > summary {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            list-style: none;
+            font-size: 15px;
+            font-weight: 700;
+        }
         .settings-disclosure > summary::-webkit-details-marker { display: none; }
         .settings-disclosure > summary::after { content: '⌄'; margin-left: auto; transition: transform .18s ease; }
         .settings-disclosure[open] > summary::after { transform: rotate(180deg); }
         .settings-disclosure-body { padding-top: 12px; }
+
+        .actions-search-container { margin: 0 0 14px; }
+        .transaction-rating { display:block; margin-top:4px; font-size:12px; line-height:1.35; }
+        .transaction-rating-score { font-weight:800; white-space:nowrap; }
+        .transaction-rating-note { color:rgba(255,255,255,.6); margin-left:5px; }
+        .transaction-rating-low .transaction-rating-score { color:#ff7378; }
+        .transaction-rating-mid .transaction-rating-score { color:#f5c451; }
+        .transaction-rating-high .transaction-rating-score { color:var(--accent-1,#00f5d4); }
 </style>
     <style>
         /* ===== Rewards (points for logging purchases) ===== */
@@ -5440,7 +5466,7 @@
             <!-- New Header -->
             <div class="new-header">
                 <div class="header-left">
-                    <img src="./MONEY2.png" alt="Money" class="money-logo">
+                    <img src="./MONEY2.png" alt="Refresh Money and clear cache" title="Refresh and clear cache" role="button" tabindex="0" onclick="hardRefreshApp(true)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();hardRefreshApp(true);}" class="money-logo">
                     <div class="welcome-text">Welcome back, <span id="welcomeUsername">User</span></div>
                 </div>
                 <div class="header-right">
@@ -5585,6 +5611,11 @@
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px;">
                     <div class="section-title" style="margin:0;">Actions</div>
                     <button type="button" class="modal-btn cancel" id="actionsFilterButton" onclick="openActionsFilterModal()" style="padding:9px 14px;">⚙ Filter</button>
+                </div>
+                <div class="search-input-container actions-search-container">
+                    <span class="search-icon" aria-hidden="true">🔍</span>
+                    <input type="search" class="form-input" id="actionsTransactionSearchInput"
+                        aria-label="Search transactions" placeholder="Search transactions..." oninput="updateActionsTab()">
                 </div>
                 <div id="actionsTransactionsList">
                     <div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">No transactions yet</div>
@@ -10103,6 +10134,9 @@
                     if (stillIdx !== -1) freshQueue.splice(stillIdx, 1);
                     setPendingHistoryQueue(username, freshQueue);
                     cacheUserDataLocally(username);
+                    if (item.entry.type === 'Purchase' && item.entry.priceRatingPending) {
+                        rateNewPurchasePrice(username, newRef.key, item.entry);
+                    }
                 }
 
                 // 3) Deletes made while offline.
@@ -10612,12 +10646,12 @@ Rules:
             });
         };
 
-        window.hardRefreshApp = async function () {
+        window.hardRefreshApp = async function (skipConfirmation = false) {
             if (!navigator.onLine) {
                 showNotification('Cannot clear cache while offline', true);
                 return;
             }
-            if (!confirm('Clear the cache and reload the app?')) return;
+            if (!skipConfirmation && !confirm('Clear the cache and reload the app?')) return;
             const btn = document.getElementById('hardRefreshBtn');
             if (btn) { btn.disabled = true; btn.textContent = 'Clearing...'; }
             try {
@@ -13610,6 +13644,18 @@ Use the conversation history provided to you to remember what's already been sai
             updateTransactionsList();
         };
 
+        function transactionPriceRatingHtml(item) {
+            if (!item || item.type !== 'Purchase') return '';
+            if (item.priceRatingPending) return '<span class="transaction-rating" aria-live="polite">🤖 Checking price value…</span>';
+            if (item.priceRatingUnavailable) return '<span class="transaction-rating">🤖 Price rating unavailable</span>';
+            const rating = item.priceRating;
+            if (!rating || !Number.isFinite(Number(rating.score))) return '';
+            const score = Math.max(1, Math.min(5, Math.round(Number(rating.score))));
+            const tone = score <= 2 ? 'low' : score === 3 ? 'mid' : 'high';
+            const note = rating.reason ? `<span class="transaction-rating-note">${escapeHtml(rating.reason)}</span>` : '';
+            return `<span class="transaction-rating transaction-rating-${tone}" title="AI estimate of price value; 5 means good value"><span class="transaction-rating-score">🤖 ${score}/5 value</span>${note}</span>`;
+        }
+
         // Update the full Transactions tab list, applying the search filter if any
         function updateTransactionsList() {
             try { renderRewardHeader(); } catch (e) { }
@@ -13735,6 +13781,7 @@ Use the conversation history provided to you to remember what's already been sai
                             <div class="history-details">
                                 <div class="history-type">${item.title || historyTypeLabel(item)}</div>
                                 <div class="history-sub">${item.category || ''} ${item.tag || item.tags?.tag ? '• ' + (item.tag || item.tags.tag) : ''} • ${timeStr}</div>
+                                ${transactionPriceRatingHtml(item)}
                             </div>
                             <div class="history-amount ${isPositive ? 'positive' : 'negative'}">${isPositive ? '+' : ''}${r2(item.amount)} ⃁</div>
                         </div>
@@ -17771,6 +17818,57 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             });
         }
 
+        async function rateNewPurchasePrice(username, key, entry) {
+            if (!username || !key || String(key).startsWith('local_') || !entry || entry.type !== 'Purchase' || !entry.priceRatingPending) return;
+            const transactionRef = ref(database, `users/${username}/history/${key}`);
+            const prompt = `Rate the value for money of this purchase in Saudi Riyals. This is an estimate, not a live store-price lookup.
+
+Item: ${String(entry.notes || 'Unspecified purchase').slice(0, 120)}
+Price paid: ${Math.abs(Number(entry.amount) || 0)} SAR
+Category: ${entry.category || 'unspecified'}
+
+Score how good the price/value is: 1 = clearly overpriced, 2 = somewhat expensive, 3 = fair or not enough details, 4 = good value, 5 = exceptional value. A higher score means better value. Consider common Saudi retail prices and the item details; do not shame the buyer. If size, quantity, brand, or location could change the estimate, say so briefly. Example: a small ordinary bottle of water for 7 SAR is unusually expensive compared with a typical grocery price around 2 SAR, so score it low. If you cannot reasonably estimate, use 3 and say why.
+
+Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 characters"}.`;
+            try {
+                const response = await callActiveAIText(prompt);
+                const json = String(response || '').match(/\{[\s\S]*?\}/);
+                if (!json) throw new Error('AI returned no price score');
+                const result = JSON.parse(json[0]);
+                const score = Math.max(1, Math.min(5, Math.round(Number(result.score))));
+                if (!Number.isFinite(score)) throw new Error('AI returned an invalid price score');
+                const priceRating = {
+                    score,
+                    reason: String(result.reason || 'Price estimate based on the item details').slice(0, 120),
+                    ratedAt: Date.now()
+                };
+                const existing = await get(transactionRef);
+                if (!existing.exists()) return;
+                await update(transactionRef, { priceRating, priceRatingPending: false });
+                const idx = historyKeys.indexOf(key);
+                if (idx >= 0 && history[idx]) {
+                    history[idx].priceRating = priceRating;
+                    history[idx].priceRatingPending = false;
+                    updateTransactionsList();
+                    if (window.updateActionsTab) window.updateActionsTab();
+                    cacheUserDataLocally(username);
+                }
+            } catch (error) {
+                console.warn('Could not rate purchase value:', error.message);
+                const existing = await get(transactionRef).catch(() => null);
+                if (!existing || !existing.exists()) return;
+                update(transactionRef, { priceRatingPending: false, priceRatingUnavailable: true }).catch(() => {});
+                const idx = historyKeys.indexOf(key);
+                if (idx >= 0 && history[idx]) {
+                    history[idx].priceRatingPending = false;
+                    history[idx].priceRatingUnavailable = true;
+                    updateTransactionsList();
+                    if (window.updateActionsTab) window.updateActionsTab();
+                    cacheUserDataLocally(username);
+                }
+            }
+        }
+
         // Add to history. Shows the new entry on screen immediately (works
         // whether we're online or not) and durably queues it so it survives
         // the app being closed before it's had a chance to sync. Pass
@@ -17793,7 +17891,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 notes,
                 emoji: emoji || fallbackEmoji(type, category),
                 date: (customDate && !Number.isNaN(new Date(customDate).getTime())) ? new Date(customDate).toISOString() : new Date().toISOString(),
-                ...(extra || {})
+                ...(extra || {}),
+                ...(type === 'Purchase' && userHasAI() ? { priceRatingPending: true } : {})
             };
 
             // Show it right away.
@@ -17801,6 +17900,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             history.unshift(newEntry);
             historyKeys.unshift(localId);
             updateTransactionsList();
+            if (window.updateActionsTab) window.updateActionsTab();
             updateCharts();
             cacheUserDataLocally(username);
 
@@ -19227,6 +19327,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                         <div class="history-details">
                             <div class="history-type">${t.title || t.notes || t.type}</div>
                             <div class="history-sub">${t.category || ''} ${t.tag ? '• ' + t.tag : ''}</div>
+                                    ${transactionPriceRatingHtml(t)}
                         </div>
                         <div class="history-amount ${isPositive ? 'positive' : 'negative'}">${isPositive ? '+' : ''}${r2(t.amount)} ⃁</div>
                     </div>
@@ -19288,6 +19389,8 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             }
 
             const filters = window.actionsFilterState || { month: 'all', category: 'all' };
+            const searchInput = document.getElementById('actionsTransactionSearchInput');
+            const query = (searchInput?.value || '').trim().toLowerCase();
             const filterButton = document.getElementById('actionsFilterButton');
             if (filterButton) {
                 const monthLabel = filters.month === 'all' ? '' : filters.month;
@@ -19302,11 +19405,19 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 .filter(({ transaction }) => {
                     if (filters.month !== 'all' && getActionsTransactionMonth(transaction) !== filters.month) return false;
                     if (filters.category !== 'all' && transaction.category !== filters.category) return false;
+                    if (query) {
+                        const date = new Date(transaction.date || transaction.timestamp || 0);
+                        const searchable = [transaction.type, transaction.notes, transaction.title, transaction.category,
+                            transaction.tag, transaction.tags?.tag, transaction.emoji, transaction.amount, transaction.date,
+                            transaction.priceRating?.reason, date.toLocaleDateString(), date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })]
+                            .filter(value => value !== undefined && value !== null).join(' ').toLowerCase();
+                        if (!searchable.includes(query)) return false;
+                    }
                     return true;
                 })
                 .reverse();
             if (sorted.length === 0) {
-                listEl.innerHTML = '<div style="text-align:center; color:rgba(255,255,255,0.5); padding:20px;">No transactions match these filters</div>';
+                listEl.innerHTML = `<div style="text-align:center; color:rgba(255,255,255,0.5); padding:20px;">${query ? 'No transactions match your search' : 'No transactions match these filters'}</div>`;
                 return;
             }
             sorted.forEach(({ transaction: t, key }) => {
@@ -19332,6 +19443,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                                     <div class="history-details">
                                         <div class="history-type">${t.title || t.notes || t.type}</div>
                                         <div class="history-sub">${t.category || ''} ${t.tag ? '• ' + t.tag : ''}</div>
+                                    ${transactionPriceRatingHtml(t)}
                                     </div>
                                     <div class="history-amount ${isPositive ? 'positive' : 'negative'}">${isPositive ? '+' : ''}${r2(t.amount)} ⃁</div>
                                 </div>

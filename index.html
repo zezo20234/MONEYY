@@ -12331,19 +12331,22 @@ Use the conversation history provided to you to remember what's already been sai
                 });
             }
 
-            // Check hangout spending (this month only)
+            // Keep this warning in sync with the Hangout amount shown on the
+            // Overview and Budgets cards (calendar month and monthly budget).
+            const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
             const thisMonthHangoutSpent = history.filter(item => {
-                if (item.type !== 'Purchase' || item.category !== 'hangout') return false;
-                const itemDate = new Date(item.date);
-                return itemDate >= currentCycle.startDate;
+                if (item.category !== 'hangout' || Number(item.amount) >= 0) return false;
+                const itemDate = new Date(item.date || item.timestamp || NaN);
+                return !Number.isNaN(itemDate.getTime()) && itemDate >= monthStart;
             }).reduce((sum, item) => sum + Math.abs(item.amount), 0);
 
-            const thisMonthHangoutRemaining = Math.max(0, userPreferences.hangoutLimit - thisMonthHangoutSpent);
+            const monthlyHangoutBudget = Number(monthlyBudgets?.hangout ?? userPreferences?.hangoutLimit) || 0;
+            const thisMonthHangoutRemaining = r2(Math.max(0, monthlyHangoutBudget - thisMonthHangoutSpent));
 
             if (thisMonthHangoutRemaining < 20) {
                 warnings.push({
                     title: "⚠️ Low Hangout Balance",
-                    message: `You only have ${thisMonthHangoutRemaining} ⃁ remaining in your Hangout bucket this month. Consider your spending carefully.`,
+                    message: `You only have ${thisMonthHangoutRemaining} ⃁ left in your ${monthlyHangoutBudget} ⃁ monthly Hangout budget. Consider your spending carefully.`,
                     action: () => {
                         document.getElementById('aiChatInput').value = "I have very little hangout money left this month. What should I do?";
                         sendAIMessage();

@@ -7384,7 +7384,7 @@
                 <!-- Hangout Bucket -->
                 <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 16px; text-align: center;">
                     <div style="font-size: 24px; margin-bottom: 8px;">🎉</div>
-                    <div style="font-size: 14px; font-weight: 600; margin-bottom: 4px;">Hangout</div>
+                    <div style="font-size: 14px; font-weight: 600; margin-bottom: 4px;">Hangout Budget</div>
                     <div style="font-size: 12px; color: rgba(255,255,255,0.6); margin-bottom: 8px;">
                         Current: <span id="currentHangout">0 SAR</span>
                     </div>
@@ -19099,6 +19099,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             if (pointsDisplay) {
                 pointsDisplay.textContent = `${userPoints} PTS`;
             }
+            updateRedeemButton();
         }
 
         function saveUserPoints() {
@@ -19182,8 +19183,8 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             const popup = document.getElementById('redeemPopup');
             if (!popup) return;
             
-            const hangoutBalance = userBalances.hangout || 0;
-            const savingsBalance = userBalances.savings || 0;
+            const hangoutBalance = (balances && balances.hangout) || 0;
+            const savingsBalance = (balances && balances.savings) || 0;
             
             const newHangout = hangoutBalance + sar;
             const newSavings = savingsBalance + sar;

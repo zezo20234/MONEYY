@@ -7183,7 +7183,10 @@
                 <div id="apiKeySettingsStatus"
                     style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 12px;">⚠️ No API keys set — AI features are off</div>
 
-                <button type="button" class="modal-btn confirm" style="width:100%; margin-top:12px;" onclick="backfillPriceRatings()">🔄 Rate All Purchases (Dec 1, 2026+)</button>
+                <div style="display:flex; gap:10px; margin-top:12px;">
+                    <button type="button" class="modal-btn confirm" style="flex:1;" onclick="backfillPriceRatings()">🔄 Rate All Purchases</button>
+                    <button type="button" class="modal-btn cancel" style="flex:1;" onclick="cleanupInsufficientRatings()">🧹 Clean Insufficient</button>
+                </div>
 
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Each provider uses <strong>your own</strong> API key — nothing is bundled into this file. Saved only on this device.</small>
 
@@ -13530,8 +13533,10 @@ Use the conversation history provided to you to remember what's already been sai
                     checkMonthlyReportNotification();
                     maybeShowMonthlyRecap();
                     setTimeout(backfillPurchaseTags, 1500);
+                    // Clean up existing ratings with insufficient details
+                    setTimeout(cleanupInsufficientRatings, 2000);
                     // Check for purchases needing more info
-                    setTimeout(checkPurchasesNeedingInfo, 2000);
+                    setTimeout(checkPurchasesNeedingInfo, 2500);
                     // Backfill price ratings for December 2026+ purchases
                     setTimeout(backfillPriceRatings, 3000);
                 } else {
@@ -18252,9 +18257,18 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 const result = JSON.parse(json[0]);
                 const score = Math.max(1, Math.min(5, Math.round(Number(result.score))));
                 if (!Number.isFinite(score)) throw new Error('AI returned an invalid price score');
+                const reason = String(result.reason || 'Price estimate based on the item details').slice(0, 120);
+                
+                // If AI says "insufficient details" or similar, treat as needs more info
+                const needsMoreInfo = /insufficient|not enough|cannot estimate|unclear|unknown/i.test(reason);
+                
+                if (needsMoreInfo) {
+                    throw new Error('AI indicates insufficient details');
+                }
+                
                 const priceRating = {
                     score,
-                    reason: String(result.reason || 'Price estimate based on the item details').slice(0, 120),
+                    reason,
                     ratedAt: Date.now()
                 };
                 const existing = await get(transactionRef);
@@ -18274,11 +18288,12 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 const existing = await get(transactionRef).catch(() => null);
                 if (!existing || !existing.exists()) return;
                 // Mark as needing more info instead of unavailable
-                update(transactionRef, { priceRatingPending: false, priceRatingNeedsInfo: true }).catch(() => {});
+                update(transactionRef, { priceRatingPending: false, priceRatingNeedsInfo: true, priceRating: null }).catch(() => {});
                 const idx = historyKeys.indexOf(key);
                 if (idx >= 0 && history[idx]) {
                     history[idx].priceRatingPending = false;
                     history[idx].priceRatingNeedsInfo = true;
+                    history[idx].priceRating = null;
                     updateTransactionsList();
                     if (window.updateActionsTab) window.updateActionsTab();
                     cacheUserDataLocally(username);
@@ -19730,15 +19745,59 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             if (!currentUser) return;
             const needsInfo = history.filter((item, idx) => 
                 item.type === 'Purchase' && 
-                item.priceRatingNeedsInfo && 
+                (item.priceRatingNeedsInfo || (!item.priceRating || !item.priceRating.score)) &&
                 !String(historyKeys[idx]).startsWith('local_')
             );
             if (needsInfo.length > 0) {
                 const idx = history.indexOf(needsInfo[0]);
                 const key = historyKeys[idx];
-                showPurchaseDetailsPopup(key, needsInfo[0]);
+                // Only show popup if not already marked as needs info (to avoid re-showing for same item)
+                if (needsInfo[0].priceRatingNeedsInfo) {
+                    showPurchaseDetailsPopup(key, needsInfo[0]);
+                } else {
+                    // Mark as needs info first
+                    update(ref(database, `users/${currentUser.username}/history/${key}`), { priceRatingNeedsInfo: true, priceRatingPending: false, priceRating: null }).catch(() => {});
+                    const i = historyKeys.indexOf(key);
+                    if (i >= 0 && history[i]) {
+                        history[i].priceRatingNeedsInfo = true;
+                        history[i].priceRatingPending = false;
+                        history[i].priceRating = null;
+                    }
+                    updateTransactionsList();
+                    showPurchaseDetailsPopup(key, needsInfo[0]);
+                }
             }
         }
+
+        // Clean up existing purchases that have rating with "insufficient details" reason
+        async function cleanupInsufficientRatings() {
+            if (!currentUser) return;
+            const username = currentUser.username;
+            
+            const toCleanup = history.map((it, i) => ({ it, key: historyKeys[i] }))
+                .filter(({ it, key }) => {
+                    if (it.type !== 'Purchase' || !it.priceRating || !it.priceRating.reason) return false;
+                    const reason = it.priceRating.reason.toLowerCase();
+                    return /insufficient|not enough|cannot estimate|unclear|unknown/i.test(reason) && key && !String(key).startsWith('local_');
+                });
+            
+            for (const { it, key } of toCleanup) {
+                await update(ref(database, `users/${username}/history/${key}`), { priceRating: null, priceRatingNeedsInfo: true, priceRatingPending: false });
+                const idx = historyKeys.indexOf(key);
+                if (idx >= 0 && history[idx]) {
+                    history[idx].priceRating = null;
+                    history[idx].priceRatingNeedsInfo = true;
+                    history[idx].priceRatingPending = false;
+                }
+            }
+            
+            if (toCleanup.length > 0) {
+                updateTransactionsList();
+                showNotification(`Cleaned up ${toCleanup.length} purchases with insufficient details`);
+            }
+        }
+
+        window.cleanupInsufficientRatings = cleanupInsufficientRatings;
 
         // Backfill price ratings for all purchases from December 1, 2026 onwards
         let priceRatingBackfillRunning = false;
@@ -19769,13 +19828,14 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 for (const { it, key } of todo) {
                     priceRatingBackfillTried.add(key);
                     // Mark as pending
-                    await update(ref(database, `users/${username}/history/${key}`), { priceRatingPending: true, priceRatingNeedsInfo: null });
+                    await update(ref(database, `users/${username}/history/${key}`), { priceRatingPending: true, priceRatingNeedsInfo: null, priceRating: null });
                     
                     // Update local
                     const idx = historyKeys.indexOf(key);
                     if (idx >= 0 && history[idx]) {
                         history[idx].priceRatingPending = true;
                         history[idx].priceRatingNeedsInfo = false;
+                        history[idx].priceRating = null;
                     }
                     updateTransactionsList();
                     
@@ -19796,6 +19856,8 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 priceRatingBackfillRunning = false;
             }
         }
+
+        window.backfillPriceRatings = backfillPriceRatings;
 
         // Load shake permission on user load
         function initShakeSystem() {
@@ -20489,9 +20551,6 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         };
 
         window.updateActionsTab = function () {
-            // Check for purchases needing more info when viewing Actions tab
-            checkPurchasesNeedingInfo();
-            
             const listEl = document.getElementById('actionsTransactionsList');
             if (!listEl) return;
 

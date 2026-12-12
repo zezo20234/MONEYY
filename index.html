@@ -7210,6 +7210,9 @@
                     <button type="button" class="modal-btn confirm" id="enableShakeBtn"
                         style="width:100%; padding:12px; font-size:14px;"
                         onclick="enableShakeGestures()">Enable Shake to Flex</button>
+                    <button type="button" class="modal-btn cancel" id="testShakeBtn"
+                        style="width:100%; padding:12px; font-size:14px; margin-top:8px;"
+                        onclick="showCardFlex()">Test Card Animation</button>
                 </div>
             </div>
 
@@ -19420,8 +19423,8 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         // ===== Shake Gesture for Card Flex =====
         let shakeEnabled = false;
         let lastShakeTime = 0;
-        const SHAKE_THRESHOLD = 15; // Lowered threshold for easier detection
-        const SHAKE_COOLDOWN = 4000; // 4 seconds between shakes
+        const SHAKE_THRESHOLD = 10; // Lowered threshold for easier detection
+        const SHAKE_COOLDOWN = 2000; // 2 seconds between shakes
 
         // Check if shake is enabled (using localStorage to avoid Firebase permission issues)
         function loadShakePermission() {

@@ -7183,10 +7183,7 @@
                 <div id="apiKeySettingsStatus"
                     style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 12px;">⚠️ No API keys set — AI features are off</div>
 
-                <div style="display:flex; gap:10px; margin-top:12px;">
-                    <button type="button" class="modal-btn confirm" style="flex:1;" onclick="backfillPriceRatings()">🔄 Rate All Purchases</button>
-                    <button type="button" class="modal-btn cancel" style="flex:1;" onclick="cleanupInsufficientRatings()">🧹 Clean Insufficient</button>
-                </div>
+                <button type="button" class="modal-btn confirm" style="width:100%; margin-top:12px;" onclick="backfillPriceRatings()">🔄 Rate All Purchases (Dec 1, 2026+)</button>
 
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Each provider uses <strong>your own</strong> API key — nothing is bundled into this file. Saved only on this device.</small>
 
@@ -13533,10 +13530,8 @@ Use the conversation history provided to you to remember what's already been sai
                     checkMonthlyReportNotification();
                     maybeShowMonthlyRecap();
                     setTimeout(backfillPurchaseTags, 1500);
-                    // Clean up existing ratings with insufficient details
-                    setTimeout(cleanupInsufficientRatings, 2000);
                     // Check for purchases needing more info
-                    setTimeout(checkPurchasesNeedingInfo, 2500);
+                    setTimeout(checkPurchasesNeedingInfo, 2000);
                     // Backfill price ratings for December 2026+ purchases
                     setTimeout(backfillPriceRatings, 3000);
                 } else {
@@ -18247,7 +18242,7 @@ Item: ${String(entry.notes || 'Unspecified purchase').slice(0, 120)}
 Price paid: ${Math.abs(Number(entry.amount) || 0)} SAR
 Category: ${entry.category || 'unspecified'}
 
-Score how good the price/value is: 1 = clearly overpriced, 2 = somewhat expensive, 3 = fair or not enough details, 4 = good value, 5 = exceptional value. A higher score means better value. Consider common Saudi retail prices and the item details; do not shame the buyer. If size, quantity, brand, or location could change the estimate, say so briefly. Example: a small ordinary bottle of water for 7 SAR is unusually expensive compared with a typical grocery price around 2 SAR, so score it low. If you cannot reasonably estimate, use 3 and say why.
+Score how good the price/value is: 1 = clearly overpriced, 2 = somewhat expensive, 3 = fair, 4 = good value, 5 = exceptional value. A higher score means better value. Consider common Saudi retail prices and the item details; do not shame the buyer. Use your best judgment with the information provided - if you can make a reasonable estimate, give a score (don't say "insufficient" unless the item is completely unclear). Example: a bottle of water for 2 SAR at a mall is fair (3/5). If size, quantity, brand, or location could change the estimate, say so briefly.
 
 Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 characters"}.`;
             try {
@@ -18259,8 +18254,8 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 if (!Number.isFinite(score)) throw new Error('AI returned an invalid price score');
                 const reason = String(result.reason || 'Price estimate based on the item details').slice(0, 120);
                 
-                // If AI says "insufficient details" and user didn't explicitly accept it, treat as needs more info
-                const needsMoreInfo = !acceptInsufficient && /insufficient|not enough|cannot estimate|unclear|unknown/i.test(reason);
+                // Only treat as needs more info if AI is very explicit about it and user didn't accept
+                const needsMoreInfo = !acceptInsufficient && /cannot.*estimate|completely.*unclear|unknown item/i.test(reason);
                 
                 if (needsMoreInfo) {
                     throw new Error('AI indicates insufficient details');
@@ -19808,7 +19803,8 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 .filter(({ it, key }) => {
                     if (it.type !== 'Purchase' || !it.priceRating || !it.priceRating.reason) return false;
                     const reason = it.priceRating.reason.toLowerCase();
-                    return /insufficient|not enough|cannot estimate|unclear|unknown/i.test(reason) && key && !String(key).startsWith('local_');
+                    // Only clean up truly unclear items, not just "insufficient details"
+                    return /completely.*unclear|unknown item|cannot.*estimate at all/i.test(reason) && key && !String(key).startsWith('local_');
                 });
             
             for (const { it, key } of toCleanup) {

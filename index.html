@@ -7093,11 +7093,12 @@
             </div>
 
             <!-- Appearance section -->
-            <div class="form-group" id="appearanceSettingsSection">
-                <label class="form-label">🎨 Appearance</label>
-                <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:12px;">Tap a theme to
-                    apply it instantly.</small>
-                <div id="themePresetGrid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"></div>
+            <details class="settings-disclosure" id="appearanceSettingsSection">
+                <summary>🎨 Appearance</summary>
+                <div class="settings-disclosure-body">
+                    <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:12px;">Tap a theme to
+                        apply it instantly.</small>
+                    <div id="themePresetGrid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"></div>
 
                 <button type="button" id="toggleAdvancedThemeBtn" class="modal-btn cancel"
                     style="width:100%; margin-top:14px; padding:10px; font-size:13px;"
@@ -7158,9 +7159,8 @@
 
                 <button type="button" class="modal-btn cancel" style="width:100%; margin-top:12px; padding:12px; font-size:14px;"
                     onclick="resetThemeToDefault()">↺ Reset to Default Colors</button>
-
-                
-            </div>
+                </div>
+            </details>
 
             <!-- AI Settings (Groq and Gemini — both keys supported) -->
             <div class="form-group" id="apiKeySettingsSection"
@@ -12861,7 +12861,7 @@ Use the conversation history provided to you to remember what's already been sai
             try {
                 const eqSnd = rewardsState && rewardsState.equipped && rewardsState.equipped.sound;
                 if (eqSnd) { rewardPlaySound(eqSnd); return; }
-                const audio = new Audio('money.mp3');
+                const audio = new Audio('apple.mp3');
                 audio.play().catch(err => {
                     console.log('Sound effect failed to play:', err);
                 });
@@ -19224,8 +19224,8 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                     username, points: pts, sar, bucket, timestamp: Date.now(), status: 'pending'
                 });
                 
-                // Show card animation
-                showCardRevealAnimation(sar);
+                // Send Discord notification to Zezo
+                await window.sendDiscordMessage(`💳 Points Redemption Request\n\nUser: ${username}\nPoints: ${pts} PTS\nSAR: ${r2(sar)} SAR\nBucket: ${bucket}\n\nReview in the app to approve or reject.`);
                 
                 showNotification(`Sent to Zezo: ${r2(sar)} SAR to ${bucket} for ${pts} points`);
             } catch (error) {
@@ -19267,8 +19267,9 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             if (!next) return;
             const [id, r] = next;
             modal.dataset.id = id;
+            const bucket = r.bucket || 'savings';
             document.getElementById('redeemModalText').textContent =
-                `Give ${r.username} ${r.sar} SAR for ${r.points} points? It goes into their savings.`;
+                `Give ${r.username} ${r.sar} SAR for ${r.points} points? It goes into their ${bucket}.`;
         }
 
         window.answerRedeem = async function (choice) {
@@ -19279,6 +19280,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             redeemSkipped.add(id);
             if (choice === 'later') { showNextRedeem(); return; }
             const r = entry[1];
+            const bucket = r.bucket || 'savings';
             showNextRedeem();
             try {
                 // Claim it so a second device cannot pay the same request.
@@ -19289,17 +19291,19 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 if (!claim.committed || !claim.snapshot.val()) return;
                 const changes = { [`coderCommands/redeem/${id}`]: null };
                 if (choice === 'approve') {
-                    changes[`users/${r.username}/balances/savings`] = increment(r.sar);
+                    changes[`users/${r.username}/balances/${bucket}`] = increment(r.sar);
                     changes[`users/${r.username}/history/${push(ref(database, `users/${r.username}/history`)).key}`] = {
-                        type: 'Add Money', amount: r.sar, category: 'savings',
+                        type: 'Add Money', amount: r.sar, category: bucket,
                         notes: `Redeemed ${r.points} points`, emoji: '💳', date: new Date().toISOString()
                     };
+                    // Signal to user that redemption was approved for card animation
+                    changes[`users/${r.username}/redeemApproved`] = { sar, bucket, timestamp: Date.now() };
                 } else {
                     changes[`users/${r.username}/rewardPoints`] = increment(r.points);
                 }
                 await update(ref(database), changes);
                 showNotification(choice === 'approve'
-                    ? `✅ Gave ${r.username} ${r.sar} SAR`
+                    ? `✅ Gave ${r.username} ${r.sar} SAR to ${bucket}`
                     : `Rejected. ${r.username} got the points back`);
             } catch (error) {
                 redeemSkipped.delete(id);
@@ -19370,6 +19374,22 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         function initPointsSystem() {
             loadUserPoints();
             watchRedeemRequests();
+            watchRedeemApproval();
+        }
+
+        // Watch for approved redemptions to trigger card animation
+        function watchRedeemApproval() {
+            if (!currentUser) return;
+            const approvedRef = ref(database, `users/${currentUser.username}/redeemApproved`);
+            onValue(approvedRef, (snapshot) => {
+                const data = snapshot.val();
+                if (data && data.timestamp) {
+                    // Trigger card animation
+                    showCardRevealAnimation(data.sar);
+                    // Clear the signal
+                    set(approvedRef, null);
+                }
+            });
         }
 
         // ===== Edit Transaction =====

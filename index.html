@@ -7442,6 +7442,20 @@
         </div>
     </div>
 
+    <!-- Shake Permission Modal -->
+    <div class="modal" id="shakePermissionModal" style="z-index: 4000;">
+        <div class="modal-content" style="max-width: 320px;">
+            <h3 style="margin-bottom: 10px;">📱 Enable Shake Gestures</h3>
+            <p style="margin-bottom: 16px; color: rgba(255,255,255,0.8);">
+                Shake your phone to show your card and flex! This requires motion sensor access.
+            </p>
+            <div class="modal-actions">
+                <button class="modal-btn cancel" onclick="closeShakePermissionModal()">Cancel</button>
+                <button class="modal-btn confirm" onclick="enableShakeGestures()">Enable</button>
+            </div>
+        </div>
+    </div>
+
     <!-- AI API Key Modal (removed - keys now edited inline in Settings) -->
 
     <!-- First-time PIN setup prompt -->
@@ -13437,6 +13451,9 @@ Use the conversation history provided to you to remember what's already been sai
             // Initialize points system
             initPointsSystem();
 
+            // Initialize shake gesture system
+            initShakeSystem();
+
             // Monthly budgets listener
             const budgetsRef = ref(database, `users/${username}/monthlyBudgets`);
             onValue(budgetsRef, (snapshot) => {
@@ -19392,6 +19409,174 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             });
         }
 
+        // ===== Shake Gesture for Card Flex =====
+        let shakeEnabled = false;
+        let lastShakeTime = 0;
+        const SHAKE_THRESHOLD = 25;
+        const SHAKE_COOLDOWN = 4000; // 4 seconds between shakes
+
+        // Check if shake is enabled in Firebase
+        function loadShakePermission() {
+            if (!currentUser) return;
+            const shakeRef = ref(database, `users/${currentUser.username}/shakeEnabled`);
+            onValue(shakeRef, (snapshot) => {
+                shakeEnabled = snapshot.val() === true;
+                if (shakeEnabled) {
+                    initShakeDetection();
+                }
+            });
+        }
+
+        // Show permission modal for iOS
+        function showShakePermissionModal() {
+            const modal = document.getElementById('shakePermissionModal');
+            if (modal) modal.classList.add('active');
+        }
+
+        window.closeShakePermissionModal = function () {
+            const modal = document.getElementById('shakePermissionModal');
+            if (modal) modal.classList.remove('active');
+            // Mark that user declined (don't show again this session)
+            if (currentUser) {
+                set(ref(database, `users/${currentUser.username}/shakeDeclined`), Date.now());
+            }
+        };
+
+        // Enable shake gestures and save to Firebase
+        window.enableShakeGestures = async function () {
+            if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+                try {
+                    const result = await DeviceMotionEvent.requestPermission();
+                    if (result === 'granted') {
+                        shakeEnabled = true;
+                        if (currentUser) {
+                            set(ref(database, `users/${currentUser.username}/shakeEnabled`), true);
+                        }
+                        initShakeDetection();
+                        closeShakePermissionModal();
+                        showNotification('Shake gestures enabled!');
+                    } else {
+                        showNotification('Permission denied', true);
+                    }
+                } catch (error) {
+                    console.error('Motion permission error:', error);
+                    showNotification('Could not enable shake gestures', true);
+                }
+            } else {
+                // Non-iOS devices or older iOS - just enable
+                shakeEnabled = true;
+                if (currentUser) {
+                    set(ref(database, `users/${currentUser.username}/shakeEnabled`), true);
+                }
+                initShakeDetection();
+                closeShakePermissionModal();
+                showNotification('Shake gestures enabled!');
+            }
+        };
+
+        // Initialize shake detection
+        function initShakeDetection() {
+            // Always listen for shakes to detect first-time shake for permission
+            window.addEventListener('devicemotion', handleShake);
+        }
+
+        // Handle shake event
+        function handleShake(event) {
+            if (!shakeEnabled) {
+                // If shake detected but not enabled, show permission modal (if not declined recently)
+                const now = Date.now();
+                if (now - lastShakeTime > SHAKE_COOLDOWN) {
+                    lastShakeTime = now;
+                    // Check if user declined recently (last 24 hours)
+                    if (currentUser) {
+                        get(ref(database, `users/${currentUser.username}/shakeDeclined`)).then((snapshot) => {
+                            const declinedAt = snapshot.val();
+                            if (!declinedAt || now - declinedAt > 86400000) { // 24 hours
+                                showShakePermissionModal();
+                            }
+                        });
+                    } else {
+                        showShakePermissionModal();
+                    }
+                }
+                return;
+            }
+            
+            const acceleration = event.accelerationIncludingGravity;
+            if (!acceleration) return;
+            
+            const now = Date.now();
+            if (now - lastShakeTime < SHAKE_COOLDOWN) return;
+            
+            const x = acceleration.x || 0;
+            const y = acceleration.y || 0;
+            const z = acceleration.z || 0;
+            
+            const force = Math.sqrt(x * x + y * y + z * z);
+            
+            if (force > SHAKE_THRESHOLD) {
+                lastShakeTime = now;
+                showCardFlex();
+            }
+        }
+
+        // Show card for flex (simple, no animation, just appears for 4 seconds)
+        function showCardFlex() {
+            const overlay = document.getElementById('cardRevealOverlay');
+            const card = document.getElementById('transactionCard');
+            if (!overlay || !card) return;
+            
+            // Update card with current user info
+            updateCardForFlex();
+            
+            // Show overlay without animation classes
+            overlay.classList.add('active');
+            overlay.classList.remove('pay-up', 'pay-down', 'success');
+            
+            // Card appears in middle (scale 1)
+            card.style.transform = 'scale(1)';
+            card.style.opacity = '1';
+            
+            // Hide reader and success elements
+            overlay.querySelector('.card-reader').style.opacity = '0';
+            overlay.querySelector('.card-success').style.opacity = '0';
+            
+            // Hide points display for flex
+            const pointsEl = document.getElementById('cardPointsEarned');
+            if (pointsEl) pointsEl.style.display = 'none';
+            
+            // Hide after 4 seconds
+            setTimeout(() => {
+                overlay.classList.remove('active');
+                // Restore points display
+                if (pointsEl) pointsEl.style.display = '';
+            }, 4000);
+        }
+
+        // Update card with current user info for flex
+        function updateCardForFlex() {
+            if (!currentUser) return;
+            
+            const level = getCardLevel(balances.savings || 0);
+            const cardEl = document.getElementById('transactionCard');
+            
+            // Update card level styling
+            cardEl.className = `transaction-card level-${level}`;
+            
+            // Update card content
+            document.getElementById('cardHolderName').textContent = currentUser.username;
+            document.getElementById('cardTier').textContent = CARD_LEVELS[level - 1].name;
+            document.getElementById('cardLevel').textContent = `SAVINGS CARD · LEVEL ${level}`;
+            document.getElementById('cardNumber').textContent = generateCardNumber(level);
+        }
+
+        // Load shake permission on user load
+        function initShakeSystem() {
+            loadShakePermission();
+            // Start listening for shakes (to detect first shake for permission)
+            initShakeDetection();
+        }
+
         // ===== Edit Transaction =====
         let editingTransactionKey = null;
 
@@ -21651,24 +21836,27 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         // ---- Account limit: at most MAX_USERS accounts. Once reached, Sign Up disappears. ----
         const MAX_USERS = 3;
         async function countAccounts() {
-            // shallow=true returns only the usernames (no passwords are downloaded)
-            const base = String(database.app.options.databaseURL).replace(/\/$/, '');
-            const res = await fetch(`${base}/users_auth.json?shallow=true`);
-            if (!res.ok) throw new Error('status ' + res.status);
-            const data = await res.json();
+            // Count users by checking the users node directly
+            const snapshot = await get(ref(database, 'users'));
+            const data = snapshot.val();
             return data ? Object.keys(data).length : 0;
         }
         async function refreshSignupAvailability() {
             try {
-                const full = (await countAccounts()) >= MAX_USERS;
+                const count = await countAccounts();
+                const full = count >= MAX_USERS;
                 const btn = document.getElementById('signupBtn');
                 const prompt = document.getElementById('loginSignupPrompt');
-                if (btn) btn.style.display = full ? 'none' : '';
+                if (btn) {
+                    btn.style.display = full ? 'none' : '';
+                    btn.disabled = full;
+                }
                 if (prompt) prompt.style.display = full ? 'none' : '';
                 if (full) {
                     const signupModal = document.getElementById('signupModal');
                     if (signupModal) signupModal.classList.remove('active');
                 }
+                console.log(`User count: ${count}/${MAX_USERS}, signup: ${full ? 'disabled' : 'enabled'}`);
                 return full;
             } catch (e) {
                 console.warn('Could not check account limit:', e);
@@ -21713,10 +21901,17 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
 
             // Check if username already exists
             const userRef = ref(database, `users_auth/${username}`);
-            get(userRef).then((snapshot) => {
+            get(userRef).then(async (snapshot) => {
                 if (snapshot.exists()) {
                     showNotification('Username already taken', true);
                 } else {
+                    // Double-check user count before creating
+                    const currentCount = await countAccounts();
+                    if (currentCount >= MAX_USERS) {
+                        showNotification('Sign up is closed - the maximum of ' + MAX_USERS + ' users has been reached', true);
+                        refreshSignupAvailability();
+                        return;
+                    }
                     // Create new user
                     set(userRef, {
                         username: username,
@@ -21725,6 +21920,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                     }).then(() => {
                         closeModal('signupModal');
                         showNotification('Account created successfully!');
+                        refreshSignupAvailability();
                         document.getElementById('signupUsername').value = '';
                         document.getElementById('signupPassword').value = '';
                         document.getElementById('signupConfirmPassword').value = '';

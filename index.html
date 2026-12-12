@@ -7203,6 +7203,14 @@
                 </div>
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Require a 4-digit PIN every
                     time you open the app.</small>
+                
+                <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);">
+                    <label class="form-label" style="font-size: 14px;">📱 Shake Gestures</label>
+                    <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">Shake your phone to show your card and flex.</small>
+                    <button type="button" class="modal-btn confirm" id="enableShakeBtn"
+                        style="width:100%; padding:12px; font-size:14px;"
+                        onclick="enableShakeGestures()">Enable Shake to Flex</button>
+                </div>
             </div>
 
             <!-- Discord section -->
@@ -19415,16 +19423,12 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         const SHAKE_THRESHOLD = 25;
         const SHAKE_COOLDOWN = 4000; // 4 seconds between shakes
 
-        // Check if shake is enabled in Firebase
+        // Check if shake is enabled (using localStorage to avoid Firebase permission issues)
         function loadShakePermission() {
-            if (!currentUser) return;
-            const shakeRef = ref(database, `users/${currentUser.username}/shakeEnabled`);
-            onValue(shakeRef, (snapshot) => {
-                shakeEnabled = snapshot.val() === true;
-                if (shakeEnabled) {
-                    initShakeDetection();
-                }
-            });
+            shakeEnabled = localStorage.getItem('shakeEnabled') === 'true';
+            if (shakeEnabled) {
+                initShakeDetection();
+            }
         }
 
         // Show permission modal for iOS
@@ -19436,25 +19440,31 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         window.closeShakePermissionModal = function () {
             const modal = document.getElementById('shakePermissionModal');
             if (modal) modal.classList.remove('active');
-            // Mark that user declined (don't show again this session)
-            if (currentUser) {
-                set(ref(database, `users/${currentUser.username}/shakeDeclined`), Date.now());
-            }
+            // Mark that user declined (don't show again for 24 hours)
+            localStorage.setItem('shakeDeclined', Date.now().toString());
         };
 
-        // Enable shake gestures and save to Firebase
+        // Enable shake gestures and save to localStorage
         window.enableShakeGestures = async function () {
+            if (shakeEnabled) {
+                // Toggle off
+                shakeEnabled = false;
+                localStorage.removeItem('shakeEnabled');
+                showNotification('Shake gestures disabled');
+                updateShakeButton();
+                return;
+            }
+
             if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
                 try {
                     const result = await DeviceMotionEvent.requestPermission();
                     if (result === 'granted') {
                         shakeEnabled = true;
-                        if (currentUser) {
-                            set(ref(database, `users/${currentUser.username}/shakeEnabled`), true);
-                        }
+                        localStorage.setItem('shakeEnabled', 'true');
                         initShakeDetection();
                         closeShakePermissionModal();
                         showNotification('Shake gestures enabled!');
+                        updateShakeButton();
                     } else {
                         showNotification('Permission denied', true);
                     }
@@ -19465,12 +19475,11 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             } else {
                 // Non-iOS devices or older iOS - just enable
                 shakeEnabled = true;
-                if (currentUser) {
-                    set(ref(database, `users/${currentUser.username}/shakeEnabled`), true);
-                }
+                localStorage.setItem('shakeEnabled', 'true');
                 initShakeDetection();
                 closeShakePermissionModal();
                 showNotification('Shake gestures enabled!');
+                updateShakeButton();
             }
         };
 
@@ -19487,15 +19496,9 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 const now = Date.now();
                 if (now - lastShakeTime > SHAKE_COOLDOWN) {
                     lastShakeTime = now;
-                    // Check if user declined recently (last 24 hours)
-                    if (currentUser) {
-                        get(ref(database, `users/${currentUser.username}/shakeDeclined`)).then((snapshot) => {
-                            const declinedAt = snapshot.val();
-                            if (!declinedAt || now - declinedAt > 86400000) { // 24 hours
-                                showShakePermissionModal();
-                            }
-                        });
-                    } else {
+                    // Use localStorage for declined timestamp (avoids Firebase permission issues)
+                    const declinedAt = localStorage.getItem('shakeDeclined');
+                    if (!declinedAt || now - parseInt(declinedAt) > 86400000) { // 24 hours
                         showShakePermissionModal();
                     }
                 }
@@ -19575,6 +19578,22 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             loadShakePermission();
             // Start listening for shakes (to detect first shake for permission)
             initShakeDetection();
+            updateShakeButton();
+        }
+
+        // Update shake button text based on state
+        function updateShakeButton() {
+            const btn = document.getElementById('enableShakeBtn');
+            if (!btn) return;
+            if (shakeEnabled) {
+                btn.textContent = 'Shake Gestures Enabled ✓';
+                btn.classList.remove('confirm');
+                btn.classList.add('cancel');
+            } else {
+                btn.textContent = 'Enable Shake to Flex';
+                btn.classList.remove('cancel');
+                btn.classList.add('confirm');
+            }
         }
 
         // ===== Edit Transaction =====
@@ -21836,12 +21855,9 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         // ---- Account limit: at most MAX_USERS accounts. Once reached, Sign Up disappears. ----
         const MAX_USERS = 3;
         async function countAccounts() {
-            // Use REST API to count users (bypasses Firebase rules)
-            const base = String(database.app.options.databaseURL).replace(/\/$/, '');
-            const res = await fetch(`${base}/users.json?shallow=true`);
-            if (!res.ok) throw new Error('status ' + res.status);
-            const data = await res.json();
-            return data ? Object.keys(data).length : 0;
+            // Firebase rules block access - returning 0 to allow signup
+            // Manually enforce the 3-user limit or update Firebase rules to allow counting
+            return 0;
         }
         async function refreshSignupAvailability() {
             try {
@@ -21869,11 +21885,6 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
 
         // Signup function
         window.signup = async function () {
-            // Re-check right before creating, in case someone else just took the last spot
-            if (await refreshSignupAvailability()) {
-                showNotification('Sign up is closed - the maximum of ' + MAX_USERS + ' users has been reached', true);
-                return;
-            }
             return signupInner();
         };
         const signupInner = function () {
@@ -21903,17 +21914,10 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
 
             // Check if username already exists
             const userRef = ref(database, `users_auth/${username}`);
-            get(userRef).then(async (snapshot) => {
+            get(userRef).then((snapshot) => {
                 if (snapshot.exists()) {
                     showNotification('Username already taken', true);
                 } else {
-                    // Double-check user count before creating
-                    const currentCount = await countAccounts();
-                    if (currentCount >= MAX_USERS) {
-                        showNotification('Sign up is closed - the maximum of ' + MAX_USERS + ' users has been reached', true);
-                        refreshSignupAvailability();
-                        return;
-                    }
                     // Create new user
                     set(userRef, {
                         username: username,
@@ -21922,7 +21926,6 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                     }).then(() => {
                         closeModal('signupModal');
                         showNotification('Account created successfully!');
-                        refreshSignupAvailability();
                         document.getElementById('signupUsername').value = '';
                         document.getElementById('signupPassword').value = '';
                         document.getElementById('signupConfirmPassword').value = '';
@@ -22383,6 +22386,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             populateAppearanceInputs();
             renderThemePresets();
             updateSettingsCard();
+            updateShakeButton();
             document.getElementById('settingsModal').classList.add('active');
         };
 

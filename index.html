@@ -19429,11 +19429,11 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         // ===== Shake Gesture for Card Flex =====
         let shakeEnabled = false;
         let lastShakeTime = 0;
-        const SHAKE_THRESHOLD = 15; // Threshold for shake detection
-        const SHAKE_COOLDOWN = 2000; // 2 seconds between shakes
+        const SHAKE_THRESHOLD = 20; // Higher threshold for shake detection
+        const SHAKE_COOLDOWN = 3000; // 3 seconds between shakes
         const SHAKE_SAMPLES = []; // Store recent acceleration samples
-        const SHAKE_WINDOW = 500; // Look at 500ms window
-        const MIN_SHAKE_COUNT = 5; // Need at least 5 shakes in window
+        const SHAKE_WINDOW = 1000; // Look at 1 second window
+        const MIN_SHAKE_COUNT = 10; // Need at least 10 shakes in window
 
         // Check if shake is enabled (using localStorage to avoid Firebase permission issues)
         function loadShakePermission() {
@@ -19548,13 +19548,16 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             // Update card with current user info
             updateCardForFlex();
             
-            // Show overlay without animation classes
-            overlay.classList.add('active');
-            overlay.classList.remove('pay-up', 'pay-down', 'success');
+            // Clear previous animation classes
+            overlay.classList.remove('active', 'pay-up', 'pay-down', 'success');
+            void overlay.offsetWidth; // Force reflow
             
-            // Card appears in middle (scale 1)
-            card.style.transform = 'scale(1)';
-            card.style.opacity = '1';
+            // Show overlay
+            overlay.classList.add('active');
+            
+            // Start card from below
+            card.style.transform = 'translateY(100vh) scale(0.8)';
+            card.style.opacity = '0';
             
             // Hide reader and success elements
             overlay.querySelector('.card-reader').style.opacity = '0';
@@ -19564,11 +19567,28 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             const pointsEl = document.getElementById('cardPointsEarned');
             if (pointsEl) pointsEl.style.display = 'none';
             
+            // Animate card up to center
+            setTimeout(() => {
+                card.style.transition = 'transform 0.6s cubic-bezier(0.3, 0.9, 0.25, 1), opacity 0.4s ease';
+                card.style.transform = 'translateY(0) scale(1)';
+                card.style.opacity = '1';
+            }, 50);
+            
             // Hide after 4 seconds
             setTimeout(() => {
-                overlay.classList.remove('active');
-                // Restore points display
-                if (pointsEl) pointsEl.style.display = '';
+                card.style.transition = 'transform 0.5s ease, opacity 0.3s ease';
+                card.style.transform = 'translateY(100vh) scale(0.8)';
+                card.style.opacity = '0';
+                
+                setTimeout(() => {
+                    overlay.classList.remove('active');
+                    // Restore points display
+                    if (pointsEl) pointsEl.style.display = '';
+                    // Reset card style
+                    card.style.transition = '';
+                    card.style.transform = '';
+                    card.style.opacity = '';
+                }, 500);
             }, 4000);
         }
 

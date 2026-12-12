@@ -7183,6 +7183,8 @@
                 <div id="apiKeySettingsStatus"
                     style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 12px;">⚠️ No API keys set — AI features are off</div>
 
+                <button type="button" class="modal-btn confirm" style="width:100%; margin-top:12px;" onclick="backfillPriceRatings()">🔄 Rate All Purchases (Dec 1, 2026+)</button>
+
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Each provider uses <strong>your own</strong> API key — nothing is bundled into this file. Saved only on this device.</small>
 
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">When you ask, AI can suggest an action. It always waits for your approval before doing it.</small>
@@ -7463,6 +7465,28 @@
             <div class="modal-actions">
                 <button class="modal-btn cancel" onclick="closeShakePermissionModal()">Cancel</button>
                 <button class="modal-btn confirm" onclick="enableShakeGestures()">Enable</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Purchase Details Popup Modal -->
+    <div class="modal" id="purchaseDetailsModal" style="z-index: 4000;">
+        <div class="modal-content" style="max-width: 380px;">
+            <h3 style="margin-bottom: 10px;">🤖 Need More Details</h3>
+            <p style="margin-bottom: 16px; color: rgba(255,255,255,0.8);">
+                The AI couldn't rate this purchase. Please add more details (brand, size, quantity, location) so it can give a better price rating.
+            </p>
+            <div class="form-group">
+                <label class="form-label">Current Description</label>
+                <div id="purchaseDetailsCurrent" style="padding: 10px; background: rgba(255,255,255,0.05); border-radius: 8px; margin-bottom: 12px; font-size: 14px; color: rgba(255,255,255,0.7);"></div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Add More Details</label>
+                <input type="text" class="form-input" id="purchaseDetailsInput" placeholder="e.g., Nike shoes size 42 from Jarir">
+            </div>
+            <div class="modal-actions">
+                <button class="modal-btn cancel" onclick="closePurchaseDetailsModal()">Skip for Now</button>
+                <button class="modal-btn confirm" onclick="submitPurchaseDetails()">Update & Retry</button>
             </div>
         </div>
     </div>
@@ -13506,6 +13530,10 @@ Use the conversation history provided to you to remember what's already been sai
                     checkMonthlyReportNotification();
                     maybeShowMonthlyRecap();
                     setTimeout(backfillPurchaseTags, 1500);
+                    // Check for purchases needing more info
+                    setTimeout(checkPurchasesNeedingInfo, 2000);
+                    // Backfill price ratings for December 2026+ purchases
+                    setTimeout(backfillPriceRatings, 3000);
                 } else {
                     getPendingDeletes(username).forEach((key) => removePendingDelete(username, key));
                     history = [];
@@ -14028,6 +14056,8 @@ Use the conversation history provided to you to remember what's already been sai
         function transactionPriceRatingHtml(item) {
             if (!item || item.type !== 'Purchase') return '';
             if (item.priceRatingPending) return '<span class="transaction-rating" aria-live="polite">🤖 Checking price value…</span>';
+            const idx = history.indexOf(item);
+            if (item.priceRatingNeedsInfo) return '<span class="transaction-rating" style="color: #ffd700; cursor: pointer;" onclick="handleRatingNeedsInfoClick(' + idx + ')">🤖 Needs more details (tap to add)</span>';
             if (item.priceRatingUnavailable) return '<span class="transaction-rating">🤖 Price rating unavailable</span>';
             const rating = item.priceRating;
             if (!rating || !Number.isFinite(Number(rating.score))) return '';
@@ -18200,7 +18230,11 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
         }
 
         async function rateNewPurchasePrice(username, key, entry) {
-            if (!username || !key || String(key).startsWith('local_') || !entry || entry.type !== 'Purchase' || !entry.priceRatingPending) return;
+            if (!username || !key || String(key).startsWith('local_') || !entry || entry.type !== 'Purchase') return;
+            // Skip if already rated
+            if (entry.priceRating && entry.priceRating.score) return;
+            if (!entry.priceRatingPending && !entry.priceRatingNeedsInfo) return;
+            
             const transactionRef = ref(database, `users/${username}/history/${key}`);
             const prompt = `Rate the value for money of this purchase in Saudi Riyals. This is an estimate, not a live store-price lookup.
 
@@ -18225,11 +18259,12 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 };
                 const existing = await get(transactionRef);
                 if (!existing.exists()) return;
-                await update(transactionRef, { priceRating, priceRatingPending: false });
+                await update(transactionRef, { priceRating, priceRatingPending: false, priceRatingNeedsInfo: null });
                 const idx = historyKeys.indexOf(key);
                 if (idx >= 0 && history[idx]) {
                     history[idx].priceRating = priceRating;
                     history[idx].priceRatingPending = false;
+                    history[idx].priceRatingNeedsInfo = false;
                     updateTransactionsList();
                     if (window.updateActionsTab) window.updateActionsTab();
                     cacheUserDataLocally(username);
@@ -18238,15 +18273,18 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 console.warn('Could not rate purchase value:', error.message);
                 const existing = await get(transactionRef).catch(() => null);
                 if (!existing || !existing.exists()) return;
-                update(transactionRef, { priceRatingPending: false, priceRatingUnavailable: true }).catch(() => {});
+                // Mark as needing more info instead of unavailable
+                update(transactionRef, { priceRatingPending: false, priceRatingNeedsInfo: true }).catch(() => {});
                 const idx = historyKeys.indexOf(key);
                 if (idx >= 0 && history[idx]) {
                     history[idx].priceRatingPending = false;
-                    history[idx].priceRatingUnavailable = true;
+                    history[idx].priceRatingNeedsInfo = true;
                     updateTransactionsList();
                     if (window.updateActionsTab) window.updateActionsTab();
                     cacheUserDataLocally(username);
                 }
+                // Show popup asking for more details
+                showPurchaseDetailsPopup(key, entry);
             }
         }
 
@@ -19613,6 +19651,152 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             document.getElementById('cardNumber').textContent = `•••• •••• •••• ${cardNum}`;
         }
 
+        // ===== Purchase Details Popup for AI Rating =====
+        let pendingRatingKey = null;
+        let pendingRatingEntry = null;
+
+        function showPurchaseDetailsPopup(key, entry) {
+            pendingRatingKey = key;
+            pendingRatingEntry = entry;
+            
+            const modal = document.getElementById('purchaseDetailsModal');
+            const currentDesc = document.getElementById('purchaseDetailsCurrent');
+            const input = document.getElementById('purchaseDetailsInput');
+            
+            if (currentDesc) currentDesc.textContent = entry.notes || 'No description';
+            if (input) input.value = '';
+            
+            if (modal) modal.classList.add('active');
+        }
+
+        window.closePurchaseDetailsModal = function() {
+            const modal = document.getElementById('purchaseDetailsModal');
+            if (modal) modal.classList.remove('active');
+            pendingRatingKey = null;
+            pendingRatingEntry = null;
+        };
+
+        window.submitPurchaseDetails = async function() {
+            if (!pendingRatingKey || !pendingRatingEntry || !currentUser) return;
+            
+            const input = document.getElementById('purchaseDetailsInput');
+            const newDetails = input ? input.value.trim() : '';
+            
+            if (!newDetails) {
+                showNotification('Please add some details', true);
+                return;
+            }
+            
+            // Update the transaction notes with the new details
+            const updatedNotes = `${pendingRatingEntry.notes || ''} (${newDetails})`.trim();
+            const transactionRef = ref(database, `users/${currentUser.username}/history/${pendingRatingKey}`);
+            
+            try {
+                await update(transactionRef, { notes: updatedNotes, priceRatingPending: true, priceRatingNeedsInfo: null });
+                
+                // Update local history
+                const idx = historyKeys.indexOf(pendingRatingKey);
+                if (idx >= 0 && history[idx]) {
+                    history[idx].notes = updatedNotes;
+                    history[idx].priceRatingPending = true;
+                    history[idx].priceRatingNeedsInfo = false;
+                }
+                
+                closePurchaseDetailsModal();
+                showNotification('Details added, rating...');
+                
+                // Retry the rating
+                setTimeout(() => {
+                    rateNewPurchasePrice(currentUser.username, pendingRatingKey, { ...pendingRatingEntry, notes: updatedNotes });
+                }, 500);
+                
+            } catch (error) {
+                showNotification('Could not update details: ' + error.message, true);
+            }
+        };
+
+        window.handleRatingNeedsInfoClick = function(idx) {
+            if (idx < 0 || idx >= history.length || !history[idx]) return;
+            const key = historyKeys[idx];
+            if (!key || String(key).startsWith('local_')) {
+                showNotification('Still saving this purchase - try again in a moment', true);
+                return;
+            }
+            showPurchaseDetailsPopup(key, history[idx]);
+        };
+
+        // Check for purchases that need more info and show popup periodically
+        function checkPurchasesNeedingInfo() {
+            if (!currentUser) return;
+            const needsInfo = history.filter((item, idx) => 
+                item.type === 'Purchase' && 
+                item.priceRatingNeedsInfo && 
+                !String(historyKeys[idx]).startsWith('local_')
+            );
+            if (needsInfo.length > 0) {
+                const idx = history.indexOf(needsInfo[0]);
+                const key = historyKeys[idx];
+                showPurchaseDetailsPopup(key, needsInfo[0]);
+            }
+        }
+
+        // Backfill price ratings for all purchases from December 1, 2026 onwards
+        let priceRatingBackfillRunning = false;
+        const priceRatingBackfillTried = new Set();
+
+        async function backfillPriceRatings() {
+            if (!currentUser || priceRatingBackfillRunning || !userHasAI()) return;
+            priceRatingBackfillRunning = true;
+            const username = currentUser.username;
+            
+            try {
+                const todo = history.map((it, i) => ({ it, key: historyKeys[i] }))
+                    .filter(({ it, key }) => {
+                        // Only purchases from December 1, 2026 onwards
+                        const dateStr = it.date || it.timestamp || '';
+                        const purchaseDate = new Date(dateStr);
+                        const cutoffDate = new Date('2026-12-01T00:00:00');
+                        const hasRating = it.priceRating && it.priceRating.score;
+                        const needsRating = !hasRating && key && !String(key).startsWith('local_') && !priceRatingBackfillTried.has(key);
+                        return it.type === 'Purchase' && purchaseDate >= cutoffDate && needsRating;
+                    })
+                    .slice(0, 10); // Process 10 at a time
+                
+                if (todo.length > 0) {
+                    showNotification(`Rating ${todo.length} purchases...`);
+                }
+                
+                for (const { it, key } of todo) {
+                    priceRatingBackfillTried.add(key);
+                    // Mark as pending
+                    await update(ref(database, `users/${username}/history/${key}`), { priceRatingPending: true, priceRatingNeedsInfo: null });
+                    
+                    // Update local
+                    const idx = historyKeys.indexOf(key);
+                    if (idx >= 0 && history[idx]) {
+                        history[idx].priceRatingPending = true;
+                        history[idx].priceRatingNeedsInfo = false;
+                    }
+                    updateTransactionsList();
+                    
+                    // Rate it
+                    await rateNewPurchasePrice(username, key, it);
+                    
+                    // Small delay between requests
+                    await new Promise(r => setTimeout(r, 1000));
+                }
+                
+                if (todo.length > 0) {
+                    showNotification('Rating complete');
+                }
+            } catch (error) {
+                console.log('Price rating backfill failed:', error.message);
+                showNotification('Rating failed: ' + error.message, true);
+            } finally {
+                priceRatingBackfillRunning = false;
+            }
+        }
+
         // Load shake permission on user load
         function initShakeSystem() {
             loadShakePermission();
@@ -20305,6 +20489,9 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         };
 
         window.updateActionsTab = function () {
+            // Check for purchases needing more info when viewing Actions tab
+            checkPurchasesNeedingInfo();
+            
             const listEl = document.getElementById('actionsTransactionsList');
             if (!listEl) return;
 

@@ -19429,9 +19429,6 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         // Check if shake is enabled (using localStorage to avoid Firebase permission issues)
         function loadShakePermission() {
             shakeEnabled = localStorage.getItem('shakeEnabled') === 'true';
-            if (shakeEnabled) {
-                initShakeDetection();
-            }
         }
 
         // Show permission modal for iOS
@@ -19464,7 +19461,6 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                     if (result === 'granted') {
                         shakeEnabled = true;
                         localStorage.setItem('shakeEnabled', 'true');
-                        initShakeDetection();
                         closeShakePermissionModal();
                         showNotification('Shake gestures enabled!');
                         updateShakeButton();
@@ -19479,18 +19475,11 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 // Non-iOS devices or older iOS - just enable
                 shakeEnabled = true;
                 localStorage.setItem('shakeEnabled', 'true');
-                initShakeDetection();
                 closeShakePermissionModal();
                 showNotification('Shake gestures enabled!');
                 updateShakeButton();
             }
         };
-
-        // Initialize shake detection
-        function initShakeDetection() {
-            // Always listen for shakes to detect first-time shake for permission
-            window.addEventListener('devicemotion', handleShake);
-        }
 
         // Handle shake event
         function handleShake(event) {
@@ -19533,15 +19522,23 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             if (force > SHAKE_THRESHOLD) {
                 lastShakeTime = now;
                 console.log('Shake threshold reached!');
-                showCardFlex();
+                window.showCardFlex();
             }
         }
 
         // Show card for flex (simple, no animation, just appears for 4 seconds)
-        function showCardFlex() {
+        window.showCardFlex = function() {
             const overlay = document.getElementById('cardRevealOverlay');
             const card = document.getElementById('transactionCard');
-            if (!overlay || !card) return;
+            if (!overlay || !card) {
+                showNotification('Card elements not found', true);
+                return;
+            }
+            
+            if (!currentUser) {
+                showNotification('Please login first', true);
+                return;
+            }
             
             // Update card with current user info
             updateCardForFlex();
@@ -19574,24 +19571,26 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         function updateCardForFlex() {
             if (!currentUser) return;
             
-            const level = getCardLevel(balances.savings || 0);
+            const levelObj = getCardLevel(balances.savings || 0);
             const cardEl = document.getElementById('transactionCard');
             
             // Update card level styling
-            cardEl.className = `transaction-card level-${level}`;
+            cardEl.className = `transaction-card level-${levelObj.level}`;
             
             // Update card content
             document.getElementById('cardHolderName').textContent = currentUser.username;
-            document.getElementById('cardTier').textContent = CARD_LEVELS[level - 1].name;
-            document.getElementById('cardLevel').textContent = `SAVINGS CARD · LEVEL ${level}`;
-            document.getElementById('cardNumber').textContent = generateCardNumber(level);
+            document.getElementById('cardTier').textContent = levelObj.name;
+            document.getElementById('cardLevel').textContent = `SAVINGS CARD · LEVEL ${levelObj.level}`;
+            // Generate a random card number for this level
+            const cardNum = '4521';
+            document.getElementById('cardNumber').textContent = `•••• •••• •••• ${cardNum}`;
         }
 
         // Load shake permission on user load
         function initShakeSystem() {
             loadShakePermission();
-            // Start listening for shakes (to detect first shake for permission)
-            initShakeDetection();
+            // Always listen for shakes (to detect first shake for permission even when disabled)
+            window.addEventListener('devicemotion', handleShake);
             updateShakeButton();
         }
 

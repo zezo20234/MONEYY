@@ -19420,7 +19420,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         // ===== Shake Gesture for Card Flex =====
         let shakeEnabled = false;
         let lastShakeTime = 0;
-        const SHAKE_THRESHOLD = 25;
+        const SHAKE_THRESHOLD = 15; // Lowered threshold for easier detection
         const SHAKE_COOLDOWN = 4000; // 4 seconds between shakes
 
         // Check if shake is enabled (using localStorage to avoid Firebase permission issues)
@@ -19491,6 +19491,8 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
 
         // Handle shake event
         function handleShake(event) {
+            console.log('Shake detected, shakeEnabled:', shakeEnabled);
+            
             if (!shakeEnabled) {
                 // If shake detected but not enabled, show permission modal (if not declined recently)
                 const now = Date.now();
@@ -19505,20 +19507,29 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 return;
             }
             
-            const acceleration = event.accelerationIncludingGravity;
-            if (!acceleration) return;
+            // Try acceleration (without gravity) first, fall back to accelerationIncludingGravity
+            const acceleration = event.acceleration || event.accelerationIncludingGravity;
+            if (!acceleration) {
+                console.log('No acceleration data');
+                return;
+            }
             
             const now = Date.now();
-            if (now - lastShakeTime < SHAKE_COOLDOWN) return;
+            if (now - lastShakeTime < SHAKE_COOLDOWN) {
+                console.log('Still in cooldown');
+                return;
+            }
             
             const x = acceleration.x || 0;
             const y = acceleration.y || 0;
             const z = acceleration.z || 0;
             
             const force = Math.sqrt(x * x + y * y + z * z);
+            console.log('Shake force:', force, 'threshold:', SHAKE_THRESHOLD);
             
             if (force > SHAKE_THRESHOLD) {
                 lastShakeTime = now;
+                console.log('Shake threshold reached!');
                 showCardFlex();
             }
         }

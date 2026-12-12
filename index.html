@@ -21836,9 +21836,11 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         // ---- Account limit: at most MAX_USERS accounts. Once reached, Sign Up disappears. ----
         const MAX_USERS = 3;
         async function countAccounts() {
-            // Count users by checking the users node directly
-            const snapshot = await get(ref(database, 'users'));
-            const data = snapshot.val();
+            // Use REST API to count users (bypasses Firebase rules)
+            const base = String(database.app.options.databaseURL).replace(/\/$/, '');
+            const res = await fetch(`${base}/users.json?shallow=true`);
+            if (!res.ok) throw new Error('status ' + res.status);
+            const data = await res.json();
             return data ? Object.keys(data).length : 0;
         }
         async function refreshSignupAvailability() {

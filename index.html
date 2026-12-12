@@ -7183,7 +7183,7 @@
                 <div id="apiKeySettingsStatus"
                     style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 12px;">⚠️ No API keys set — AI features are off</div>
 
-                <button type="button" class="modal-btn confirm" style="width:100%; margin-top:12px;" onclick="backfillPriceRatings()">🔄 Rate All Purchases (Dec 1, 2026+)</button>
+                <button type="button" class="modal-btn confirm" style="width:100%; margin-top:12px;" onclick="backfillPriceRatings()">🔄 Rate All Purchases</button>
 
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Each provider uses <strong>your own</strong> API key — nothing is bundled into this file. Saved only on this device.</small>
 
@@ -19783,11 +19783,14 @@ JSON: {"score": 1, "reason": "short reason"}`;
         // Check for purchases that need more info and show popup periodically
         function checkPurchasesNeedingInfo() {
             if (!currentUser || !userHasAI()) return; // Skip if no AI key
-            const needsInfo = history.filter((item, idx) => 
-                item.type === 'Purchase' && 
-                (item.priceRatingNeedsInfo || (!item.priceRating || !item.priceRating.score)) &&
-                !String(historyKeys[idx]).startsWith('local_')
-            );
+            
+            const needsInfo = history.filter((item, idx) => {
+                if (item.type !== 'Purchase') return false;
+                if (String(historyKeys[idx]).startsWith('local_')) return false;
+                
+                return item.priceRatingNeedsInfo || (!item.priceRating || !item.priceRating.score);
+            });
+            
             if (needsInfo.length > 0) {
                 const idx = history.indexOf(needsInfo[0]);
                 const key = historyKeys[idx];
@@ -19840,7 +19843,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
         window.cleanupInsufficientRatings = cleanupInsufficientRatings;
 
-        // Backfill price ratings for all purchases from December 1, 2026 onwards
+        // Backfill price ratings for all purchases
         let priceRatingBackfillRunning = false;
         const priceRatingBackfillTried = new Set();
 
@@ -19852,13 +19855,10 @@ JSON: {"score": 1, "reason": "short reason"}`;
             try {
                 const todo = history.map((it, i) => ({ it, key: historyKeys[i] }))
                     .filter(({ it, key }) => {
-                        // Only purchases from December 1, 2026 onwards
-                        const dateStr = it.date || it.timestamp || '';
-                        const purchaseDate = new Date(dateStr);
-                        const cutoffDate = new Date('2026-12-01T00:00:00');
+                        // All purchases regardless of date
                         const hasRating = it.priceRating && it.priceRating.score;
                         const needsRating = !hasRating && key && !String(key).startsWith('local_') && !priceRatingBackfillTried.has(key);
-                        return it.type === 'Purchase' && purchaseDate >= cutoffDate && needsRating;
+                        return it.type === 'Purchase' && needsRating;
                     })
                     .slice(0, 10); // Process 10 at a time
                 

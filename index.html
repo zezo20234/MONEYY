@@ -7208,7 +7208,7 @@
                 
                 <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);">
                     <label class="form-label" style="font-size: 14px;">📱 Shake Gestures</label>
-                    <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">Shake your phone to show your card and flex.</small>
+                    <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">Shake your phone to show your card and flex. Permission is saved across sessions.</small>
                     <button type="button" class="modal-btn confirm" id="enableShakeBtn"
                         style="width:100%; padding:12px; font-size:14px;"
                         onclick="enableShakeGestures()">Enable Shake to Flex</button>
@@ -19499,9 +19499,23 @@ JSON: {"score": 1, "reason": "short reason"}`;
         const SHAKE_WINDOW = 1000; // Look at 1 second window
         const MIN_SHAKE_COUNT = 10; // Need at least 10 shakes in window
 
-        // Check if shake is enabled (using localStorage to avoid Firebase permission issues)
+        // Check if shake is enabled (using Firebase to persist across sessions)
         function loadShakePermission() {
-            shakeEnabled = localStorage.getItem('shakeEnabled') === 'true';
+            if (currentUser) {
+                // Load from Firebase
+                const prefsRef = ref(database, `users/${currentUser.username}/preferences`);
+                get(prefsRef).then(snapshot => {
+                    const prefs = snapshot.val() || {};
+                    shakeEnabled = prefs.shakeEnabled === true;
+                    updateShakeButton();
+                }).catch(() => {
+                    // Fallback to localStorage
+                    shakeEnabled = localStorage.getItem('shakeEnabled') === 'true';
+                });
+            } else {
+                // No user, use localStorage
+                shakeEnabled = localStorage.getItem('shakeEnabled') === 'true';
+            }
         }
 
         // Show permission modal for iOS
@@ -19517,12 +19531,19 @@ JSON: {"score": 1, "reason": "short reason"}`;
             localStorage.setItem('shakeDeclined', Date.now().toString());
         };
 
-        // Enable shake gestures and save to localStorage
+        // Enable shake gestures and save to Firebase (with localStorage fallback)
         window.enableShakeGestures = async function () {
             if (shakeEnabled) {
                 // Toggle off
                 shakeEnabled = false;
                 localStorage.removeItem('shakeEnabled');
+                if (currentUser) {
+                    try {
+                        await update(ref(database, `users/${currentUser.username}/preferences`), { shakeEnabled: false });
+                    } catch (e) {
+                        console.log('Could not save shake preference to Firebase:', e.message);
+                    }
+                }
                 showNotification('Shake gestures disabled');
                 updateShakeButton();
                 return;
@@ -19534,6 +19555,13 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     if (result === 'granted') {
                         shakeEnabled = true;
                         localStorage.setItem('shakeEnabled', 'true');
+                        if (currentUser) {
+                            try {
+                                await update(ref(database, `users/${currentUser.username}/preferences`), { shakeEnabled: true });
+                            } catch (e) {
+                                console.log('Could not save shake preference to Firebase:', e.message);
+                            }
+                        }
                         closeShakePermissionModal();
                         showNotification('Shake gestures enabled!');
                         updateShakeButton();
@@ -19548,6 +19576,13 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 // Non-iOS devices or older iOS - just enable
                 shakeEnabled = true;
                 localStorage.setItem('shakeEnabled', 'true');
+                if (currentUser) {
+                    try {
+                        await update(ref(database, `users/${currentUser.username}/preferences`), { shakeEnabled: true });
+                    } catch (e) {
+                        console.log('Could not save shake preference to Firebase:', e.message);
+                    }
+                }
                 closeShakePermissionModal();
                 showNotification('Shake gestures enabled!');
                 updateShakeButton();
@@ -19922,10 +19957,13 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
         // Load shake permission on user load
         function initShakeSystem() {
-            loadShakePermission();
-            // Always listen for shakes (to detect first shake for permission even when disabled)
-            window.addEventListener('devicemotion', handleShake);
-            updateShakeButton();
+            // Load permission after user data loads
+            setTimeout(() => {
+                loadShakePermission();
+                // Always listen for shakes (to detect first shake for permission even when disabled)
+                window.addEventListener('devicemotion', handleShake);
+                updateShakeButton();
+            }, 1000);
         }
 
         // Update shake button text based on state

@@ -7485,8 +7485,8 @@
                 <input type="text" class="form-input" id="purchaseDetailsInput" placeholder="e.g., Nike shoes size 42 from Jarir">
             </div>
             <div class="modal-actions">
-                <button class="modal-btn cancel" onclick="rateWithCurrentInfo()">Rate with current info</button>
-                <button class="modal-btn confirm" onclick="submitPurchaseDetails()">Update & Retry</button>
+                <button class="modal-btn confirm" onclick="rateWithCurrentInfo()">Rate with current info</button>
+                <button class="modal-btn cancel" onclick="submitPurchaseDetails()">Update & Retry</button>
             </div>
         </div>
     </div>
@@ -10533,7 +10533,7 @@
                     setPendingHistoryQueue(username, freshQueue);
                     cacheUserDataLocally(username);
                     if (item.entry.type === 'Purchase' && item.entry.priceRatingPending) {
-                        rateNewPurchasePrice(username, newRef.key, item.entry);
+                        rateNewPurchasePrice(username, newRef.key, item.entry, 0);
                     }
                 }
 
@@ -18229,22 +18229,38 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             });
         }
 
-        async function rateNewPurchasePrice(username, key, entry, acceptInsufficient = false) {
+        async function rateNewPurchasePrice(username, key, entry, retryCount = 0) {
             if (!username || !key || String(key).startsWith('local_') || !entry || entry.type !== 'Purchase') return;
             // Skip if already rated
             if (entry.priceRating && entry.priceRating.score) return;
             if (!entry.priceRatingPending && !entry.priceRatingNeedsInfo) return;
             
+            // Check if AI is available
+            if (!userHasAI()) {
+                console.log('No AI key available, skipping rating');
+                const transactionRef = ref(database, `users/${username}/history/${key}`);
+                update(transactionRef, { priceRatingPending: false, priceRatingUnavailable: true }).catch(() => {});
+                const idx = historyKeys.indexOf(key);
+                if (idx >= 0 && history[idx]) {
+                    history[idx].priceRatingPending = false;
+                    history[idx].priceRatingUnavailable = true;
+                    updateTransactionsList();
+                    if (window.updateActionsTab) window.updateActionsTab();
+                    cacheUserDataLocally(username);
+                }
+                return;
+            }
+            
             const transactionRef = ref(database, `users/${username}/history/${key}`);
-            const prompt = `Rate the value for money of this purchase in Saudi Riyals. This is an estimate, not a live store-price lookup.
+            const prompt = `You MUST rate this purchase. Give a score from 1-5.
 
-Item: ${String(entry.notes || 'Unspecified purchase').slice(0, 120)}
-Price paid: ${Math.abs(Number(entry.amount) || 0)} SAR
-Category: ${entry.category || 'unspecified'}
+Item: ${String(entry.notes || 'Unspecified purchase').slice(0, 500)}
+Price: ${Math.abs(Number(entry.amount) || 0)} SAR
 
-Score how good the price/value is: 1 = clearly overpriced, 2 = somewhat expensive, 3 = fair, 4 = good value, 5 = exceptional value. A higher score means better value. Consider common Saudi retail prices and the item details; do not shame the buyer. Use your best judgment with the information provided - if you can make a reasonable estimate, give a score (don't say "insufficient" unless the item is completely unclear). Example: a bottle of water for 2 SAR at a mall is fair (3/5). If size, quantity, brand, or location could change the estimate, say so briefly.
+1=overpriced, 2=expensive, 3=fair, 4=good, 5=excellent.
+ALWAYS give a score. No excuses.
 
-Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 characters"}.`;
+JSON: {"score": 1, "reason": "short reason"}`;
             try {
                 const response = await callActiveAIText(prompt);
                 const json = String(response || '').match(/\{[\s\S]*?\}/);
@@ -18252,14 +18268,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 const result = JSON.parse(json[0]);
                 const score = Math.max(1, Math.min(5, Math.round(Number(result.score))));
                 if (!Number.isFinite(score)) throw new Error('AI returned an invalid price score');
-                const reason = String(result.reason || 'Price estimate based on the item details').slice(0, 120);
-                
-                // Only treat as needs more info if AI is very explicit about it and user didn't accept
-                const needsMoreInfo = !acceptInsufficient && /cannot.*estimate|completely.*unclear|unknown item/i.test(reason);
-                
-                if (needsMoreInfo) {
-                    throw new Error('AI indicates insufficient details');
-                }
+                const reason = String(result.reason || 'Price estimate').slice(0, 120);
                 
                 const priceRating = {
                     score,
@@ -18279,10 +18288,20 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                     cacheUserDataLocally(username);
                 }
             } catch (error) {
-                console.warn('Could not rate purchase value:', error.message);
+                console.warn('Rating attempt failed:', error.message);
+                
+                // If retrying (user clicked "Rate with current info"), keep trying up to 5 times
+                if (retryCount < 5) {
+                    console.log(`Retrying rating... (${retryCount + 1}/5)`);
+                    setTimeout(() => {
+                        rateNewPurchasePrice(username, key, entry, retryCount + 1);
+                    }, 2000);
+                    return;
+                }
+                
+                // After 5 retries, give up and mark as needs info
                 const existing = await get(transactionRef).catch(() => null);
                 if (!existing || !existing.exists()) return;
-                // Mark as needing more info instead of unavailable
                 update(transactionRef, { priceRatingPending: false, priceRatingNeedsInfo: true, priceRating: null }).catch(() => {});
                 const idx = historyKeys.indexOf(key);
                 if (idx >= 0 && history[idx]) {
@@ -18293,7 +18312,6 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                     if (window.updateActionsTab) window.updateActionsTab();
                     cacheUserDataLocally(username);
                 }
-                // Show popup asking for more details
                 showPurchaseDetailsPopup(key, entry);
             }
         }
@@ -19689,14 +19707,11 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         window.rateWithCurrentInfo = async function() {
             if (!pendingRatingKey || !pendingRatingEntry || !currentUser) return;
             
-            // Rate with current description as-is
             const transactionRef = ref(database, `users/${currentUser.username}/history/${pendingRatingKey}`);
             
             try {
-                // Mark as pending and clear needs info flag
                 await update(transactionRef, { priceRatingPending: true, priceRatingNeedsInfo: null });
                 
-                // Update local
                 const idx = historyKeys.indexOf(pendingRatingKey);
                 if (idx >= 0 && history[idx]) {
                     history[idx].priceRatingPending = true;
@@ -19704,11 +19719,11 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 }
                 
                 closePurchaseDetailsModal();
-                showNotification('Rating with current info...');
+                showNotification('Rating... will retry automatically if needed');
                 
-                // Retry the rating with current description, accepting insufficient details
+                // Start retrying with retryCount=0
                 setTimeout(() => {
-                    rateNewPurchasePrice(currentUser.username, pendingRatingKey, pendingRatingEntry, true);
+                    rateNewPurchasePrice(currentUser.username, pendingRatingKey, pendingRatingEntry, 0);
                 }, 500);
                 
             } catch (error) {
@@ -19747,7 +19762,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 
                 // Retry the rating
                 setTimeout(() => {
-                    rateNewPurchasePrice(currentUser.username, pendingRatingKey, { ...pendingRatingEntry, notes: updatedNotes });
+                    rateNewPurchasePrice(currentUser.username, pendingRatingKey, { ...pendingRatingEntry, notes: updatedNotes }, 0);
                 }, 500);
                 
             } catch (error) {
@@ -19767,7 +19782,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
 
         // Check for purchases that need more info and show popup periodically
         function checkPurchasesNeedingInfo() {
-            if (!currentUser) return;
+            if (!currentUser || !userHasAI()) return; // Skip if no AI key
             const needsInfo = history.filter((item, idx) => 
                 item.type === 'Purchase' && 
                 (item.priceRatingNeedsInfo || (!item.priceRating || !item.priceRating.score)) &&
@@ -19830,7 +19845,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         const priceRatingBackfillTried = new Set();
 
         async function backfillPriceRatings() {
-            if (!currentUser || priceRatingBackfillRunning || !userHasAI()) return;
+            if (!currentUser || priceRatingBackfillRunning || !userHasAI()) return; // Skip if no AI key
             priceRatingBackfillRunning = true;
             const username = currentUser.username;
             
@@ -19866,7 +19881,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                     updateTransactionsList();
                     
                     // Rate it
-                    await rateNewPurchasePrice(username, key, it);
+                    await rateNewPurchasePrice(username, key, it, 0);
                     
                     // Small delay between requests
                     await new Promise(r => setTimeout(r, 1000));

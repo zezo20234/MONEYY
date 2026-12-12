@@ -2498,6 +2498,179 @@
             }
         }
 
+        /* Card Reveal Animation */
+        .card-reveal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 3000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .card-reveal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .card-container {
+            perspective: 1000px;
+            width: min(340px, 92vw);
+            filter: drop-shadow(0 14px 26px rgba(0,0,0,.55));
+        }
+        #settingsCardContainer { filter: drop-shadow(0 12px 20px rgba(0,0,0,.45)); }
+
+        .transaction-card {
+            --bg: linear-gradient(135deg,#3b3e47,#1d1f26);
+            --ink: #ffffff;
+            --line: rgba(255,255,255,.55);
+            width: 100%;
+            max-width: 340px;
+            aspect-ratio: 1.586;
+            container-type: inline-size;
+            border-radius: 5% / 8%;
+            background: var(--bg);
+            color: var(--ink);
+            transform: translateY(100vh) scale(0.8);
+            opacity: 0;
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            text-align: left;
+            direction: ltr;
+            -webkit-mask: radial-gradient(circle at 100% 52%, transparent 3.2%, #000 3.4%);
+            mask: radial-gradient(circle at 100% 52%, transparent 3.2%, #000 3.4%);
+        }
+        /* brushed metal grain + edge light */
+        .transaction-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            background: repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, transparent 1px 2px, rgba(0,0,0,.03) 2px 3px, transparent 3px 5px);
+            box-shadow: inset 0 1px 1px rgba(255,255,255,.55), inset 0 -1px 2px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.14);
+            pointer-events: none;
+        }
+        /* moving glare */
+        .transaction-card::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.16) 48%, transparent 58%);
+            animation: shimmer 3.5s ease-in-out infinite;
+            pointer-events: none;
+        }
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        .transaction-card.settings-card { transform: none; opacity: 1; }
+        .transaction-card.settings-card::after { animation: none; }
+        /* Pay animation: exact middle, up to the reader at the top, back down, check mark */
+        .card-reveal-overlay { overflow: hidden; }
+        .card-reveal-overlay .transaction-card { transform: scale(.85); transition: transform .5s cubic-bezier(.22,1.3,.36,1), opacity .3s ease; }
+        .card-reveal-overlay.active .transaction-card { transform: scale(1); opacity: 1; }
+        .card-reveal-overlay.active.pay-up .transaction-card {
+            transform: translateY(var(--pay-up, -35vh)) scale(1);
+            transition: transform .6s cubic-bezier(.3,.9,.25,1);
+        }
+        .card-reveal-overlay.active.pay-down .transaction-card {
+            transform: translateY(0) scale(1);
+            transition: transform .7s cubic-bezier(.3,1.15,.3,1);
+        }
+        .card-reader {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            text-align: center;
+            color: #fff;
+            font-size: 17px;
+            font-weight: 600;
+            opacity: 0;
+            transition: opacity .25s ease;
+        }
+        .card-reader svg { display: block; width: 54px; height: 54px; margin: 0 auto 12px; fill: none; stroke: #0a84ff; stroke-width: 3.5; stroke-linecap: round; }
+        .card-reader path { animation: readerWave 1s infinite; }
+        .card-reader path:nth-child(2) { animation-delay: .15s; }
+        .card-reader path:nth-child(3) { animation-delay: .3s; }
+        @keyframes readerWave { 0%, 100% { opacity: .25; } 40% { opacity: 1; } }
+        .card-reveal-overlay.pay-up .card-reader { opacity: 1; transition-delay: .1s; }
+
+        .transaction-card > * { position: absolute; z-index: 1; white-space: nowrap; }
+        .card-art { inset: 0; width: 100%; height: 100%; z-index: 0; color: var(--line); }
+        .card-brand { left: 7%; top: 8%; display: flex; align-items: center; gap: 2cqw; font-size: 6.4cqw; font-weight: 800; letter-spacing: .06em; }
+        .card-brand svg { width: 9cqw; height: 9cqw; }
+        .card-mark { right: 7%; top: 10%; font-size: 5.2cqw; font-weight: 800; font-style: italic; letter-spacing: .12em; }
+        .card-chip { left: 7%; top: 28%; width: 14cqw; }
+        .card-wave { left: 24%; top: 31%; width: 7cqw; }
+        .card-chip svg, .card-wave svg { display: block; width: 100%; }
+        .card-number { left: 7%; top: 51%; font: 700 6cqw 'Courier New', monospace; letter-spacing: .06em; }
+        .card-holder { left: 7%; top: 64%; }
+        .card-valid { left: 47%; top: 64%; }
+        .card-label { display: block; font-size: 2.5cqw; font-weight: 700; letter-spacing: .14em; }
+        .card-name, .card-expiry { display: block; font: 700 4.2cqw 'Courier New', monospace; letter-spacing: .08em; text-transform: uppercase; }
+        .card-name { max-width: 37cqw; overflow: hidden; text-overflow: ellipsis; }
+        .card-footer { left: 7%; bottom: 6%; }
+        .card-tier { display: block; font: italic 400 7.4cqw/1.05 Georgia, 'Times New Roman', serif; }
+        .card-level { display: block; font-size: 2.6cqw; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+        .card-points { right: 6%; bottom: 7%; font-size: 3.8cqw; font-weight: 800; padding: 1.2cqw 2.6cqw; border-radius: 99px; background: var(--ink); color: var(--pill, #16171c); }
+
+        .card-redeem-btn {
+            display: block;
+            width: min(340px, 100%);
+            margin: 4px auto 0;
+            padding: 13px 16px;
+            border: 0;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #ffe27a, #e8b923);
+            color: #1f1700;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .card-redeem-btn:disabled { background: rgba(255,255,255,.12); color: rgba(255,255,255,.75); cursor: default; }
+
+        /* Card Level Styles */
+        .transaction-card.level-1 { --bg: linear-gradient(135deg,#474b56,#2a2d36 55%,#181a20); }
+        .transaction-card.level-2 { --bg: linear-gradient(135deg,#a86a3d,#80492a 55%,#55301c); --pill:#55301c; }
+        .transaction-card.level-3 { --bg: linear-gradient(135deg,#8f9296,#76797d 55%,#585b60); --pill:#4a4d52; }
+        .transaction-card.level-4 { --bg: linear-gradient(135deg,#f7e3a1,#d8b354 55%,#b08a2e); --ink:#2a1d00; --line:rgba(60,42,0,.5); --pill:#ffefbb; }
+        .transaction-card.level-5 { --bg: linear-gradient(135deg,#f6f6f4,#d5d6d8 55%,#aeb1b6); --ink:#1b1d22; --line:rgba(20,22,28,.4); --pill:#fff; }
+        .transaction-card.level-6 { --bg: linear-gradient(135deg,#e6fbff,#a9e3f2 55%,#6fc3de); --ink:#06303f; --line:rgba(6,48,63,.45); --pill:#e6fbff; }
+        .transaction-card.level-7 { --bg: linear-gradient(135deg,#c41e55,#8c0e38 55%,#550720); --pill:#6e0a2c; }
+        .transaction-card.level-8 { --bg: linear-gradient(135deg,#1f63c4,#0f3f8c 55%,#082353); --pill:#0b2f6a; }
+        .transaction-card.level-9 { --bg: linear-gradient(135deg,#178a5a,#0c6040 55%,#053524); --pill:#08462f; }
+        .transaction-card.level-10 { --bg: linear-gradient(135deg,#2b2620,#0e0d0c 55%,#000); --ink:#f6d77a; --line:rgba(246,215,122,.65); --pill:#14110a; }
+
+        .card-success {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: calc(50% + min(107px, 29vw) + 30px);
+            text-align: center;
+            opacity: 0;
+            transition: opacity .25s ease;
+        }
+        .card-reveal-overlay.success .card-success { opacity: 1; }
+        .card-success svg { display: block; width: 76px; height: 76px; margin: 0 auto 14px; fill: none; stroke: #0a84ff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+        .card-success circle { stroke-dasharray: 214; stroke-dashoffset: 214; transform: rotate(-90deg); transform-origin: 50% 50%; }
+        .card-success path { stroke-dasharray: 60; stroke-dashoffset: 60; }
+        .card-reveal-overlay.success circle { animation: payDraw .45s ease-out forwards; }
+        .card-reveal-overlay.success path { animation: payDraw .35s .35s ease-out forwards; }
+        .card-reveal-overlay.success .card-success svg { animation: payPop .3s .65s ease-out; }
+        @keyframes payDraw { to { stroke-dashoffset: 0; } }
+        @keyframes payPop { 50% { transform: scale(1.14); } }
+        .card-success-text { font-size: 20px; font-weight: 600; color: #fff; }
+
         @keyframes transactionProgressFill {
             to { width: 100%; }
         }
@@ -6877,6 +7050,46 @@
                         <small style="display:block; color:rgba(255,255,255,.6); margin-top:3px;">When on, Command Center requests execute automatically. When off, Zezo must approve each request.</small>
                     </span>
                 </label>
+                
+                <!-- Points Management -->
+                <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,107,107,0.3);">
+                    <label class="form-label" style="color:#ffd700;">🎁 Add Points to User</label>
+                    <small style="color: rgba(255,255,255,0.6); display:block; margin: 4px 0 10px;">Give reward points to any user. No minimum amount.</small>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px;">
+                        <input type="text" id="pointsUsername" placeholder="Username" class="form-input" style="font-size: 14px;">
+                        <input type="number" id="pointsAmount" placeholder="Points" class="form-input" style="font-size: 14px;">
+                        <button type="button" class="modal-btn confirm" onclick="adminAddPoints()">Add</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- My Card section -->
+            <div class="form-group">
+                <label class="form-label">💳 My Card</label>
+                <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:12px;">Your card level based on savings balance.</small>
+                <div id="settingsCardContainer" style="display: flex; justify-content: center; padding: 20px 0;">
+                    <div class="transaction-card level-1 settings-card" id="settingsCard">
+                        <svg class="card-art" viewBox="0 0 320 202" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".8">
+<defs><pattern id="cardA" width="30" height="30" patternUnits="userSpaceOnUse"><rect x="1.5" y="1.5" width="27" height="27" rx="3"/><path d="M15 3L27 15 15 27 3 15Z"/><circle cx="15" cy="15" r="6"/><path d="M15 9v12M9 15h12M3 3l8 8M27 3l-8 8M3 27l8-8M27 27l-8-8"/></pattern></defs>
+<path d="M208 0V62C208 92 232 112 262 112H320" opacity=".6"/>
+<path d="M214 202V158C214 134 234 116 258 116H320V202Z" fill="url(#cardA)" opacity=".55"/>
+</svg>
+                        <div class="card-brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h20L6 25h20"/><path d="M11 16h10"/></svg>ZEZO</div>
+                        <div class="card-mark">MONEY</div>
+                        <div class="card-chip"><svg viewBox="0 0 44 34" aria-hidden="true"><defs><linearGradient id="cardAg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#d9b24c"/><stop offset=".7" stop-color="#f3dc8c"/><stop offset="1" stop-color="#9c7a26"/></linearGradient></defs><rect x=".5" y=".5" width="43" height="33" rx="6" fill="url(#cardAg)" stroke="#7a5d17"/><path d="M15 1v9l4 4v8l-4 4v7M29 1v9l-4 4v8l4 4v7M1 11h14M1 23h14M29 11h14M29 23h14M19 14h6M19 22h6" fill="none" stroke="#7a5d17" stroke-width="1"/></svg></div>
+                        <div class="card-wave"><svg viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 10q3 4 0 8M9 7q5 7 0 14M14 4q7 10 0 20M19 1q9 13 0 26"/></svg></div>
+                        <div class="card-number" id="settingsCardNumber">•••• •••• •••• 4521</div>
+                        <div class="card-holder"><span class="card-label">HOLDER</span><span class="card-name" id="settingsCardName">User</span></div>
+                        <div class="card-valid"><span class="card-label">VALID THRU</span><span class="card-expiry">12/28</span></div>
+                        <div class="card-footer"><span class="card-tier" id="settingsCardTier">Starter</span><span class="card-level" id="settingsCardLevel">SAVINGS CARD · LEVEL 1</span></div>
+                        <span class="card-points" id="settingsCardPoints">0 PTS</span>
+                    </div>
+                </div>
+                <button type="button" id="redeemBtn" class="card-redeem-btn" onclick="redeemPoints()">Redeem</button>
+                <div style="margin-top: 6px; text-align: center; font-size: 12px; color: rgba(255,255,255,.7);">1,000 PTS = 1 SAR · Minimum 1,000 PTS to redeem</div>
+                <div style="margin-top: 12px; text-align: center;">
+                    <div id="settingsCardNextLevel" style="font-size: 14px; color: rgba(255,255,255,0.6);">35 SAR to reach Level 2</div>
+                </div>
             </div>
 
             <!-- Appearance section -->
@@ -7143,6 +7356,89 @@
                 <span class="transaction-feedback-loading">Saving transaction…</span>
                 <span class="transaction-feedback-done">Transaction saved</span>
             </div>
+        </div>
+    </div>
+
+    <!-- Redeem approval (Zezo only) -->
+    <div class="modal" id="redeemModal" style="z-index: 3500;">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 10px;">💳 Redeem request</h3>
+            <p id="redeemModalText" style="margin-bottom: 18px;"></p>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="modal-btn confirm" onclick="answerRedeem('approve')">Give money</button>
+                <button type="button" class="modal-btn cancel" onclick="answerRedeem('reject')">Reject</button>
+                <button type="button" class="modal-btn cancel" onclick="answerRedeem('later')">Later</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bucket Choice Popup for Points Redemption -->
+    <div class="modal" id="redeemPopup" style="z-index: 3600;">
+        <div class="modal-content" style="max-width: 400px;">
+            <h3 style="margin-bottom: 10px;">💳 Choose Where to Add SAR</h3>
+            <p style="margin-bottom: 12px; color: rgba(255,255,255,0.8);">
+                Redeeming <span id="redeemSarAmount" style="color: #ffd700; font-weight: 700;">0 SAR</span> from <span id="redeemPointsAmount" style="color: #ffd700; font-weight: 700;">0 PTS</span>
+            </p>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
+                <!-- Hangout Bucket -->
+                <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 16px; text-align: center;">
+                    <div style="font-size: 24px; margin-bottom: 8px;">🎉</div>
+                    <div style="font-size: 14px; font-weight: 600; margin-bottom: 4px;">Hangout</div>
+                    <div style="font-size: 12px; color: rgba(255,255,255,0.6); margin-bottom: 8px;">
+                        Current: <span id="currentHangout">0 SAR</span>
+                    </div>
+                    <div style="font-size: 12px; color: #7fff7f; margin-bottom: 12px;">
+                        After: <span id="newHangout">0 SAR</span>
+                    </div>
+                    <button type="button" id="chooseHangoutBtn" class="modal-btn confirm" style="width: 100%; padding: 10px; font-size: 13px;">Add to Hangout</button>
+                </div>
+                
+                <!-- Savings Bucket -->
+                <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 16px; text-align: center;">
+                    <div style="font-size: 24px; margin-bottom: 8px;">💰</div>
+                    <div style="font-size: 14px; font-weight: 600; margin-bottom: 4px;">Savings</div>
+                    <div style="font-size: 12px; color: rgba(255,255,255,0.6); margin-bottom: 8px;">
+                        Current: <span id="currentSavings">0 SAR</span>
+                    </div>
+                    <div style="font-size: 12px; color: #7fff7f; margin-bottom: 12px;">
+                        After: <span id="newSavings">0 SAR</span>
+                    </div>
+                    <button type="button" id="chooseSavingsBtn" class="modal-btn confirm" style="width: 100%; padding: 10px; font-size: 13px;">Add to Savings</button>
+                </div>
+            </div>
+            
+            <button type="button" class="modal-btn cancel" onclick="closeRedeemPopup()" style="width: 100%;">Cancel</button>
+        </div>
+    </div>
+
+    <!-- Card Reveal Animation Overlay -->
+    <div class="card-reveal-overlay" id="cardRevealOverlay">
+        <div class="card-container" id="cardContainer">
+            <div class="transaction-card" id="transactionCard">
+                <svg class="card-art" viewBox="0 0 320 202" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".8">
+<defs><pattern id="cardB" width="30" height="30" patternUnits="userSpaceOnUse"><rect x="1.5" y="1.5" width="27" height="27" rx="3"/><path d="M15 3L27 15 15 27 3 15Z"/><circle cx="15" cy="15" r="6"/><path d="M15 9v12M9 15h12M3 3l8 8M27 3l-8 8M3 27l8-8M27 27l-8-8"/></pattern></defs>
+<path d="M208 0V62C208 92 232 112 262 112H320" opacity=".6"/>
+<path d="M214 202V158C214 134 234 116 258 116H320V202Z" fill="url(#cardB)" opacity=".55"/>
+</svg>
+                        <div class="card-brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h20L6 25h20"/><path d="M11 16h10"/></svg>ZEZO</div>
+                        <div class="card-mark">MONEY</div>
+                        <div class="card-chip"><svg viewBox="0 0 44 34" aria-hidden="true"><defs><linearGradient id="cardBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#d9b24c"/><stop offset=".7" stop-color="#f3dc8c"/><stop offset="1" stop-color="#9c7a26"/></linearGradient></defs><rect x=".5" y=".5" width="43" height="33" rx="6" fill="url(#cardBg)" stroke="#7a5d17"/><path d="M15 1v9l4 4v8l-4 4v7M29 1v9l-4 4v8l4 4v7M1 11h14M1 23h14M29 11h14M29 23h14M19 14h6M19 22h6" fill="none" stroke="#7a5d17" stroke-width="1"/></svg></div>
+                        <div class="card-wave"><svg viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 10q3 4 0 8M9 7q5 7 0 14M14 4q7 10 0 20M19 1q9 13 0 26"/></svg></div>
+                        <div class="card-number" id="cardNumber">•••• •••• •••• 4521</div>
+                        <div class="card-holder"><span class="card-label">HOLDER</span><span class="card-name" id="cardHolderName">Zezo</span></div>
+                        <div class="card-valid"><span class="card-label">VALID THRU</span><span class="card-expiry">12/28</span></div>
+                        <div class="card-footer"><span class="card-tier" id="cardTier">Starter</span><span class="card-level" id="cardLevel">SAVINGS CARD · LEVEL 1</span></div>
+                        <span class="card-points" id="cardPointsEarned">+150 PTS</span>
+            </div>
+        </div>
+        <div class="card-reader">
+            <svg viewBox="0 0 54 54" aria-hidden="true"><path d="M18 33a12 12 0 0 1 18 0"/><path d="M11 26a22 22 0 0 1 32 0"/><path d="M4 19a32 32 0 0 1 46 0"/></svg>
+            Hold near reader
+        </div>
+        <div class="card-success" id="cardSuccess">
+            <svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="34"/><path d="M23 39l11 11 20-23"/></svg>
+            <div class="card-success-text">Done</div>
         </div>
     </div>
 
@@ -7525,7 +7821,7 @@
 
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
-        import { getDatabase, ref, set, get, update, onValue, push, remove, query, orderByChild, equalTo, runTransaction, goOnline } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+        import { getDatabase, ref, set, get, update, onValue, push, remove, query, orderByChild, equalTo, runTransaction, goOnline, increment } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
         // Optional module: if it is missing/stale the app must still open (commands fall back to plain text).
         let normalizeCommand = (input) => String(input || '').trim();
         let formatCommandHelp = () => 'Command help is unavailable right now (command-catalog.js failed to load).';
@@ -8432,6 +8728,33 @@
             admLoad();
             clearInterval(admTimer);
             admTimer = setInterval(admTick, 20000);
+        };
+
+        window.adminAddPoints = async function () {
+            const username = document.getElementById('pointsUsername').value.trim();
+            const amount = parseInt(document.getElementById('pointsAmount').value);
+
+            if (!username) {
+                showNotification('Enter a username', true);
+                return;
+            }
+            if (isNaN(amount) || amount === 0) {
+                showNotification('Enter a valid points amount', true);
+                return;
+            }
+
+            try {
+                const pointsRef = ref(database, `users/${username}/rewardPoints`);
+                const snapshot = await get(pointsRef);
+                const currentPoints = snapshot.exists() ? snapshot.val() : 0;
+                const newPoints = currentPoints + amount;
+                await set(pointsRef, newPoints);
+                showNotification(`✅ Added ${amount} points to ${username}. New total: ${newPoints} PTS`);
+                document.getElementById('pointsUsername').value = '';
+                document.getElementById('pointsAmount').value = '';
+            } catch (error) {
+                showNotification(`❌ Failed to add points: ${error.message}`, true);
+            }
         };
         window.closeAdminPanel = function () {
             const st = document.getElementById('adminStatsPage');
@@ -13103,12 +13426,16 @@ Use the conversation history provided to you to remember what's already been sai
                     // Always update overview - preferences will be loaded by now or soon
                     updateOverviewTab();
                     updateBudgetsTab();
+                    updateSettingsCard();
                     cacheUserDataLocally(username);
                 } else {
                     // Initialize with default values
                     set(balancesRef, balances);
                 }
             });
+
+            // Initialize points system
+            initPointsSystem();
 
             // Monthly budgets listener
             const budgetsRef = ref(database, `users/${username}/monthlyBudgets`);
@@ -18714,7 +19041,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             addToHistory(transactionType, finalAmount, category, title, emoji, { tag: type, date: date, title: title });
 
             closeModal('newTransactionModal');
-            showTransactionSuccessAnimation();
+            showCardRevealAnimation(amount);
             updateOverviewTab();
             updateActionsTab();
             updateBudgetsTab();
@@ -18735,6 +19062,315 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                     overlay.classList.remove('active', 'is-complete');
                 }, 1450));
             }
+        }
+
+        // ===== Card System =====
+        const POINTS_TO_RIYAL = 1000;
+        const MIN_REDEEM_POINTS = 1000;
+        const CARD_LEVELS = [
+            { level: 1, savings: 0, name: 'Starter' },
+            { level: 2, savings: 35, name: 'Bronze' },
+            { level: 3, savings: 70, name: 'Silver' },
+            { level: 4, savings: 105, name: 'Gold' },
+            { level: 5, savings: 140, name: 'Platinum' },
+            { level: 6, savings: 175, name: 'Diamond' },
+            { level: 7, savings: 210, name: 'Ruby' },
+            { level: 8, savings: 245, name: 'Sapphire' },
+            { level: 9, savings: 280, name: 'Emerald' },
+            { level: 10, savings: 350, name: 'Legendary' }
+        ];
+
+        let userPoints = 0;
+        let cardTimers = [];
+
+        // Load user points from Firebase
+        function loadUserPoints() {
+            if (!currentUser) return;
+            const pointsRef = ref(database, `users/${currentUser.username}/rewardPoints`);
+            onValue(pointsRef, (snapshot) => {
+                userPoints = snapshot.exists() ? snapshot.val() : 0;
+                updatePointsDisplay();
+                updateSettingsCard();
+            });
+        }
+
+        function updatePointsDisplay() {
+            const pointsDisplay = document.getElementById('userPointsDisplay');
+            if (pointsDisplay) {
+                pointsDisplay.textContent = `${userPoints} PTS`;
+            }
+        }
+
+        function saveUserPoints() {
+            if (!currentUser) return;
+            set(ref(database, `users/${currentUser.username}/rewardPoints`), userPoints);
+        }
+
+        function updateSettingsCard() {
+            const card = document.getElementById('settingsCard');
+            const cardName = document.getElementById('settingsCardName');
+            const cardLevel = document.getElementById('settingsCardLevel');
+            const cardPoints = document.getElementById('settingsCardPoints');
+            const cardNumber = document.getElementById('settingsCardNumber');
+            const cardNextLevel = document.getElementById('settingsCardNextLevel');
+
+            if (!card || !currentUser) return;
+
+            const currentLevel = getCardLevel(balances.savings || 0);
+            const currentSavings = balances.savings || 0;
+
+            // Find next level
+            const nextLevelIndex = CARD_LEVELS.findIndex(l => l.level === currentLevel.level);
+            const nextLevel = nextLevelIndex < CARD_LEVELS.length - 1 ? CARD_LEVELS[nextLevelIndex + 1] : null;
+            const savingsNeeded = nextLevel ? Math.max(0, nextLevel.savings - currentSavings) : 0;
+
+            const cardNum = `•••• •••• •••• ${4521 + (currentLevel.level * 123)}`;
+
+            // Update card - keep settings-card class
+            card.className = 'transaction-card settings-card';
+            card.classList.add(`level-${currentLevel.level}`);
+            cardName.textContent = currentUser.username;
+            document.getElementById('settingsCardTier').textContent = currentLevel.name;
+            cardLevel.textContent = `SAVINGS CARD · LEVEL ${currentLevel.level}`;
+            cardPoints.textContent = `${userPoints} PTS`;
+            updateRedeemButton();
+            cardNumber.textContent = cardNum;
+            
+            // Update next level text
+            if (cardNextLevel) {
+                if (nextLevel) {
+                    cardNextLevel.textContent = `${r2(savingsNeeded)} SAR to reach Level ${nextLevel.level}`;
+                } else {
+                    cardNextLevel.textContent = 'MAX LEVEL';
+                }
+            }
+        }
+
+        // Points that can go in one request: everything, minimum 10,000 required
+        function redeemablePoints() {
+            const pts = Number(userPoints) || 0;
+            if (pts < MIN_REDEEM_POINTS) return 0;
+            return Math.floor(pts / 10) * 10; // Round to nearest 10
+        }
+
+        function updateRedeemButton() {
+            const btn = document.getElementById('redeemBtn');
+            if (!btn) return;
+            const pts = redeemablePoints();
+            btn.disabled = redeemBusy || pts <= 0;
+            btn.textContent = redeemBusy ? 'Sending…'
+                : pts > 0 ? `Redeem ${pts.toLocaleString()} PTS → ${r2(pts / POINTS_TO_RIYAL)} SAR`
+                : `Need ${MIN_REDEEM_POINTS.toLocaleString()} PTS minimum`;
+        }
+
+        let redeemBusy = false;
+        window.redeemPoints = async function () {
+            if (!currentUser || redeemBusy) return;
+            if (!isOnline) { showNotification('You need to be online to redeem', true); return; }
+            const pts = redeemablePoints();
+            if (pts <= 0) {
+                showNotification(`You need at least ${MIN_REDEEM_POINTS} points to redeem. You have ${userPoints} points.`, true);
+                return;
+            }
+            const sar = pts / POINTS_TO_RIYAL;
+            
+            // Show bucket choice popup
+            showRedeemPopup(sar, pts);
+        }
+
+        function showRedeemPopup(sar, pts) {
+            const popup = document.getElementById('redeemPopup');
+            if (!popup) return;
+            
+            const hangoutBalance = userBalances.hangout || 0;
+            const savingsBalance = userBalances.savings || 0;
+            
+            const newHangout = hangoutBalance + sar;
+            const newSavings = savingsBalance + sar;
+            
+            document.getElementById('redeemSarAmount').textContent = `${r2(sar)} SAR`;
+            document.getElementById('redeemPointsAmount').textContent = `${pts} PTS`;
+            
+            document.getElementById('currentHangout').textContent = `${r2(hangoutBalance)} SAR`;
+            document.getElementById('newHangout').textContent = `${r2(newHangout)} SAR`;
+            
+            document.getElementById('currentSavings').textContent = `${r2(savingsBalance)} SAR`;
+            document.getElementById('newSavings').textContent = `${r2(newSavings)} SAR`;
+            
+            document.getElementById('chooseHangoutBtn').onclick = () => confirmRedeem('hangout', sar, pts);
+            document.getElementById('chooseSavingsBtn').onclick = () => confirmRedeem('savings', sar, pts);
+            
+            popup.classList.add('active');
+        }
+
+        async function confirmRedeem(bucket, sar, pts) {
+            document.getElementById('redeemPopup').classList.remove('active');
+            
+            const username = currentUser.username;
+            const pointsRef = ref(database, `users/${username}/rewardPoints`);
+            redeemBusy = true;
+            updateRedeemButton();
+            let taken = false;
+            try {
+                // Take the points first so they cannot be redeemed twice.
+                const res = await runTransaction(pointsRef, (cur) => {
+                    if (cur === null) return cur;
+                    return cur >= pts ? cur - pts : undefined;
+                });
+                if (!res.committed || res.snapshot.val() === null) throw new Error('Not enough points');
+                taken = true;
+                await set(push(ref(database, 'coderCommands/redeem')), {
+                    username, points: pts, sar, bucket, timestamp: Date.now(), status: 'pending'
+                });
+                
+                // Show card animation
+                showCardRevealAnimation(sar);
+                
+                showNotification(`Sent to Zezo: ${r2(sar)} SAR to ${bucket} for ${pts} points`);
+            } catch (error) {
+                if (taken) await runTransaction(pointsRef, (cur) => (Number(cur) || 0) + pts);
+                showNotification('Could not send the request: ' + error.message, true);
+            } finally {
+                redeemBusy = false;
+                updateRedeemButton();
+            }
+        }
+
+        function closeRedeemPopup() {
+            document.getElementById('redeemPopup').classList.remove('active');
+        }
+            }
+        };
+
+        // ----- Zezo's side: approve or reject redeem requests -----
+        let redeemUnsub = null;
+        let redeemQueue = [];
+        const redeemSkipped = new Set();
+
+        function watchRedeemRequests() {
+            if (redeemUnsub) { redeemUnsub(); redeemUnsub = null; }
+            redeemQueue = [];
+            redeemSkipped.clear();
+            showNextRedeem();
+            if (!isZezoUser()) return;
+            redeemUnsub = onValue(ref(database, 'coderCommands/redeem'), (snap) => {
+                redeemQueue = Object.entries(snap.val() || {})
+                    .filter(([, r]) => r && r.status === 'pending')
+                    .sort((a, b) => a[1].timestamp - b[1].timestamp);
+                showNextRedeem();
+            });
+        }
+
+        function showNextRedeem() {
+            const modal = document.getElementById('redeemModal');
+            const next = isZezoUser() && redeemQueue.find(([id]) => !redeemSkipped.has(id));
+            modal.classList.toggle('active', !!next);
+            if (!next) return;
+            const [id, r] = next;
+            modal.dataset.id = id;
+            document.getElementById('redeemModalText').textContent =
+                `Give ${r.username} ${r.sar} SAR for ${r.points} points? It goes into their savings.`;
+        }
+
+        window.answerRedeem = async function (choice) {
+            if (!isZezoUser()) return;
+            const id = document.getElementById('redeemModal').dataset.id;
+            const entry = redeemQueue.find(([key]) => key === id);
+            if (!entry) return;
+            redeemSkipped.add(id);
+            if (choice === 'later') { showNextRedeem(); return; }
+            const r = entry[1];
+            showNextRedeem();
+            try {
+                // Claim it so a second device cannot pay the same request.
+                const claim = await runTransaction(ref(database, `coderCommands/redeem/${id}`), (cur) => {
+                    if (cur === null) return cur;
+                    return cur.status === 'pending' ? { ...cur, status: 'processing' } : undefined;
+                });
+                if (!claim.committed || !claim.snapshot.val()) return;
+                const changes = { [`coderCommands/redeem/${id}`]: null };
+                if (choice === 'approve') {
+                    changes[`users/${r.username}/balances/savings`] = increment(r.sar);
+                    changes[`users/${r.username}/history/${push(ref(database, `users/${r.username}/history`)).key}`] = {
+                        type: 'Add Money', amount: r.sar, category: 'savings',
+                        notes: `Redeemed ${r.points} points`, emoji: '💳', date: new Date().toISOString()
+                    };
+                } else {
+                    changes[`users/${r.username}/rewardPoints`] = increment(r.points);
+                }
+                await update(ref(database), changes);
+                showNotification(choice === 'approve'
+                    ? `✅ Gave ${r.username} ${r.sar} SAR`
+                    : `Rejected. ${r.username} got the points back`);
+            } catch (error) {
+                redeemSkipped.delete(id);
+                await update(ref(database, `coderCommands/redeem/${id}`), { status: 'pending' }).catch(() => { });
+                showNotification('Could not finish: ' + error.message, true);
+            }
+        };
+
+        function getCardLevel(savings) {
+            for (let i = CARD_LEVELS.length - 1; i >= 0; i--) {
+                if (savings >= CARD_LEVELS[i].savings) {
+                    return CARD_LEVELS[i];
+                }
+            }
+            return CARD_LEVELS[0];
+        }
+
+        function showCardRevealAnimation(amount) {
+            const overlay = document.getElementById('cardRevealOverlay');
+            const card = document.getElementById('transactionCard');
+            const cardHolder = document.getElementById('cardHolderName');
+            const cardLevel = document.getElementById('cardLevel');
+            const cardPoints = document.getElementById('cardPointsEarned');
+            const cardNumber = document.getElementById('cardNumber');
+
+            if (!overlay || !card) return;
+
+            // Clear previous timers
+            cardTimers.forEach(clearTimeout);
+            cardTimers = [];
+
+            // Get current card level based on savings
+            const currentLevel = getCardLevel(balances.savings || 0);
+
+            const cardNum = `•••• •••• •••• ${4521 + (currentLevel.level * 123)}`;
+
+            // Update card content
+            cardHolder.textContent = currentUser?.username || 'User';
+            document.getElementById('cardTier').textContent = currentLevel.name;
+            cardLevel.textContent = `SAVINGS CARD · LEVEL ${currentLevel.level}`;
+            cardPoints.textContent = `${r2(Math.abs(amount))} SAR`;
+            cardNumber.textContent = cardNum;
+            
+            // Reset classes
+            const reset = () => overlay.classList.remove('active', 'pay-up', 'pay-down', 'success');
+            reset();
+            card.className = 'transaction-card';
+            card.classList.add(`level-${currentLevel.level}`);
+            overlay.onclick = () => { cardTimers.forEach(clearTimeout); reset(); }; // tap to skip
+
+            // 1. card appears in the exact middle
+            void overlay.offsetWidth;
+            overlay.classList.add('active');
+            // distance from the middle to the very top of the screen
+            overlay.style.setProperty('--pay-up', `${16 - (overlay.clientHeight - card.offsetHeight) / 2}px`);
+
+            const at = (ms, fn) => cardTimers.push(setTimeout(fn, ms));
+            at(800, () => overlay.classList.add('pay-up'));                  // 2. up to the reader
+            at(1550, () => overlay.classList.replace('pay-up', 'pay-down')); // 3. comes down
+            at(2250, () => {                                                 // 4. check mark
+                overlay.classList.add('success');
+                if (navigator.vibrate) navigator.vibrate(30);
+            });
+            at(3600, reset);
+        }
+
+        // Load points on user data load
+        function initPointsSystem() {
+            loadUserPoints();
+            watchRedeemRequests();
         }
 
         // ===== Edit Transaction =====
@@ -18867,7 +19503,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             if (modalTitle) modalTitle.textContent = 'Add Transaction';
 
             closeModal('newTransactionModal');
-            showTransactionSuccessAnimation();
+            showCardRevealAnimation(amount);
             updateOverviewTab();
             updateActionsTab();
             updateBudgetsTab();
@@ -21150,6 +21786,8 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             }
             commandPopupData = {};
             hideCommandPopup();
+            if (redeemUnsub) { redeemUnsub(); redeemUnsub = null; }
+            document.getElementById('redeemModal').classList.remove('active');
 
             localStorage.removeItem('moneyManagerUsername');
             currentUser = null;
@@ -21527,6 +22165,7 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             renderApiKeySettingsStatus();
             populateAppearanceInputs();
             renderThemePresets();
+            updateSettingsCard();
             document.getElementById('settingsModal').classList.add('active');
         };
 

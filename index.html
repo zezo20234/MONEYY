@@ -7183,7 +7183,7 @@
                 <div id="apiKeySettingsStatus"
                     style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 12px;">⚠️ No API keys set — AI features are off</div>
 
-                <button type="button" class="modal-btn confirm" style="width:100%; margin-top:12px;" onclick="backfillPriceRatings()">🔄 Rate All Purchases</button>
+                <button type="button" class="modal-btn confirm" style="width:100%; margin-top:12px;" onclick="backfillPriceRatings()">🔄 Rate All Purchases (Dec 1, 2026+)</button>
 
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Each provider uses <strong>your own</strong> API key — nothing is bundled into this file. Saved only on this device.</small>
 
@@ -13532,8 +13532,6 @@ Use the conversation history provided to you to remember what's already been sai
                     setTimeout(backfillPurchaseTags, 1500);
                     // Check for purchases needing more info
                     setTimeout(checkPurchasesNeedingInfo, 2000);
-                    // Backfill price ratings for December 2026+ purchases
-                    setTimeout(backfillPriceRatings, 3000);
                 } else {
                     getPendingDeletes(username).forEach((key) => removePendingDelete(username, key));
                     history = [];
@@ -19783,10 +19781,17 @@ JSON: {"score": 1, "reason": "short reason"}`;
         // Check for purchases that need more info and show popup periodically
         function checkPurchasesNeedingInfo() {
             if (!currentUser || !userHasAI()) return; // Skip if no AI key
+            const cutoffDate = new Date('2026-12-01T00:00:00');
             
             const needsInfo = history.filter((item, idx) => {
                 if (item.type !== 'Purchase') return false;
                 if (String(historyKeys[idx]).startsWith('local_')) return false;
+                
+                // Check date - only December 1, 2026 onwards
+                const dateStr = item.date || item.timestamp || '';
+                const purchaseDate = new Date(dateStr);
+                if (isNaN(purchaseDate.getTime())) return false; // Invalid date
+                if (purchaseDate < cutoffDate) return false; // Too old
                 
                 return item.priceRatingNeedsInfo || (!item.priceRating || !item.priceRating.score);
             });
@@ -19843,7 +19848,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
         window.cleanupInsufficientRatings = cleanupInsufficientRatings;
 
-        // Backfill price ratings for all purchases
+        // Backfill price ratings for all purchases from December 1, 2026 onwards
         let priceRatingBackfillRunning = false;
         const priceRatingBackfillTried = new Set();
 
@@ -19855,12 +19860,20 @@ JSON: {"score": 1, "reason": "short reason"}`;
             try {
                 const todo = history.map((it, i) => ({ it, key: historyKeys[i] }))
                     .filter(({ it, key }) => {
-                        // All purchases regardless of date
+                        // Only purchases from December 1, 2026 onwards
+                        const dateStr = it.date || it.timestamp || '';
+                        const purchaseDate = new Date(dateStr);
+                        const cutoffDate = new Date('2026-12-01T00:00:00');
+                        
+                        // Only proceed if date is valid and after cutoff
+                        if (isNaN(purchaseDate.getTime())) return false;
+                        if (purchaseDate < cutoffDate) return false;
+                        
                         const hasRating = it.priceRating && it.priceRating.score;
                         const needsRating = !hasRating && key && !String(key).startsWith('local_') && !priceRatingBackfillTried.has(key);
                         return it.type === 'Purchase' && needsRating;
                     })
-                    .slice(0, 10); // Process 10 at a time
+                    .slice(0, 5); // Process 5 at a time to prevent lag
                 
                 if (todo.length > 0) {
                     showNotification(`Rating ${todo.length} purchases...`);

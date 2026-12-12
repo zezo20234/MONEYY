@@ -7488,7 +7488,7 @@
                 <input type="text" class="form-input" id="purchaseDetailsInput" placeholder="e.g., Nike shoes size 42 from Jarir">
             </div>
             <div class="modal-actions">
-                <button class="modal-btn cancel" onclick="closePurchaseDetailsModal()">Skip for Now</button>
+                <button class="modal-btn cancel" onclick="rateWithCurrentInfo()">Rate with current info</button>
                 <button class="modal-btn confirm" onclick="submitPurchaseDetails()">Update & Retry</button>
             </div>
         </div>
@@ -18234,7 +18234,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             });
         }
 
-        async function rateNewPurchasePrice(username, key, entry) {
+        async function rateNewPurchasePrice(username, key, entry, acceptInsufficient = false) {
             if (!username || !key || String(key).startsWith('local_') || !entry || entry.type !== 'Purchase') return;
             // Skip if already rated
             if (entry.priceRating && entry.priceRating.score) return;
@@ -18259,8 +18259,8 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
                 if (!Number.isFinite(score)) throw new Error('AI returned an invalid price score');
                 const reason = String(result.reason || 'Price estimate based on the item details').slice(0, 120);
                 
-                // If AI says "insufficient details" or similar, treat as needs more info
-                const needsMoreInfo = /insufficient|not enough|cannot estimate|unclear|unknown/i.test(reason);
+                // If AI says "insufficient details" and user didn't explicitly accept it, treat as needs more info
+                const needsMoreInfo = !acceptInsufficient && /insufficient|not enough|cannot estimate|unclear|unknown/i.test(reason);
                 
                 if (needsMoreInfo) {
                     throw new Error('AI indicates insufficient details');
@@ -19689,6 +19689,36 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             if (modal) modal.classList.remove('active');
             pendingRatingKey = null;
             pendingRatingEntry = null;
+        };
+
+        window.rateWithCurrentInfo = async function() {
+            if (!pendingRatingKey || !pendingRatingEntry || !currentUser) return;
+            
+            // Rate with current description as-is
+            const transactionRef = ref(database, `users/${currentUser.username}/history/${pendingRatingKey}`);
+            
+            try {
+                // Mark as pending and clear needs info flag
+                await update(transactionRef, { priceRatingPending: true, priceRatingNeedsInfo: null });
+                
+                // Update local
+                const idx = historyKeys.indexOf(pendingRatingKey);
+                if (idx >= 0 && history[idx]) {
+                    history[idx].priceRatingPending = true;
+                    history[idx].priceRatingNeedsInfo = false;
+                }
+                
+                closePurchaseDetailsModal();
+                showNotification('Rating with current info...');
+                
+                // Retry the rating with current description, accepting insufficient details
+                setTimeout(() => {
+                    rateNewPurchasePrice(currentUser.username, pendingRatingKey, pendingRatingEntry, true);
+                }, 500);
+                
+            } catch (error) {
+                showNotification('Could not rate: ' + error.message, true);
+            }
         };
 
         window.submitPurchaseDetails = async function() {

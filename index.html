@@ -19870,7 +19870,14 @@ JSON: {"score": 1, "reason": "short reason"}`;
                         if (purchaseDate < cutoffDate) return false;
                         
                         const hasRating = it.priceRating && it.priceRating.score;
-                        const needsRating = !hasRating && key && !String(key).startsWith('local_') && !priceRatingBackfillTried.has(key);
+                        const isLocal = String(key).startsWith('local_');
+                        const needsRating = !hasRating && !isLocal && !priceRatingBackfillTried.has(key);
+                        
+                        // Debug: log all purchases being considered
+                        if (it.type === 'Purchase') {
+                            console.log(`Purchase considered: notes="${it.notes || 'N/A'}" date="${dateStr}" valid=${!isNaN(purchaseDate.getTime())} afterCutoff=${purchaseDate >= cutoffDate} hasRating=${hasRating} isLocal=${isLocal} needsRating=${needsRating}`);
+                        }
+                        
                         return it.type === 'Purchase' && needsRating;
                     })
                     .slice(0, 5); // Process 5 at a time to prevent lag
@@ -21332,6 +21339,13 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 return await cmdSetMinSavings(username, min);
             }
 
+            // Rate purchases for user or all
+            const ratePurchasesMatch = cmd.match(/^rate\s+purchases\s+for\s+(\w+|all)$/i);
+            if (ratePurchasesMatch) {
+                const target = ratePurchasesMatch[1];
+                return await cmdRatePurchases(target);
+            }
+
             // Delete user
             const deleteUserMatch = cmd.match(/delete\s+user\s+(\w+)/i);
             if (deleteUserMatch) {
@@ -22031,6 +22045,67 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 return `✅ Set minimum savings to ${min} ⃁ for ${username}`;
             } catch (error) {
                 return `❌ Failed to set minimum savings: ${error.message}`;
+            }
+        }
+
+        async function cmdRatePurchases(target) {
+            try {
+                if (!userHasAI()) return '❌ No AI key available. Please set up AI in Settings first.';
+                
+                const cutoffDate = new Date('2026-12-01T00:00:00');
+                const usersToProcess = target === 'all' ? ['Zezo', 'Asser', 'Mussa'] : [target];
+                
+                const results = [];
+                
+                for (const username of usersToProcess) {
+                    const userRef = ref(database, `users/${username}/history`);
+                    const snapshot = await get(userRef);
+                    
+                    if (!snapshot.exists()) {
+                        results.push(`❌ No data found for ${username}`);
+                        continue;
+                    }
+                    
+                    const historyData = snapshot.val();
+                    const unrated = [];
+                    
+                    for (const [key, item] of Object.entries(historyData)) {
+                        if (item.type !== 'Purchase') continue;
+                        if (item.priceRating && item.priceRating.score) continue;
+                        if (String(key).startsWith('local_')) continue;
+                        
+                        const dateStr = item.date || item.timestamp || '';
+                        const purchaseDate = new Date(dateStr);
+                        if (isNaN(purchaseDate.getTime())) continue;
+                        if (purchaseDate < cutoffDate) continue;
+                        
+                        unrated.push({ key, item });
+                    }
+                    
+                    if (unrated.length === 0) {
+                        results.push(`✅ ${username}: No unrated purchases`);
+                        continue;
+                    }
+                    
+                    // Rate them
+                    let rated = 0;
+                    for (const { key, item } of unrated.slice(0, 5)) { // Rate 5 at a time
+                        try {
+                            await update(ref(database, `users/${username}/history/${key}`), { priceRatingPending: true, priceRatingNeedsInfo: null });
+                            await rateNewPurchasePrice(username, key, item, 0);
+                            rated++;
+                            await new Promise(r => setTimeout(r, 1000)); // Delay between requests
+                        } catch (e) {
+                            console.log(`Failed to rate ${key}:`, e.message);
+                        }
+                    }
+                    
+                    results.push(`✅ ${username}: Rated ${rated}/${unrated.length} purchases`);
+                }
+                
+                return results.join('\n');
+            } catch (error) {
+                return `❌ Failed to rate purchases: ${error.message}`;
             }
         }
 

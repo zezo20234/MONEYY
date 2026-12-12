@@ -7078,7 +7078,7 @@
                         <div class="card-mark">MONEY</div>
                         <div class="card-chip"><svg viewBox="0 0 44 34" aria-hidden="true"><defs><linearGradient id="cardAg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#d9b24c"/><stop offset=".7" stop-color="#f3dc8c"/><stop offset="1" stop-color="#9c7a26"/></linearGradient></defs><rect x=".5" y=".5" width="43" height="33" rx="6" fill="url(#cardAg)" stroke="#7a5d17"/><path d="M15 1v9l4 4v8l-4 4v7M29 1v9l-4 4v8l4 4v7M1 11h14M1 23h14M29 11h14M29 23h14M19 14h6M19 22h6" fill="none" stroke="#7a5d17" stroke-width="1"/></svg></div>
                         <div class="card-wave"><svg viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 10q3 4 0 8M9 7q5 7 0 14M14 4q7 10 0 20M19 1q9 13 0 26"/></svg></div>
-                        <div class="card-number" id="settingsCardNumber">•••• •••• •••• 4521</div>
+                        <div class="card-number" id="settingsCardNumber">•••• •••• •••• 0000</div>
                         <div class="card-holder"><span class="card-label">HOLDER</span><span class="card-name" id="settingsCardName">User</span></div>
                         <div class="card-valid"><span class="card-label">VALID THRU</span><span class="card-expiry">12/28</span></div>
                         <div class="card-footer"><span class="card-tier" id="settingsCardTier">Starter</span><span class="card-level" id="settingsCardLevel">SAVINGS CARD · LEVEL 1</span></div>
@@ -7436,11 +7436,11 @@
                         <div class="card-mark">MONEY</div>
                         <div class="card-chip"><svg viewBox="0 0 44 34" aria-hidden="true"><defs><linearGradient id="cardBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#d9b24c"/><stop offset=".7" stop-color="#f3dc8c"/><stop offset="1" stop-color="#9c7a26"/></linearGradient></defs><rect x=".5" y=".5" width="43" height="33" rx="6" fill="url(#cardBg)" stroke="#7a5d17"/><path d="M15 1v9l4 4v8l-4 4v7M29 1v9l-4 4v8l4 4v7M1 11h14M1 23h14M29 11h14M29 23h14M19 14h6M19 22h6" fill="none" stroke="#7a5d17" stroke-width="1"/></svg></div>
                         <div class="card-wave"><svg viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 10q3 4 0 8M9 7q5 7 0 14M14 4q7 10 0 20M19 1q9 13 0 26"/></svg></div>
-                        <div class="card-number" id="cardNumber">•••• •••• •••• 4521</div>
+                        <div class="card-number" id="cardNumber">•••• •••• •••• 0000</div>
                         <div class="card-holder"><span class="card-label">HOLDER</span><span class="card-name" id="cardHolderName">Zezo</span></div>
                         <div class="card-valid"><span class="card-label">VALID THRU</span><span class="card-expiry">12/28</span></div>
                         <div class="card-footer"><span class="card-tier" id="cardTier">Starter</span><span class="card-level" id="cardLevel">SAVINGS CARD · LEVEL 1</span></div>
-                        <span class="card-points" id="cardPointsEarned">+150 PTS</span>
+                        <span class="card-points" id="cardPointsEarned">0 SAR</span>
             </div>
         </div>
         <div class="card-reader">
@@ -19153,7 +19153,10 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             const nextLevel = nextLevelIndex < CARD_LEVELS.length - 1 ? CARD_LEVELS[nextLevelIndex + 1] : null;
             const savingsNeeded = nextLevel ? Math.max(0, nextLevel.savings - currentSavings) : 0;
 
-            const cardNum = `•••• •••• •••• ${4521 + (currentLevel.level * 123)}`;
+            // Use savings balance for last 4 digits, padded with zeros
+            const savingsBalance = Math.floor(currentSavings);
+            const cardNumDisplay = String(savingsBalance).padStart(4, '0').slice(-4);
+            const cardNum = `•••• •••• •••• ${cardNumDisplay}`;
 
             // Update card - keep settings-card class
             card.className = 'transaction-card settings-card';
@@ -19366,14 +19369,17 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             // Get current card level based on savings
             const currentLevel = getCardLevel(balances.savings || 0);
 
-            const cardNum = `•••• •••• •••• ${4521 + (currentLevel.level * 123)}`;
+            // Use savings balance for last 4 digits, padded with zeros
+            const savingsBalance = Math.floor(balances.savings || 0);
+            const cardNum = String(savingsBalance).padStart(4, '0').slice(-4);
+            const cardNumberDisplay = `•••• •••• •••• ${cardNum}`;
 
             // Update card content
             cardHolder.textContent = currentUser?.username || 'User';
             document.getElementById('cardTier').textContent = currentLevel.name;
             cardLevel.textContent = `SAVINGS CARD · LEVEL ${currentLevel.level}`;
             cardPoints.textContent = `${r2(Math.abs(amount))} SAR`;
-            cardNumber.textContent = cardNum;
+            cardNumber.textContent = cardNumberDisplay;
             
             // Reset classes
             const reset = () => overlay.classList.remove('active', 'pay-up', 'pay-down', 'success');
@@ -19423,8 +19429,11 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
         // ===== Shake Gesture for Card Flex =====
         let shakeEnabled = false;
         let lastShakeTime = 0;
-        const SHAKE_THRESHOLD = 10; // Lowered threshold for easier detection
+        const SHAKE_THRESHOLD = 15; // Threshold for shake detection
         const SHAKE_COOLDOWN = 2000; // 2 seconds between shakes
+        const SHAKE_SAMPLES = []; // Store recent acceleration samples
+        const SHAKE_WINDOW = 500; // Look at 500ms window
+        const MIN_SHAKE_COUNT = 5; // Need at least 5 shakes in window
 
         // Check if shake is enabled (using localStorage to avoid Firebase permission issues)
         function loadShakePermission() {
@@ -19483,46 +19492,42 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
 
         // Handle shake event
         function handleShake(event) {
-            console.log('Shake detected, shakeEnabled:', shakeEnabled);
-            
-            if (!shakeEnabled) {
-                // If shake detected but not enabled, show permission modal (if not declined recently)
-                const now = Date.now();
-                if (now - lastShakeTime > SHAKE_COOLDOWN) {
-                    lastShakeTime = now;
-                    // Use localStorage for declined timestamp (avoids Firebase permission issues)
-                    const declinedAt = localStorage.getItem('shakeDeclined');
-                    if (!declinedAt || now - parseInt(declinedAt) > 86400000) { // 24 hours
-                        showShakePermissionModal();
-                    }
-                }
-                return;
-            }
-            
             // Try acceleration (without gravity) first, fall back to accelerationIncludingGravity
             const acceleration = event.acceleration || event.accelerationIncludingGravity;
-            if (!acceleration) {
-                console.log('No acceleration data');
-                return;
-            }
+            if (!acceleration) return;
             
             const now = Date.now();
-            if (now - lastShakeTime < SHAKE_COOLDOWN) {
-                console.log('Still in cooldown');
-                return;
-            }
-            
             const x = acceleration.x || 0;
             const y = acceleration.y || 0;
             const z = acceleration.z || 0;
             
             const force = Math.sqrt(x * x + y * y + z * z);
-            console.log('Shake force:', force, 'threshold:', SHAKE_THRESHOLD);
             
-            if (force > SHAKE_THRESHOLD) {
+            // Add sample to window
+            SHAKE_SAMPLES.push({ time: now, force });
+            
+            // Remove old samples outside the window
+            while (SHAKE_SAMPLES.length > 0 && SHAKE_SAMPLES[0].time < now - SHAKE_WINDOW) {
+                SHAKE_SAMPLES.shift();
+            }
+            
+            // Count how many samples exceed threshold
+            const highForceCount = SHAKE_SAMPLES.filter(s => s.force > SHAKE_THRESHOLD).length;
+            
+            // Check if we have enough shake events to trigger
+            if (highForceCount >= MIN_SHAKE_COUNT && now - lastShakeTime > SHAKE_COOLDOWN) {
                 lastShakeTime = now;
-                console.log('Shake threshold reached!');
-                window.showCardFlex();
+                SHAKE_SAMPLES.length = 0; // Clear samples
+                
+                if (!shakeEnabled) {
+                    // If shake detected but not enabled, show permission modal (if not declined recently)
+                    const declinedAt = localStorage.getItem('shakeDeclined');
+                    if (!declinedAt || now - parseInt(declinedAt) > 86400000) { // 24 hours
+                        showShakePermissionModal();
+                    }
+                } else {
+                    window.showCardFlex();
+                }
             }
         }
 
@@ -19581,8 +19586,10 @@ Return only valid JSON: {"score": 1, "reason": "short explanation, max 90 charac
             document.getElementById('cardHolderName').textContent = currentUser.username;
             document.getElementById('cardTier').textContent = levelObj.name;
             document.getElementById('cardLevel').textContent = `SAVINGS CARD · LEVEL ${levelObj.level}`;
-            // Generate a random card number for this level
-            const cardNum = '4521';
+            
+            // Use savings balance for last 4 digits, padded with zeros
+            const savingsBalance = Math.floor(balances.savings || 0);
+            const cardNum = String(savingsBalance).padStart(4, '0').slice(-4);
             document.getElementById('cardNumber').textContent = `•••• •••• •••• ${cardNum}`;
         }
 

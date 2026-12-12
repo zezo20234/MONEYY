@@ -7238,6 +7238,17 @@
                         onclick="disconnectDiscordFromSettings()">Disconnect</button>
                 </div>
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Ask Zezo for the webhook URL.</small>
+                
+                <!-- Hangout Limit Setting -->
+                <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);">
+                    <label class="form-label" style="font-size: 14px;">💸 Hangout Limit</label>
+                    <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">When Hangout balance exceeds this limit, the excess is automatically transferred to Savings.</small>
+                    <input type="number" class="form-input" id="hangoutLimitInput" placeholder="Enter limit amount" min="0" step="any" inputmode="decimal" style="margin-bottom: 10px;">
+                    <button type="button" class="modal-btn confirm" id="hangoutLimitSaveBtn"
+                        style="width:100%; padding:12px; font-size:14px;"
+                        onclick="saveHangoutLimitFromSettings()">Save Limit</button>
+                    <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Current limit: <span id="hangoutLimitDisplay">Not set</span></small>
+                </div>
             </div>
 
             <!-- Updates section — always at the very bottom of Settings -->
@@ -8612,7 +8623,41 @@
                 const b = document.getElementById(id);
                 if (b) b.style.display = connected ? '' : 'none';
             });
+            
+            // Load hangout limit
+            const limitInput = document.getElementById('hangoutLimitInput');
+            const limitDisplay = document.getElementById('hangoutLimitDisplay');
+            if (limitInput && userPreferences) {
+                limitInput.value = userPreferences.hangoutLimit || '';
+            }
+            if (limitDisplay && userPreferences) {
+                limitDisplay.textContent = userPreferences.hangoutLimit ? `${userPreferences.hangoutLimit} ⃁` : 'Not set';
+            }
         }
+        
+        window.saveHangoutLimitFromSettings = function() {
+            const input = document.getElementById('hangoutLimitInput');
+            const display = document.getElementById('hangoutLimitDisplay');
+            if (!input || !currentUser) return;
+            
+            const value = parseFloat(input.value);
+            if (isNaN(value) || value < 0) {
+                showNotification('Please enter a valid limit amount', true);
+                return;
+            }
+            
+            userPreferences.hangoutLimit = value;
+            const prefsRef = ref(database, `users/${currentUser.username}/preferences`);
+            set(prefsRef, userPreferences)
+                .then(() => {
+                    if (display) display.textContent = `${value} ⃁`;
+                    showNotification(`Hangout limit set to ${value} ⃁`);
+                    checkHangoutLimit(); // Check if current balance exceeds new limit
+                })
+                .catch((e) => {
+                    showNotification('Could not save limit: ' + e.message, true);
+                });
+        };
         window.connectDiscordFromSettings = async function () {
             const input = document.getElementById('discordWebhookInput');
             const btn = document.getElementById('discordSaveBtn');
@@ -12792,7 +12837,7 @@ Use the conversation history provided to you to remember what's already been sai
         // Data structure
         let currentUser = null;
         let userPreferences = {
-            hangoutLimit: 140,
+            hangoutLimit: 35,
             enablePlaystation: false,
             useFixedAmounts: false,
             hangoutPercent: 50,
@@ -13413,6 +13458,11 @@ Use the conversation history provided to you to remember what's already been sai
                         // Update minimum savings to 25
                         if (userPreferences.minimumSavings === 50) {
                             userPreferences.minimumSavings = 25;
+                            set(prefsRef, userPreferences);
+                        }
+                        // Ensure hangout limit is set
+                        if (!userPreferences.hangoutLimit) {
+                            userPreferences.hangoutLimit = 35;
                             set(prefsRef, userPreferences);
                         }
                     }
@@ -18911,6 +18961,10 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 saveBalances();
                 addToHistory('Auto Transfer', excess, 'hangout', `Moved ${excess} ⃁ from Hangout to Savings (limit exceeded)`);
                 showNotification(`Moved ${excess} ⃁ to Savings (Hangout limit exceeded)`);
+                // Send Discord notification
+                if (window.sendDiscordMessage) {
+                    window.sendDiscordMessage(`💸 **Auto Transfer**\n\nUser: ${currentUser.username}\nMoved: ${excess}\nFrom: Hangout\nTo: Savings\nReason: Hangout limit exceeded`).catch(() => {});
+                }
             }
         }
 
@@ -22834,7 +22888,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             document.querySelectorAll('#settingsModal .settings-disclosure').forEach(el => { el.open = false; });
             renderUpdatesSettingsUI();
             renderPinSettingsStatus();
-            renderDiscordSettingsStatus();
+            renderDiscordSettingsStatus(); // This now loads hangout limit too
             renderApiKeySettingsStatus();
             populateAppearanceInputs();
             renderThemePresets();
@@ -23722,6 +23776,11 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 ...(autoMoved > 0 ? { autoTransferred: autoMoved } : {})
             });
             if (goalDep) recordGoalDeposit(goalDep, allowanceBatchId);
+
+            // Send Discord notification for auto transfer
+            if (autoMoved > 0 && window.sendDiscordMessage) {
+                window.sendDiscordMessage(`💸 **Auto Transfer**\n\nUser: ${currentUser.username}\nMoved: ${autoMoved}\nFrom: Hangout\nTo: Savings\nReason: Hangout limit ${limit} reached`).catch(() => {});
+            }
 
             // Update allowance schedule for Asser
             if (currentUser.username.toLowerCase() === 'asser' && userPreferences.allowanceSchedule) {

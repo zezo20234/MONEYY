@@ -20928,7 +20928,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             const month = now.getMonth();
             const lastDayOfMonth = new Date(year, month + 1, 0);
             const daysRemaining = lastDayOfMonth.getDate() - now.getDate();
-            const weeksRemaining = Math.max(1, Math.ceil(daysRemaining / 7));
+            const weeksRemaining = Math.max(1, Math.floor(daysRemaining / 7));
             return weeksRemaining;
         }
 

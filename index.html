@@ -7183,8 +7183,6 @@
                 <div id="apiKeySettingsStatus"
                     style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 12px;">⚠️ No API keys set — AI features are off</div>
 
-                <button type="button" class="modal-btn confirm" style="width:100%; margin-top:12px;" onclick="backfillPriceRatings()">🔄 Rate All Purchases (Dec 1, 2026+)</button>
-
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Each provider uses <strong>your own</strong> API key — nothing is bundled into this file. Saved only on this device.</small>
 
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">When you ask, AI can suggest an action. It always waits for your approval before doing it.</small>
@@ -7465,6 +7463,26 @@
             <div class="card-success-text">Done</div>
         </div>
     </div>
+
+    <!-- AI Rating Loading Overlay -->
+    <div class="card-reveal-overlay" id="aiRatingLoadingOverlay" style="z-index: 100001;">
+        <div style="text-align: center; color: #fff;">
+            <div style="font-size: 60px; margin-bottom: 20px;">🤖</div>
+            <div style="font-size: 18px; font-weight: 600; margin-bottom: 8px;">AI is rating your purchase...</div>
+            <div style="font-size: 14px; opacity: 0.7;">Analyzing price value</div>
+            <div style="margin-top: 30px;">
+                <svg width="50" height="50" viewBox="0 0 50 50" style="animation: spin 1s linear infinite;">
+                    <circle cx="25" cy="25" r="20" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="4"/>
+                    <circle cx="25" cy="25" r="20" fill="none" stroke="#0a84ff" stroke-width="4" stroke-dasharray="31.4 31.4" stroke-linecap="round"/>
+                </svg>
+            </div>
+        </div>
+    </div>
+    <style>
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
 
     <!-- Shake Permission Modal -->
     <div class="modal" id="shakePermissionModal" style="z-index: 4000;">
@@ -12140,6 +12158,7 @@ Rules:
             const actionsInstructions = isAIActionsEnabled() ? [
                 'ACTIONS YOU CAN PROPOSE:',
                 'You cannot change anything yourself — the app always shows the user a permission card first, listing every task you\'re proposing, and nothing happens unless they tap Approve. From that card the user can also edit any task\'s details or remove individual tasks before approving. Only propose actions when the user\'s LATEST message explicitly asks you to make a change (log a purchase, add money, transfer money, change a setting, manage a goal, etc.). Never propose one for questions, chit-chat, or general advice.',
+                'IMPORTANT: Be smart about details. If the user provides enough info to complete the action (e.g., "spent 15 on lunch" - that\'s enough to log a purchase), DO NOT ask for more details. Only ask clarification questions when something is genuinely missing or ambiguous.',
                 'To propose one or more actions, after your normal reply, end your message with a fenced block in exactly this format, with nothing after it — always use the "actions" array, even for a single action:',
                 '```zezo-action',
                 '{"actions": [',
@@ -13583,6 +13602,8 @@ Use the conversation history provided to you to remember what's already been sai
                     setTimeout(backfillPurchaseTags, 1500);
                     // Check for purchases needing more info
                     setTimeout(checkPurchasesNeedingInfo, 2000);
+                    // Clean up stuck ratings
+                    setTimeout(cleanupStuckRatings, 3000);
                 } else {
                     getPendingDeletes(username).forEach((key) => removePendingDelete(username, key));
                     history = [];
@@ -13946,6 +13967,8 @@ Use the conversation history provided to you to remember what's already been sai
                 addToHistory('Purchase', -cost, bucket, note, null, { ...(tag ? { tag } : {}), ...when }, true);
                 delete smsDraft[id];
                 showNotification(`Logged ${cost} ⃁ from ${bucket}`);
+                // Show card animation for SMS expense
+                showCardRevealAnimation(cost);
             } catch (e) {
                 console.error(e);
                 showNotification('Could not save it — check your connection and try again', true);
@@ -18283,7 +18306,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
             // Skip if already rated
             if (entry.priceRating && entry.priceRating.score) return;
             if (!entry.priceRatingPending && !entry.priceRatingNeedsInfo) return;
-            
+
             // Check if AI is available
             if (!userHasAI()) {
                 console.log('No AI key available, skipping rating');
@@ -18299,7 +18322,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
                 }
                 return;
             }
-            
+
             const transactionRef = ref(database, `users/${username}/history/${key}`);
             const prompt = `You MUST rate this purchase. Give a score from 1-5.
 
@@ -18310,15 +18333,36 @@ Price: ${Math.abs(Number(entry.amount) || 0)} SAR
 ALWAYS give a score. No excuses.
 
 JSON: {"score": 1, "reason": "short reason"}`;
+
+            // Show loading overlay
+            const loadingOverlay = document.getElementById('aiRatingLoadingOverlay');
+            if (loadingOverlay) loadingOverlay.classList.add('active');
+
+            // Add timeout to clear stuck ratings after 30 seconds
+            const timeoutId = setTimeout(() => {
+                console.log('Rating timeout - clearing pending status');
+                if (loadingOverlay) loadingOverlay.classList.remove('active');
+                update(transactionRef, { priceRatingPending: false, priceRatingUnavailable: true }).catch(() => {});
+                const idx = historyKeys.indexOf(key);
+                if (idx >= 0 && history[idx]) {
+                    history[idx].priceRatingPending = false;
+                    history[idx].priceRatingUnavailable = true;
+                    updateTransactionsList();
+                    if (window.updateActionsTab) window.updateActionsTab();
+                    cacheUserDataLocally(username);
+                }
+            }, 30000);
+
             try {
                 const response = await callActiveAIText(prompt);
+                clearTimeout(timeoutId);
                 const json = String(response || '').match(/\{[\s\S]*?\}/);
                 if (!json) throw new Error('AI returned no price score');
                 const result = JSON.parse(json[0]);
                 const score = Math.max(1, Math.min(5, Math.round(Number(result.score))));
                 if (!Number.isFinite(score)) throw new Error('AI returned an invalid price score');
                 const reason = String(result.reason || 'Price estimate').slice(0, 120);
-                
+
                 const priceRating = {
                     score,
                     reason,
@@ -18336,9 +18380,15 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     if (window.updateActionsTab) window.updateActionsTab();
                     cacheUserDataLocally(username);
                 }
+
+                // Hide loading overlay and show card animation
+                if (loadingOverlay) loadingOverlay.classList.remove('active');
+                showCardRevealAnimation(Math.abs(Number(entry.amount) || 0));
             } catch (error) {
+                clearTimeout(timeoutId);
+                if (loadingOverlay) loadingOverlay.classList.remove('active');
                 console.warn('Rating attempt failed:', error.message);
-                
+
                 // If retrying (user clicked "Rate with current info"), keep trying up to 5 times
                 if (retryCount < 5) {
                     console.log(`Retrying rating... (${retryCount + 1}/5)`);
@@ -18347,7 +18397,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     }, 2000);
                     return;
                 }
-                
+
                 // After 5 retries, give up and mark as needs info
                 const existing = await get(transactionRef).catch(() => null);
                 if (!existing || !existing.exists()) return;
@@ -18362,6 +18412,38 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     cacheUserDataLocally(username);
                 }
                 showPurchaseDetailsPopup(key, entry);
+            }
+        }
+
+        // Clean up stuck ratings on app load (ratings pending for more than 30 seconds)
+        async function cleanupStuckRatings() {
+            if (!currentUser || !history) return;
+            const username = currentUser.username;
+            const now = Date.now();
+            const staleThreshold = 30 * 1000; // 30 seconds
+
+            const staleRatings = history.map((it, i) => ({ it, key: historyKeys[i] }))
+                .filter(({ it, key }) => {
+                    if (!it.priceRatingPending) return false;
+                    if (String(key).startsWith('local_')) return false;
+                    const entryDate = new Date(it.date || it.timestamp || now);
+                    const age = now - entryDate.getTime();
+                    return age > staleThreshold;
+                });
+
+            if (staleRatings.length > 0) {
+                console.log(`Cleaning up ${staleRatings.length} stuck ratings`);
+                for (const { it, key } of staleRatings) {
+                    await update(ref(database, `users/${username}/history/${key}`), { priceRatingPending: false, priceRatingUnavailable: true }).catch(() => {});
+                    const idx = historyKeys.indexOf(key);
+                    if (idx >= 0 && history[idx]) {
+                        history[idx].priceRatingPending = false;
+                        history[idx].priceRatingUnavailable = true;
+                    }
+                }
+                updateTransactionsList();
+                if (window.updateActionsTab) window.updateActionsTab();
+                cacheUserDataLocally(username);
             }
         }
 
@@ -18388,7 +18470,12 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 emoji: emoji || fallbackEmoji(type, category),
                 date: (customDate && !Number.isNaN(new Date(customDate).getTime())) ? new Date(customDate).toISOString() : new Date().toISOString(),
                 ...(extra || {}),
-                ...(type === 'Purchase' && userHasAI() && userPreferences?.aiPriceRatingsEnabled !== false ? { priceRatingPending: true } : {})
+                ...(type === 'Purchase' && userHasAI() && userPreferences?.aiPriceRatingsEnabled !== false ? (() => {
+                    const entryDate = new Date((customDate && !Number.isNaN(new Date(customDate).getTime())) ? new Date(customDate).toISOString() : new Date().toISOString());
+                    const now = new Date();
+                    const isCurrentMonth = entryDate.getMonth() === now.getMonth() && entryDate.getFullYear() === now.getFullYear();
+                    return isCurrentMonth ? { priceRatingPending: true } : {};
+                })() : {})
             };
 
             // Show it right away.
@@ -19946,28 +20033,31 @@ JSON: {"score": 1, "reason": "short reason"}`;
             if (!currentUser || priceRatingBackfillRunning || !userHasAI()) return; // Skip if no AI key
             priceRatingBackfillRunning = true;
             const username = currentUser.username;
-            
+
             try {
+                const now = new Date();
+                const currentMonth = now.getMonth();
+                const currentYear = now.getFullYear();
+
                 const todo = history.map((it, i) => ({ it, key: historyKeys[i] }))
                     .filter(({ it, key }) => {
-                        // Only purchases from December 1, 2026 onwards
+                        // Only purchases from current month
                         const dateStr = it.date || it.timestamp || '';
                         const purchaseDate = new Date(dateStr);
-                        const cutoffDate = new Date('2026-12-01T00:00:00');
-                        
-                        // Only proceed if date is valid and after cutoff
+
+                        // Only proceed if date is valid and in current month
                         if (isNaN(purchaseDate.getTime())) return false;
-                        if (purchaseDate < cutoffDate) return false;
-                        
+                        if (purchaseDate.getMonth() !== currentMonth || purchaseDate.getFullYear() !== currentYear) return false;
+
                         const hasRating = it.priceRating && it.priceRating.score;
                         const isLocal = String(key).startsWith('local_');
                         const needsRating = !hasRating && !isLocal && !priceRatingBackfillTried.has(key);
-                        
+
                         // Debug: log all purchases being considered
                         if (it.type === 'Purchase') {
-                            console.log(`Purchase considered: notes="${it.notes || 'N/A'}" date="${dateStr}" valid=${!isNaN(purchaseDate.getTime())} afterCutoff=${purchaseDate >= cutoffDate} hasRating=${hasRating} isLocal=${isLocal} needsRating=${needsRating}`);
+                            console.log(`Purchase considered: notes="${it.notes || 'N/A'}" date="${dateStr}" valid=${!isNaN(purchaseDate.getTime())} currentMonth=${purchaseDate.getMonth() === currentMonth && purchaseDate.getFullYear() === currentYear} hasRating=${hasRating} isLocal=${isLocal} needsRating=${needsRating}`);
                         }
-                        
+
                         return it.type === 'Purchase' && needsRating;
                     })
                     .slice(0, 5); // Process 5 at a time to prevent lag
@@ -20015,6 +20105,8 @@ JSON: {"score": 1, "reason": "short reason"}`;
             // Load permission after user data loads
             setTimeout(() => {
                 loadShakePermission();
+                // Remove existing listener if any to prevent duplicates
+                window.removeEventListener('devicemotion', handleShake);
                 // Always listen for shakes (to detect first shake for permission even when disabled)
                 window.addEventListener('devicemotion', handleShake);
                 updateShakeButton();

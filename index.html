@@ -18338,18 +18338,26 @@ JSON: {"score": 1, "reason": "short reason"}`;
             const loadingOverlay = document.getElementById('aiRatingLoadingOverlay');
             if (loadingOverlay) loadingOverlay.classList.add('active');
 
-            // Add timeout to clear stuck ratings after 30 seconds
+            // Add timeout to retry on timeout (don't give up)
             const timeoutId = setTimeout(() => {
-                console.log('Rating timeout - clearing pending status');
+                console.log('Rating timeout - retrying...');
                 if (loadingOverlay) loadingOverlay.classList.remove('active');
-                update(transactionRef, { priceRatingPending: false, priceRatingUnavailable: true }).catch(() => {});
-                const idx = historyKeys.indexOf(key);
-                if (idx >= 0 && history[idx]) {
-                    history[idx].priceRatingPending = false;
-                    history[idx].priceRatingUnavailable = true;
-                    updateTransactionsList();
-                    if (window.updateActionsTab) window.updateActionsTab();
-                    cacheUserDataLocally(username);
+                // Retry instead of giving up
+                if (retryCount < 10) {
+                    setTimeout(() => {
+                        rateNewPurchasePrice(username, key, entry, retryCount + 1);
+                    }, 2000);
+                } else {
+                    // After 10 retries, give up
+                    update(transactionRef, { priceRatingPending: false, priceRatingUnavailable: true }).catch(() => {});
+                    const idx = historyKeys.indexOf(key);
+                    if (idx >= 0 && history[idx]) {
+                        history[idx].priceRatingPending = false;
+                        history[idx].priceRatingUnavailable = true;
+                        updateTransactionsList();
+                        if (window.updateActionsTab) window.updateActionsTab();
+                        cacheUserDataLocally(username);
+                    }
                 }
             }, 30000);
 
@@ -18415,12 +18423,12 @@ JSON: {"score": 1, "reason": "short reason"}`;
             }
         }
 
-        // Clean up stuck ratings on app load (ratings pending for more than 30 seconds)
+        // Clean up stuck ratings on app load (ratings pending for more than 10 minutes)
         async function cleanupStuckRatings() {
             if (!currentUser || !history) return;
             const username = currentUser.username;
             const now = Date.now();
-            const staleThreshold = 30 * 1000; // 30 seconds
+            const staleThreshold = 10 * 60 * 1000; // 10 minutes (give retries plenty of time)
 
             const staleRatings = history.map((it, i) => ({ it, key: historyKeys[i] }))
                 .filter(({ it, key }) => {

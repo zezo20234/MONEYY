@@ -19542,7 +19542,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                         notes: `Redeemed ${r.points} points`, emoji: '💳', date: new Date().toISOString()
                     };
                     // Signal to user that redemption was approved for card animation
-                    changes[`users/${r.username}/redeemApproved`] = { sar, bucket, timestamp: Date.now() };
+                    changes[`users/${r.username}/redeemApproved`] = { sar: r.sar, bucket, timestamp: Date.now() };
                 } else {
                     changes[`users/${r.username}/rewardPoints`] = increment(r.points);
                 }

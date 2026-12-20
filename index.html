@@ -10061,7 +10061,8 @@
         }
 
         function showCommandPopup(id, popup) {
-            currentCommandPopup = { id, popup, availableAt: Date.now() + 5000 };
+            const delayMs = (popup.delaySeconds || 5) * 1000;
+            currentCommandPopup = { id, popup, availableAt: Date.now() + delayMs };
             if (currentUser && !popup.shownAt) {
                 popup.shownAt = Date.now();
                 update(ref(database, `users/${currentUser.username}/commandPopups/${id}`), { shownAt: popup.shownAt })
@@ -10111,7 +10112,8 @@
                 const button = document.getElementById(id);
                 if (button && button.style.display !== 'none') button.disabled = locked;
             });
-            document.getElementById('commandPopupDismiss').textContent = locked ? `Dismiss (${remaining}s)` : 'Dismiss';
+            const customLabel = currentCommandPopup.popup.buttonText || 'Dismiss';
+            document.getElementById('commandPopupDismiss').textContent = locked ? `${customLabel} (${remaining}s)` : customLabel;
             document.getElementById('commandPopupCountdown').textContent = locked
                 ? `You can dismiss or answer in ${remaining} second${remaining === 1 ? '' : 's'}.`
                 : 'You can answer or dismiss this message now.';
@@ -18470,8 +18472,9 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 rewardInfo = rewardCalcPurchasePoints(Math.abs(Number(amount)) || 0, notes);
                 if (rewardInfo.pts > 0) {
                     extra = { ...(extra || {}), pts: rewardInfo.pts };
-                    // Send Discord notification when user earns points
-                    window.sendDiscordMessage(`⭐ **Points Earned!**\n**${username}** earned **${rewardInfo.pts} point${rewardInfo.pts > 1 ? 's' : ''}** for purchase: ${notes || 'Purchase'} (${Math.abs(amount)} ⃁)`).catch(() => {});
+                    // Send Discord notification for points earned
+                    const pointsMsg = `⭐ **${username}** earned **${rewardInfo.pts} point${rewardInfo.pts > 1 ? 's' : ''}** for purchase: ${notes || 'Purchase'} (${Math.abs(amount)} ⃁)`;
+                    window.sendDiscordMessage(pointsMsg).catch(() => {});
                 }
             }
             const newEntry = {
@@ -18509,6 +18512,13 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 if (fx) rewardSpawnFx(fx);
                 if (rewardInfo && rewardInfo.pts > 0) setTimeout(() => showNotification(`⭐ +${rewardInfo.pts} point earned`), 1400);
             }
+
+            // Send Discord notification for all transactions
+            const amountStr = amount > 0 ? `+${amount}` : `${amount}`;
+            const emojiStr = emoji || '💰';
+            const typeEmoji = type === 'Purchase' ? '🛒' : type === 'Add Money' ? '💵' : '🔄';
+            const discordMsg = `${typeEmoji} **${username}** ${type === 'Purchase' ? 'spent' : type === 'Add Money' ? 'received' : 'updated'} **${Math.abs(amount)} ⃁**${notes ? ` - ${notes}` : ''}`;
+            window.sendDiscordMessage(discordMsg).catch(() => {});
 
             // Durably queue it, then try to sync immediately (no-ops instantly
             // if we're offline — it'll get picked up by flushPendingWrites()
@@ -21386,7 +21396,15 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
             const popupCreateMatch = cmd.match(/^popup\s+(normal|yes-no|short-answer)\s+(all-except-zezo|all|\w+)\s+([\s\S]+)$/i);
             if (popupCreateMatch) {
-                return await cmdCreatePopup(popupCreateMatch[1].toLowerCase(), popupCreateMatch[2], popupCreateMatch[3]);
+                const message = popupCreateMatch[3];
+                const delayMatch = message.match(/(?:^|\s)delay:(\d+)s?(?=\s|$)/i);
+                const buttonMatch = message.match(/(?:^|\s)button:"([^"]+)"(?=\s|$)/i);
+                const cleanMessage = message.replace(/(?:^|\s)delay:\d+s?(?=\s|$)/i, '').replace(/(?:^|\s)button:"[^"]+"(?=\s|$)/i, '').trim();
+                const options = {
+                    delaySeconds: delayMatch ? parseInt(delayMatch[1]) : 5,
+                    buttonText: buttonMatch ? buttonMatch[1] : 'Dismiss'
+                };
+                return await cmdCreatePopup(popupCreateMatch[1].toLowerCase(), popupCreateMatch[2], cleanMessage, options);
             }
             const rateUsMatch = cmd.match(/^launch rate us (all-except-zezo|all|\w+)$/i);
             if (rateUsMatch) return await cmdLaunchRateUs(rateUsMatch[1]);
@@ -21395,6 +21413,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             if (popupResponsesMatch) return await cmdGetPopupResponses(popupResponsesMatch[1]);
             const popupCloseMatch = cmd.match(/^popup\s+close\s+([\w-]+)$/i);
             if (popupCloseMatch) return await cmdClosePopup(popupCloseMatch[1]);
+            if (/^popup\s+delete\s+last$/i.test(cmd)) return await cmdDeleteLastPopup();
 
             const inspectUserMatch = cmd.match(/^inspect\s+user\s+(\w+)$/i);
             if (inspectUserMatch) return await cmdInspectUser(inspectUserMatch[1]);
@@ -21714,12 +21733,14 @@ JSON: {"score": 1, "reason": "short reason"}`;
             }
         }
 
-        async function cmdCreatePopup(type, target, message) {
+        async function cmdCreatePopup(type, target, message, options = {}) {
             try {
                 const cleanMessage = String(message || '').trim();
                 if (!cleanMessage || cleanMessage.length > 1000) return '❌ Popup text must be between 1 and 1000 characters';
                 const cleanTarget = String(target || '').trim();
                 const audience = cleanTarget.toLowerCase();
+                const delaySeconds = Math.max(0, Math.min(60, parseInt(options.delaySeconds) || 5));
+                const buttonText = String(options.buttonText || 'Dismiss').trim().slice(0, 50);
                 let recipients = [];
                 if (['all', 'all-except-zezo'].includes(audience)) {
                     const base = String(database.app.options.databaseURL).replace(/\/$/, '');
@@ -21744,9 +21765,11 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     status: 'active',
                     createdAt,
                     createdBy: currentUser ? currentUser.username : 'Command Center',
-                    recipients
+                    recipients,
+                    delaySeconds,
+                    buttonText
                 };
-                const mailboxPopup = { type, message: cleanMessage, status: 'active', createdAt };
+                const mailboxPopup = { type, message: cleanMessage, status: 'active', createdAt, delaySeconds, buttonText };
                 const writes = { [`commandPopups/active/${popupRef.key}`]: popup };
                 recipients.forEach((username) => {
                     writes[`users/${username}/commandPopups/${popupRef.key}`] = mailboxPopup;
@@ -21754,7 +21777,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 await update(ref(database), writes);
                 const audienceLabel = popup.target === 'all' ? 'all users'
                     : popup.target === 'all-except-zezo' ? 'all users except Zezo' : popup.target;
-                return `✅ Popup created (${popupRef.key}) for ${audienceLabel}. Type: ${type}. Use /popup responses ${popupRef.key} to view replies or /popup close ${popupRef.key} to close it.`;
+                return `✅ Popup created (${popupRef.key}) for ${audienceLabel}. Type: ${type}. Delay: ${delaySeconds}s. Button: "${buttonText}". Use /popup responses ${popupRef.key} to view replies or /popup close ${popupRef.key} to close it.`;
             } catch (error) {
                 return `❌ Failed to create popup: ${error.message}`;
             }
@@ -21815,6 +21838,30 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 return `✅ Popup ${id} is closed. Existing responses are still available with /popup responses ${id}.`;
             } catch (error) {
                 return `❌ Failed to close popup: ${error.message}`;
+            }
+        }
+
+        async function cmdDeleteLastPopup() {
+            try {
+                const snap = await get(ref(database, 'commandPopups/active'));
+                if (!snap.exists()) return '❌ No active popups found';
+                const popups = snap.val() || {};
+                const entries = Object.entries(popups)
+                    .filter(([, p]) => p && p.status !== 'closed' && p.status !== 'deleted')
+                    .sort((a, b) => (Number(b[1].createdAt) || 0) - (Number(a[1].createdAt) || 0));
+                if (!entries.length) return '❌ No active popups to delete';
+                const [id, popup] = entries[0];
+                const updates = {
+                    [`commandPopups/active/${id}`]: null,
+                    [`commandPopups/deleted/${id}`]: { ...popup, deletedAt: Date.now() }
+                };
+                (popup.recipients || []).forEach((username) => {
+                    updates[`users/${username}/commandPopups/${id}`] = null;
+                });
+                await update(ref(database), updates);
+                return `✅ Deleted last popup ${id} ("${popup.message || ''}").`;
+            } catch (error) {
+                return `❌ Failed to delete popup: ${error.message}`;
             }
         }
 
@@ -21884,6 +21931,10 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     date: new Date().toISOString()
                 });
 
+                // Send Discord notification
+                const discordMsg = `🛠️ **Admin** set **${username}**'s ${category} balance to **${amount} ⃁**`;
+                window.sendDiscordMessage(discordMsg).catch(() => {});
+
                 return `✅ Set ${category} balance for ${username} to ${amount} ⃁`;
             } catch (error) {
                 return `❌ Failed to set balance: ${error.message}`;
@@ -21922,6 +21973,10 @@ JSON: {"score": 1, "reason": "short reason"}`;
                         updateUI();
                     }
 
+                    // Send Discord notification
+                    const discordMsg = `🛠️ **Admin** set **${username}**'s current money to **${totalAmount} ⃁** (hangout: ${newHangout}, savings: 0)`;
+                    window.sendDiscordMessage(discordMsg).catch(() => {});
+
                     return `✅ Set ${username}'s total to ${totalAmount} ⃁ (hangout: ${newHangout}, savings: 0)`;
                 } else {
                     // Keep hangout same, adjust savings
@@ -21933,6 +21988,10 @@ JSON: {"score": 1, "reason": "short reason"}`;
                         saveBalances();
                         updateUI();
                     }
+
+                    // Send Discord notification
+                    const discordMsg = `🛠️ **Admin** set **${username}**'s current money to **${totalAmount} ⃁** (hangout: ${currentHangout}, savings: ${newSavings})`;
+                    window.sendDiscordMessage(discordMsg).catch(() => {});
 
                     return `✅ Set ${username}'s total to ${totalAmount} ⃁ (hangout: ${currentHangout}, savings: ${newSavings})`;
                 }
@@ -22214,6 +22273,10 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     date: new Date().toISOString()
                 });
                 console.log('History entry added');
+
+                // Send Discord notification
+                const discordMsg = `🛠️ **Admin** ${amount > 0 ? 'added' : 'subtracted'} **${Math.abs(amount)} ⃁** ${amount > 0 ? 'to' : 'from'} **${username}**'s ${category}. New balance: ${newBalance} ⃁`;
+                window.sendDiscordMessage(discordMsg).catch(() => {});
 
                 return `✅ ${amount > 0 ? 'Added' : 'Subtracted'} ${Math.abs(amount)} ⃁ ${amount > 0 ? 'to' : 'from'} ${category} for ${username}. New balance: ${newBalance} ⃁`;
             } catch (error) {

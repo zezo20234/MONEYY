@@ -20,13 +20,14 @@ export const COMMAND_CATALOG = [
     { syntax: '/add-zezo', description: 'Add +2 SAR to Zezo', natural: 'add 2 sar to zezo' },
     { syntax: '/allowance give <username> <amount>', description: 'Add allowance to hangout balance', natural: 'give {username} {amount} allowance' },
     { syntax: '/allowance undo-last <username>', description: 'Undo the latest allowance and its linked automatic transfers or goal deposits', natural: 'undo last allowance for {username}', destructive: true },
-    { syntax: '/popup normal <all|all-except-zezo|username> <message>', description: 'Send a message popup with a five-second dismiss delay', natural: 'popup normal {all|all-except-zezo|username} {message}', destructive: true },
-    { syntax: '/popup yes-no <all|all-except-zezo|username> <message>', description: 'Ask a yes/no question and collect responses', natural: 'popup yes-no {all|all-except-zezo|username} {message}', destructive: true },
-    { syntax: '/popup short-answer <all|all-except-zezo|username> <question>', description: 'Ask a short-answer question and collect typed responses', natural: 'popup short-answer {all|all-except-zezo|username} {question}', destructive: true },
+    { syntax: '/popup normal <all|all-except-zezo|username> <message> [delay:Ns] [button:"text"]', description: 'Send a message popup with customizable delay and button text', natural: 'popup normal {all|all-except-zezo|username} {message} [delay:Ns] [button:"text"]', destructive: true },
+    { syntax: '/popup yes-no <all|all-except-zezo|username> <message> [delay:Ns]', description: 'Ask a yes/no question and collect responses', natural: 'popup yes-no {all|all-except-zezo|username} {message} [delay:Ns]', destructive: true },
+    { syntax: '/popup short-answer <all|all-except-zezo|username> <question> [delay:Ns]', description: 'Ask a short-answer question and collect typed responses', natural: 'popup short-answer {all|all-except-zezo|username} {question} [delay:Ns]', destructive: true },
     { syntax: '/rate-us launch <all|all-except-zezo|username>', description: 'Ask for a 1–5 rating and feedback, then show a thank-you popup', natural: 'launch rate us for {all|all-except-zezo|username}', destructive: true },
     { syntax: '/popup list', description: 'List popup messages, audiences, and status' },
     { syntax: '/popup responses <id>', description: 'View responses to a popup' },
     { syntax: '/popup close <id>', description: 'Close a popup so no more responses are accepted', destructive: true },
+    { syntax: '/popup delete last', description: 'Delete the most recently created popup before anyone sees it', natural: 'popup delete last', destructive: true },
     { syntax: '/update schedule <JSON payload>', description: 'Schedule a version update for everyone and post its announcement to Discord at the chosen Riyadh time', natural: 'schedule app update {JSON payload}', destructive: true },
     { syntax: '/update publish <JSON payload>', description: 'Publish a version update to everyone now and post its Discord announcement', natural: 'publish app update {JSON payload}', destructive: true },
     { syntax: '/update republish <version> <announcement>', description: 'Re-send the current release to users who have not installed it and post another Discord announcement', natural: 'republish app update {version} {announcement}', destructive: true },
@@ -111,10 +112,11 @@ export function normalizeCommand(input) {
     }
     if (lowerRoot === 'popup') {
         if (lowerAction === 'list') return 'popup list';
+        if (lowerAction === 'delete' && String(args[0] || '').toLowerCase() === 'last') return 'popup delete last';
         if (['normal', 'yes-no', 'short-answer'].includes(lowerAction)) {
-            need(2, `/popup ${lowerAction} <all|username> <message>`);
+            need(2, `/popup ${lowerAction} <all|username> <message> [delay:Ns] [button:"text"]`);
             const message = args.slice(1).join(' ').trim();
-            if (!message) throw new Error(`Add the message or question: /popup ${lowerAction} <all|username> <message>`);
+            if (!message) throw new Error(`Add the message or question: /popup ${lowerAction} <all|username> <message> [delay:Ns] [button:"text"]`);
             return `popup ${lowerAction} ${args[0]} ${message}`;
         }
         if (['responses', 'close'].includes(lowerAction)) {

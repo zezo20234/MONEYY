@@ -28,6 +28,7 @@ export const COMMAND_CATALOG = [
     { syntax: '/popup responses <id>', description: 'View responses to a popup' },
     { syntax: '/popup close <id>', description: 'Close a popup so no more responses are accepted', destructive: true },
     { syntax: '/popup delete last', description: 'Delete the most recently created popup before anyone sees it', natural: 'popup delete last', destructive: true },
+    { syntax: '/discord send all <message>', description: 'Send a Discord message to all users who have Discord connected', natural: 'discord send all {message}', destructive: true },
     { syntax: '/update schedule <JSON payload>', description: 'Schedule a version update for everyone and post its announcement to Discord at the chosen Riyadh time', natural: 'schedule app update {JSON payload}', destructive: true },
     { syntax: '/update publish <JSON payload>', description: 'Publish a version update to everyone now and post its Discord announcement', natural: 'publish app update {JSON payload}', destructive: true },
     { syntax: '/update republish <version> <announcement>', description: 'Re-send the current release to users who have not installed it and post another Discord announcement', natural: 'republish app update {version} {announcement}', destructive: true },
@@ -122,6 +123,12 @@ export function normalizeCommand(input) {
         if (['responses', 'close'].includes(lowerAction)) {
             need(1, `/popup ${lowerAction} <id>`); return `popup ${lowerAction} ${args[0]}`;
         }
+    }
+    if (lowerRoot === 'discord' && lowerAction === 'send' && String(args[0] || '').toLowerCase() === 'all') {
+        need(1, '/discord send all <message>');
+        const message = args.slice(1).join(' ').trim();
+        if (!message) throw new Error('Add the message: /discord send all <message>');
+        return `discord send all ${message}`;
     }
     if (lowerRoot === 'rate-us' && lowerAction === 'launch') {
         need(1, '/rate-us launch <all|all-except-zezo|username>');

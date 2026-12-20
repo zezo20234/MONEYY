@@ -85,3 +85,4 @@ The catalog mirrors operations implemented by the app: user listing/inspection/d
 - `/current money <username> <amount>` — Sets the user's total money balance without affecting transactions. Adjusts savings to match the target total (keeps hangout the same if possible). Uses the natural form "set current money for {username} to {amount}". Useful for fixing balance discrepancies without adding history entries.
 - `/popup normal <all|all-except-zezo|username> <message> [delay:Ns] [button:"text"]` — Sends a message popup with customizable delay (default 5s, max 60s) and button text (default "Dismiss").
 - `/popup delete last` — Deletes the most recently created popup before anyone sees it. Removes it from all recipient mailboxes and archives it under `commandPopups/deleted`.
+- `/discord send all <message>` — Sends a Discord message to all users who have Discord connected. Useful for announcements.

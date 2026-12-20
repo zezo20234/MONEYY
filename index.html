@@ -21433,6 +21433,10 @@ JSON: {"score": 1, "reason": "short reason"}`;
             if (popupCloseMatch) return await cmdClosePopup(popupCloseMatch[1]);
             if (/^popup\s+delete\s+last$/i.test(cmd)) return await cmdDeleteLastPopup();
 
+            // Discord send to all users
+            const discordSendMatch = cmd.match(/^discord\s+send\s+all\s+([\s\S]+)$/i);
+            if (discordSendMatch) return await cmdDiscordSendAll(discordSendMatch[1]);
+
             const inspectUserMatch = cmd.match(/^inspect\s+user\s+(\w+)$/i);
             if (inspectUserMatch) return await cmdInspectUser(inspectUserMatch[1]);
             const listTransactionsMatch = cmd.match(/^list\s+transactions\s+for\s+(\w+)(?:\s+(\d+|all))?$/i);
@@ -21880,6 +21884,55 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 return `✅ Deleted last popup ${id} ("${popup.message || ''}").`;
             } catch (error) {
                 return `❌ Failed to delete popup: ${error.message}`;
+            }
+        }
+
+        async function cmdDiscordSendAll(message) {
+            try {
+                const cleanMessage = String(message || '').trim();
+                if (!cleanMessage || cleanMessage.length > 2000) return '❌ Discord message must be between 1 and 2000 characters';
+                
+                // Get all users with Discord webhooks
+                const usersSnap = await get(ref(database, 'users'));
+                if (!usersSnap.exists()) return '❌ No users found';
+                
+                const users = usersSnap.val() || {};
+                const discordUsers = [];
+                
+                for (const [username, userData] of Object.entries(users)) {
+                    if (userData && userData.discordWebhook) {
+                        discordUsers.push({ name: username, webhook: userData.discordWebhook });
+                    }
+                }
+                
+                if (!discordUsers.length) return '❌ No users have Discord connected';
+                
+                // Send to all Discord users
+                const results = await Promise.allSettled(
+                    discordUsers.map(async (user) => {
+                        const res = await fetch(user.webhook + (user.webhook.includes('?') ? '&' : '?') + 'wait=true', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ username: 'Money', content: cleanMessage, allowed_mentions: { parse: [] } })
+                        });
+                        if (!res.ok) throw new Error(`Discord replied ${res.status}`);
+                        try {
+                            const m = await res.json();
+                            logDiscordMessage(user.name, m && m.id);
+                        } catch (e) { }
+                        return user.name;
+                    })
+                );
+                
+                const failed = discordUsers.filter((_, i) => results[i].status === 'rejected').map(u => u.name);
+                const ok = discordUsers.length - failed.length;
+                
+                if (failed.length) {
+                    return `⚠️ Sent to ${ok}/${discordUsers.length} users. Failed: ${failed.join(', ')}`;
+                }
+                return `✅ Sent Discord message to all ${ok} users`;
+            } catch (error) {
+                return `❌ Failed to send Discord messages: ${error.message}`;
             }
         }
 

@@ -21401,15 +21401,18 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 let delaySeconds = 5;
                 let buttonText = 'Dismiss';
                 
-                // Extract button text first (must be at the end)
-                const buttonMatch = message.match(/\s+button:"([^"]+)"\s*$/i);
+                // Try multiple patterns for button text (handle escaped quotes, spaces, etc.)
+                let buttonMatch = message.match(/\s+button:\s*"([^"]+)"\s*$/i);
+                if (!buttonMatch) buttonMatch = message.match(/\s+button:\s*'([^']+)'\s*$/i);
+                if (!buttonMatch) buttonMatch = message.match(/\s+button:\s*([^\s]+)\s*$/i);
                 if (buttonMatch) {
-                    buttonText = buttonMatch[1];
+                    buttonText = buttonMatch[1].replace(/\\"/g, '"').replace(/\\'/g, "'").trim();
                     message = message.substring(0, buttonMatch.index).trim();
                 }
                 
                 // Extract delay
-                const delayMatch = message.match(/\s+delay:(\d+)s?\s*$/i);
+                let delayMatch = message.match(/\s+delay:\s*(\d+)s?\s*$/i);
+                if (!delayMatch) delayMatch = message.match(/\s+delay:\s*(\d+)\s*$/i);
                 if (delayMatch) {
                     delaySeconds = parseInt(delayMatch[1]);
                     message = message.substring(0, delayMatch.index).trim();

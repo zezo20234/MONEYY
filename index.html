@@ -8216,6 +8216,20 @@
             if (!url) return Promise.resolve(false);
             return postToDiscord(url, content).then(() => true).catch(() => false);
         };
+        
+        // Send Discord message to a specific user (fetches their webhook from Firebase)
+        window.sendDiscordMessageToUser = async function (username, content) {
+            try {
+                const snap = await get(ref(database, `users/${username}/discordWebhook`));
+                if (!snap.exists()) return false;
+                const webhook = snap.val();
+                if (!webhook) return false;
+                await postToDiscord(webhook, content);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        };
         // Sends the welcome message first, so a wrong/deleted webhook is
         // caught before it gets saved. Throws on failure.
         async function connectDiscordWebhook(url) {
@@ -18474,7 +18488,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     extra = { ...(extra || {}), pts: rewardInfo.pts };
                     // Send Discord notification for points earned
                     const pointsMsg = `⭐ **${username}** earned **${rewardInfo.pts} point${rewardInfo.pts > 1 ? 's' : ''}** for purchase: ${notes || 'Purchase'} (${Math.abs(amount)} ⃁)`;
-                    window.sendDiscordMessage(pointsMsg).catch(() => {});
+                    window.sendDiscordMessageToUser(username, pointsMsg).catch(() => {});
                 }
             }
             const newEntry = {
@@ -18518,7 +18532,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             const emojiStr = emoji || '💰';
             const typeEmoji = type === 'Purchase' ? '🛒' : type === 'Add Money' ? '💵' : '🔄';
             const discordMsg = `${typeEmoji} **${username}** ${type === 'Purchase' ? 'spent' : type === 'Add Money' ? 'received' : 'updated'} **${Math.abs(amount)} ⃁**${notes ? ` - ${notes}` : ''}`;
-            window.sendDiscordMessage(discordMsg).catch(() => {});
+            window.sendDiscordMessageToUser(username, discordMsg).catch(() => {});
 
             // Durably queue it, then try to sync immediately (no-ops instantly
             // if we're offline — it'll get picked up by flushPendingWrites()
@@ -19072,8 +19086,8 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 addToHistory('Auto Transfer', excess, 'hangout', `Moved ${excess} ⃁ from Hangout to Savings (limit exceeded)`);
                 showNotification(`Moved ${excess} ⃁ to Savings (Hangout limit exceeded)`);
                 // Send Discord notification
-                if (window.sendDiscordMessage) {
-                    window.sendDiscordMessage(`💸 **Auto Transfer**\n\nUser: ${currentUser.username}\nMoved: ${excess}\nFrom: Hangout\nTo: Savings\nReason: Hangout limit exceeded`).catch(() => {});
+                if (window.sendDiscordMessageToUser) {
+                    window.sendDiscordMessageToUser(currentUser.username, `💸 **Auto Transfer**\n\nUser: ${currentUser.username}\nMoved: ${excess}\nFrom: Hangout\nTo: Savings\nReason: Hangout limit exceeded`).catch(() => {});
                 }
             }
         }
@@ -22004,7 +22018,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
                 // Send Discord notification
                 const discordMsg = `🛠️ **Admin** set **${username}**'s ${category} balance to **${amount} ⃁**`;
-                window.sendDiscordMessage(discordMsg).catch(() => {});
+                window.sendDiscordMessageToUser(username, discordMsg).catch(() => {});
 
                 return `✅ Set ${category} balance for ${username} to ${amount} ⃁`;
             } catch (error) {
@@ -22082,7 +22096,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
                 // Send Discord notification
                 const discordMsg = `🛠️ **Admin** set **${username}**'s current money to **${totalAmount} ⃁** (hangout: ${newHangout}, savings: ${newSavings})`;
-                window.sendDiscordMessage(discordMsg).catch(() => {});
+                window.sendDiscordMessageToUser(username, discordMsg).catch(() => {});
 
                 return `✅ Set ${username}'s total to ${totalAmount} ⃁ (hangout: ${newHangout}, savings: ${newSavings})`;
             } catch (error) {
@@ -22366,7 +22380,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
                 // Send Discord notification
                 const discordMsg = `🛠️ **Admin** ${amount > 0 ? 'added' : 'subtracted'} **${Math.abs(amount)} ⃁** ${amount > 0 ? 'to' : 'from'} **${username}**'s ${category}. New balance: ${newBalance} ⃁`;
-                window.sendDiscordMessage(discordMsg).catch(() => {});
+                window.sendDiscordMessageToUser(username, discordMsg).catch(() => {});
 
                 return `✅ ${amount > 0 ? 'Added' : 'Subtracted'} ${Math.abs(amount)} ⃁ ${amount > 0 ? 'to' : 'from'} ${category} for ${username}. New balance: ${newBalance} ⃁`;
             } catch (error) {
@@ -24109,8 +24123,8 @@ JSON: {"score": 1, "reason": "short reason"}`;
             if (goalDep) recordGoalDeposit(goalDep, allowanceBatchId);
 
             // Send Discord notification for auto transfer
-            if (autoMoved > 0 && window.sendDiscordMessage) {
-                window.sendDiscordMessage(`💸 **Auto Transfer**\n\nUser: ${currentUser.username}\nMoved: ${autoMoved}\nFrom: Hangout\nTo: Savings\nReason: Hangout limit ${limit} reached`).catch(() => {});
+            if (autoMoved > 0 && window.sendDiscordMessageToUser) {
+                window.sendDiscordMessageToUser(currentUser.username, `💸 **Auto Transfer**\n\nUser: ${currentUser.username}\nMoved: ${autoMoved}\nFrom: Hangout\nTo: Savings\nReason: Hangout limit ${limit} reached`).catch(() => {});
             }
 
             // Update allowance schedule for Asser

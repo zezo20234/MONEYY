@@ -21396,15 +21396,30 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
             const popupCreateMatch = cmd.match(/^popup\s+(normal|yes-no|short-answer)\s+(all-except-zezo|all|\w+)\s+([\s\S]+)$/i);
             if (popupCreateMatch) {
-                const message = popupCreateMatch[3];
-                const delayMatch = message.match(/(?:^|\s)delay:(\d+)s?(?=\s|$)/i);
-                const buttonMatch = message.match(/(?:^|\s)button:"([^"]+)"(?=\s|$)/i);
-                const cleanMessage = message.replace(/(?:^|\s)delay:\d+s?(?=\s|$)/i, '').replace(/(?:^|\s)button:"[^"]+"(?=\s|$)/i, '').trim();
+                let message = popupCreateMatch[3];
+                // Extract delay:N and button:"text" from the end of the message
+                let delaySeconds = 5;
+                let buttonText = 'Dismiss';
+                
+                // Extract button text first (must be at the end)
+                const buttonMatch = message.match(/\s+button:"([^"]+)"\s*$/i);
+                if (buttonMatch) {
+                    buttonText = buttonMatch[1];
+                    message = message.substring(0, buttonMatch.index).trim();
+                }
+                
+                // Extract delay
+                const delayMatch = message.match(/\s+delay:(\d+)s?\s*$/i);
+                if (delayMatch) {
+                    delaySeconds = parseInt(delayMatch[1]);
+                    message = message.substring(0, delayMatch.index).trim();
+                }
+                
                 const options = {
-                    delaySeconds: delayMatch ? parseInt(delayMatch[1]) : 5,
-                    buttonText: buttonMatch ? buttonMatch[1] : 'Dismiss'
+                    delaySeconds: Math.max(0, Math.min(60, delaySeconds)),
+                    buttonText: buttonText.trim().slice(0, 50)
                 };
-                return await cmdCreatePopup(popupCreateMatch[1].toLowerCase(), popupCreateMatch[2], cleanMessage, options);
+                return await cmdCreatePopup(popupCreateMatch[1].toLowerCase(), popupCreateMatch[2], message, options);
             }
             const rateUsMatch = cmd.match(/^launch rate us (all-except-zezo|all|\w+)$/i);
             if (rateUsMatch) return await cmdLaunchRateUs(rateUsMatch[1]);

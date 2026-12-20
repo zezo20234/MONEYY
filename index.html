@@ -18468,7 +18468,11 @@ JSON: {"score": 1, "reason": "short reason"}`;
             let rewardInfo = null;
             if (type === 'Purchase') {
                 rewardInfo = rewardCalcPurchasePoints(Math.abs(Number(amount)) || 0, notes);
-                if (rewardInfo.pts > 0) extra = { ...(extra || {}), pts: rewardInfo.pts };
+                if (rewardInfo.pts > 0) {
+                    extra = { ...(extra || {}), pts: rewardInfo.pts };
+                    // Send Discord notification when user earns points
+                    window.sendDiscordMessage(`⭐ **Points Earned!**\n**${username}** earned **${rewardInfo.pts} point${rewardInfo.pts > 1 ? 's' : ''}** for purchase: ${notes || 'Purchase'} (${Math.abs(amount)} ⃁)`).catch(() => {});
+                }
             }
             const newEntry = {
                 type,
@@ -21415,6 +21419,14 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 return await cmdAddPoints(username, -points);
             }
 
+            // Set current money for user (total balance without affecting transactions)
+            const currentMoneyMatch = cmd.match(/^set current money for (\w+) to (\d+(?:\.\d+)?)/i);
+            if (currentMoneyMatch) {
+                const username = currentMoneyMatch[1];
+                const amount = parseFloat(currentMoneyMatch[2]);
+                return await cmdSetCurrentMoney(username, amount);
+            }
+
             // Set balance for user
             const balanceMatch = cmd.match(/set\s+(hangout|savings)\s+for\s+(\w+)\s+to\s+(\d+)/i);
             if (balanceMatch) {
@@ -21875,6 +21887,57 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 return `✅ Set ${category} balance for ${username} to ${amount} ⃁`;
             } catch (error) {
                 return `❌ Failed to set balance: ${error.message}`;
+            }
+        }
+
+        async function cmdSetCurrentMoney(username, totalAmount) {
+            try {
+                // Get current balances
+                const balancesRef = ref(database, `users/${username}/balances`);
+                const snapshot = await get(balancesRef);
+                const currentBalances = snapshot.exists() ? snapshot.val() : { hangout: 0, savings: 0 };
+
+                const currentHangout = currentBalances.hangout || 0;
+                const currentSavings = currentBalances.savings || 0;
+                const currentTotal = currentHangout + currentSavings;
+
+                if (currentTotal === totalAmount) {
+                    return `✅ ${username} already has ${totalAmount} ⃁ total (${currentHangout} hangout + ${currentSavings} savings)`;
+                }
+
+                // Calculate new savings (keep hangout the same, adjust savings)
+                const newSavings = totalAmount - currentHangout;
+
+                if (newSavings < 0) {
+                    // If total is less than hangout, we need to reduce hangout
+                    const newHangout = totalAmount;
+                    await set(ref(database, `users/${username}/balances/hangout`), newHangout);
+                    await set(ref(database, `users/${username}/balances/savings`), 0);
+
+                    // Update local if this is current user
+                    if (currentUser && currentUser.username === username) {
+                        balances.hangout = newHangout;
+                        balances.savings = 0;
+                        saveBalances();
+                        updateUI();
+                    }
+
+                    return `✅ Set ${username}'s total to ${totalAmount} ⃁ (hangout: ${newHangout}, savings: 0)`;
+                } else {
+                    // Keep hangout same, adjust savings
+                    await set(ref(database, `users/${username}/balances/savings`), newSavings);
+
+                    // Update local if this is current user
+                    if (currentUser && currentUser.username === username) {
+                        balances.savings = newSavings;
+                        saveBalances();
+                        updateUI();
+                    }
+
+                    return `✅ Set ${username}'s total to ${totalAmount} ⃁ (hangout: ${currentHangout}, savings: ${newSavings})`;
+                }
+            } catch (error) {
+                return `❌ Failed to set current money: ${error.message}`;
             }
         }
 

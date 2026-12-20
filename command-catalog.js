@@ -41,7 +41,9 @@ export const COMMAND_CATALOG = [
     { syntax: '/points get <username>', description: 'Read earned points', natural: 'get points for {username}' },
     { syntax: '/points add <amount> <username>', description: 'Add reward points', natural: 'add {amount} points to {username}' },
     { syntax: '/points remove <amount> <username>', description: 'Remove reward points', natural: 'remove {amount} points from {username}', destructive: true },
-    { syntax: '/minimum-savings set <amount> <username>', description: "Set a user's minimum savings", natural: 'set minimum savings to {amount} for {username}', destructive: true }
+    { syntax: '/current money <username> <amount>', description: 'Set user\'s total money without affecting transactions', natural: 'set current money for {username} to {amount}', destructive: true },
+    { syntax: '/minimum-savings set <amount> <username>', description: "Set a user's minimum savings", natural: 'set minimum savings to {amount} for {username}', destructive: true },
+    { syntax: '/ai rate-purchases [username|all]', description: 'Rate all unrated purchases for a user or all users', natural: 'rate purchases for {username|all}', destructive: true }
 ];
 
 const words = (value) => String(value || '').trim().split(/\s+/).filter(Boolean);
@@ -175,8 +177,14 @@ export function normalizeCommand(input) {
         need(2, `/points ${lowerAction} <amount> <username>`);
         return lowerAction === 'add' ? `add ${args[0]} points to ${args[1]}` : `remove ${args[0]} points from ${args[1]}`;
     }
+    if (lowerRoot === 'current' && lowerAction === 'money') {
+        need(2, '/current money <username> <amount>'); return `set current money for ${args[0]} to ${args[1]}`;
+    }
     if (lowerRoot === 'minimum-savings' && lowerAction === 'set') {
         need(2, '/minimum-savings set <amount> <username>'); return `set minimum savings to ${args[0]} for ${args[1]}`;
+    }
+    if (lowerRoot === 'ai' && lowerAction === 'rate-purchases') {
+        need(1, '/ai rate-purchases <username|all>'); return `rate purchases for ${args[0]}`;
     }
     throw new Error(`Unknown slash command: /${[root, action].filter(Boolean).join(' ')}`);
 }

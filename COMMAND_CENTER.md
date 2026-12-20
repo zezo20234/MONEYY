@@ -81,3 +81,5 @@ The catalog mirrors operations implemented by the app: user listing/inspection/d
 ## Quick commands
 
 - `/add-zezo` — Adds +2 SAR to Zezo's savings balance. No arguments needed. Uses the natural form "add 2 sar to zezo".
+- `/ai rate-purchases [username|all]` — Rates all unrated purchases from December 1, 2026 onwards for a specific user or all users (Zezo, Asser, Mussa). Requires an AI API key to be set in Settings. Processes 5 purchases at a time to prevent lag.
+- `/current money <username> <amount>` — Sets the user's total money balance without affecting transactions. Adjusts savings to match the target total (keeps hangout the same if possible). Uses the natural form "set current money for {username} to {amount}". Useful for fixing balance discrepancies without adding history entries.

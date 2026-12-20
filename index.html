@@ -22027,45 +22027,64 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     return `✅ ${username} already has ${totalAmount} ⃁ total (${currentHangout} hangout + ${currentSavings} savings)`;
                 }
 
-                // Calculate new savings (keep hangout the same, adjust savings)
-                const newSavings = totalAmount - currentHangout;
+                const difference = totalAmount - currentTotal;
+                let newHangout = currentHangout;
+                let newSavings = currentSavings;
 
-                if (newSavings < 0) {
-                    // If total is less than hangout, we need to reduce hangout
-                    const newHangout = totalAmount;
-                    await set(ref(database, `users/${username}/balances/hangout`), newHangout);
-                    await set(ref(database, `users/${username}/balances/savings`), 0);
-
-                    // Update local if this is current user
-                    if (currentUser && currentUser.username === username) {
-                        balances.hangout = newHangout;
-                        balances.savings = 0;
-                        saveBalances();
-                        updateUI();
-                    }
-
-                    // Send Discord notification
-                    const discordMsg = `🛠️ **Admin** set **${username}**'s current money to **${totalAmount} ⃁** (hangout: ${newHangout}, savings: 0)`;
-                    window.sendDiscordMessage(discordMsg).catch(() => {});
-
-                    return `✅ Set ${username}'s total to ${totalAmount} ⃁ (hangout: ${newHangout}, savings: 0)`;
+                if (difference > 0) {
+                    // Adding money: distribute between hangout and savings
+                    // Split roughly 50/50 but avoid .5 decimals
+                    const halfDiff = Math.floor(difference / 2);
+                    const remainder = difference - (halfDiff * 2);
+                    
+                    // Give remainder to savings (or hangout if savings would be too high)
+                    newHangout = currentHangout + halfDiff;
+                    newSavings = currentSavings + halfDiff + remainder;
                 } else {
-                    // Keep hangout same, adjust savings
-                    await set(ref(database, `users/${username}/balances/savings`), newSavings);
-
-                    // Update local if this is current user
-                    if (currentUser && currentUser.username === username) {
-                        balances.savings = newSavings;
-                        saveBalances();
-                        updateUI();
+                    // Removing money: distribute between hangout and savings
+                    const amountToRemove = Math.abs(difference);
+                    const halfRemove = Math.floor(amountToRemove / 2);
+                    const remainder = amountToRemove - (halfRemove * 2);
+                    
+                    // Remove from savings first, then hangout
+                    const savingsRemove = Math.min(currentSavings, halfRemove + remainder);
+                    const hangoutRemove = amountToRemove - savingsRemove;
+                    
+                    newSavings = currentSavings - savingsRemove;
+                    newHangout = currentHangout - hangoutRemove;
+                    
+                    // Ensure we don't go negative
+                    if (newSavings < 0) {
+                        newHangout += newSavings;
+                        newSavings = 0;
                     }
-
-                    // Send Discord notification
-                    const discordMsg = `🛠️ **Admin** set **${username}**'s current money to **${totalAmount} ⃁** (hangout: ${currentHangout}, savings: ${newSavings})`;
-                    window.sendDiscordMessage(discordMsg).catch(() => {});
-
-                    return `✅ Set ${username}'s total to ${totalAmount} ⃁ (hangout: ${currentHangout}, savings: ${newSavings})`;
+                    if (newHangout < 0) {
+                        newSavings += newHangout;
+                        newHangout = 0;
+                    }
                 }
+
+                // Round to avoid floating point issues
+                newHangout = Math.round(newHangout * 100) / 100;
+                newSavings = Math.round(newSavings * 100) / 100;
+
+                // Update Firebase
+                await set(ref(database, `users/${username}/balances/hangout`), newHangout);
+                await set(ref(database, `users/${username}/balances/savings`), newSavings);
+
+                // Update local if this is current user
+                if (currentUser && currentUser.username === username) {
+                    balances.hangout = newHangout;
+                    balances.savings = newSavings;
+                    saveBalances();
+                    updateUI();
+                }
+
+                // Send Discord notification
+                const discordMsg = `🛠️ **Admin** set **${username}**'s current money to **${totalAmount} ⃁** (hangout: ${newHangout}, savings: ${newSavings})`;
+                window.sendDiscordMessage(discordMsg).catch(() => {});
+
+                return `✅ Set ${username}'s total to ${totalAmount} ⃁ (hangout: ${newHangout}, savings: ${newSavings})`;
             } catch (error) {
                 return `❌ Failed to set current money: ${error.message}`;
             }

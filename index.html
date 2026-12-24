@@ -7063,6 +7063,14 @@
                 </div>
             </div>
 
+            <!-- SMS Import section -->
+            <div class="form-group">
+                <label class="form-label">📩 Import SMS from File</label>
+                <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">Double-tap the Add Transaction button to import. First time: select file. After that: automatic (desktop only).</small>
+                <button type="button" class="modal-btn confirm" style="width:100%; background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);"
+                    onclick="importSmsFile()">📥 Select SMS File (First Time)</button>
+            </div>
+
             <!-- My Card section -->
             <div class="form-group">
                 <label class="form-label">💳 My Card</label>
@@ -10626,6 +10634,24 @@
                         break;
                     }
                 }
+
+                // 4) SMS entries made while offline.
+                const smsQueue = getPendingSmsQueue();
+                if (smsQueue.length > 0) {
+                    const failedSms = [];
+                    for (const item of smsQueue) {
+                        try {
+                            await set(ref(database, `users/${username}/pendingSms/${item.id}`), item);
+                        } catch (e) {
+                            console.error('Failed to sync SMS:', e);
+                            failedSms.push(item);
+                        }
+                    }
+                    if (failedSms.length < smsQueue.length) {
+                        setPendingSmsQueue(failedSms);
+                        showNotification(`Synced ${smsQueue.length - failedSms.length} SMS messages${failedSms.length > 0 ? ` (${failedSms.length} still queued)` : ''}`, false);
+                    }
+                }
             } finally {
                 flushInProgress = false;
             }
@@ -13813,21 +13839,69 @@ Use the conversation history provided to you to remember what's already been sai
             const smsText = text || (document.getElementById('smsManualText')?.value || '');
             const p = smsParseManual(smsText);
             if (!p) { showNotification('Could not find an amount (look for "Amount: 50 SAR")', true); return; }
+
+            const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+            const smsData = {
+                ...(p.income ? { type: 'topup' } : {}),
+                amount: p.amount, store: p.store, createdAt: Date.now(), purchasedAt: p.at || Date.now()
+            };
+
             try {
-                const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-                await set(ref(database, `users/${currentUser.username}/pendingSms/${id}`), {
-                    ...(p.income ? { type: 'topup' } : {}),
-                    amount: p.amount, store: p.store, createdAt: Date.now(), purchasedAt: p.at || Date.now()
-                });
+                await set(ref(database, `users/${currentUser.username}/pendingSms/${id}`), smsData);
                 if (showUI) {
                     const m = document.getElementById('smsManualModal');
                     if (m) m.remove();
                 }
             } catch (e) {
                 console.error(e);
-                showNotification('Could not save it — check your connection and try again', true);
+                // Offline: queue locally
+                const pendingQueue = getPendingSmsQueue();
+                pendingQueue.push({ id, ...smsData });
+                setPendingSmsQueue(pendingQueue);
+                showNotification('Offline: SMS queued. Will sync when online.', false);
+                if (showUI) {
+                    const m = document.getElementById('smsManualModal');
+                    if (m) m.remove();
+                }
             }
         };
+
+        function getPendingSmsQueue() {
+            try {
+                const stored = localStorage.getItem(`pendingSmsQueue_${currentUser?.username}`);
+                return stored ? JSON.parse(stored) : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function setPendingSmsQueue(queue) {
+            try {
+                localStorage.setItem(`pendingSmsQueue_${currentUser?.username}`, JSON.stringify(queue));
+            } catch (e) {
+                console.error('Failed to save pending SMS queue:', e);
+            }
+        }
+
+        async function flushPendingSmsQueue() {
+            const queue = getPendingSmsQueue();
+            if (queue.length === 0) return;
+
+            const failed = [];
+            for (const item of queue) {
+                try {
+                    await set(ref(database, `users/${currentUser.username}/pendingSms/${item.id}`), item);
+                } catch (e) {
+                    console.error('Failed to sync SMS:', e);
+                    failed.push(item);
+                }
+            }
+
+            if (failed.length < queue.length) {
+                setPendingSmsQueue(failed);
+                showNotification(`Synced ${queue.length - failed.length} SMS messages${failed.length > 0 ? ` (${failed.length} still queued)` : ''}`, false);
+            }
+        }
 
         // Step 1 for every UrPay message: is it money OUT (expense) or money IN (income)?
         window.smsSetMode = function (id, m) {
@@ -19357,12 +19431,55 @@ JSON: {"score": 1, "reason": "short reason"}`;
             document.getElementById('newTransactionModal').classList.add('active');
         };
 
-        window.importSmsFile = function () {
+        window.importSmsFile = async function () {
             if (!currentUser) {
                 showNotification('Please login first', true);
                 return;
             }
-            // Create hidden file input
+
+            // Check if File System Access API is available (Chrome/Edge on desktop)
+            if ('showOpenFilePicker' in window) {
+                try {
+                    let fileHandle = await getSmsFileHandle();
+
+                    if (!fileHandle) {
+                        // First time - ask user to select the file
+                        try {
+                            [fileHandle] = await window.showOpenFilePicker({
+                                types: [{
+                                    description: 'Text files',
+                                    accept: { 'text/plain': ['.txt'] }
+                                }],
+                                multiple: false
+                            });
+                            // Save the handle for next time
+                            await saveSmsFileHandle(fileHandle);
+                            showNotification('File remembered! Double-tap Add button to auto-import next time.', false);
+                        } catch (e) {
+                            if (e.name === 'AbortError') {
+                                return; // User cancelled
+                            }
+                            throw e;
+                        }
+                    }
+
+                    try {
+                        const file = await fileHandle.getFile();
+                        const content = await file.text();
+                        await processSmsFileContent(content);
+                    } catch (e) {
+                        console.error('Error reading file:', e);
+                        showNotification('Failed to read file. Please select it again.', true);
+                        await clearSmsFileHandle();
+                    }
+                    return;
+                } catch (e) {
+                    console.error('File System Access API error:', e);
+                    // Fall through to fallback
+                }
+            }
+
+            // Fallback for iOS Safari and other browsers
             const input = document.createElement('input');
             input.type = 'file';
             input.accept = '.txt';
@@ -19391,6 +19508,70 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
             input.click();
         };
+
+        // IndexedDB helpers for storing file handle
+        async function getSmsFileHandle() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open('MoneyAppDB', 1);
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                    const db = request.result;
+                    const transaction = db.transaction(['settings'], 'readonly');
+                    const store = transaction.objectStore('settings');
+                    const getReq = store.get('smsFileHandle');
+                    getReq.onsuccess = () => resolve(getReq.result);
+                    getReq.onerror = () => reject(getReq.error);
+                };
+                request.onupgradeneeded = () => {
+                    const db = request.result;
+                    if (!db.objectStoreNames.contains('settings')) {
+                        db.createObjectStore('settings');
+                    }
+                };
+            });
+        }
+
+        async function saveSmsFileHandle(handle) {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open('MoneyAppDB', 1);
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                    const db = request.result;
+                    const transaction = db.transaction(['settings'], 'readwrite');
+                    const store = transaction.objectStore('settings');
+                    store.put(handle, 'smsFileHandle');
+                    transaction.oncomplete = () => resolve();
+                    transaction.onerror = () => reject(transaction.error);
+                };
+                request.onupgradeneeded = () => {
+                    const db = request.result;
+                    if (!db.objectStoreNames.contains('settings')) {
+                        db.createObjectStore('settings');
+                    }
+                };
+            });
+        }
+
+        async function clearSmsFileHandle() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open('MoneyAppDB', 1);
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                    const db = request.result;
+                    const transaction = db.transaction(['settings'], 'readwrite');
+                    const store = transaction.objectStore('settings');
+                    store.delete('smsFileHandle');
+                    transaction.oncomplete = () => resolve();
+                    transaction.onerror = () => reject(transaction.error);
+                };
+                request.onupgradeneeded = () => {
+                    const db = request.result;
+                    if (!db.objectStoreNames.contains('settings')) {
+                        db.createObjectStore('settings');
+                    }
+                };
+            });
+        }
 
         window.processSmsFileContent = async function (content) {
             if (!content || !content.trim()) {
@@ -19421,6 +19602,8 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
             showNotification(`Imported ${processed} SMS messages${errors > 0 ? ` (${errors} errors)` : ''}`);
         };
+
+
 
         window.setTransactionType = function (type) {
             currentTransactionType = type;

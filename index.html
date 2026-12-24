@@ -18971,7 +18971,9 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 const liveKeys = snap.exists() ? Object.keys(snap.val()) : [];
                 const keptKeys = snapshot.historyKeys.filter(k => k && !String(k).startsWith('local_'));
                 liveKeys.forEach(k => {
-                    if (!keptKeys.includes(k)) set(ref(database, `users/${username}/history/${k}`), null);
+                    // SAFETY: DISABLED - This code deletes history not in snapshot
+                    // If snapshot is empty/corrupted, it deletes ALL history
+                    // if (!keptKeys.includes(k)) set(ref(database, `users/${username}/history/${k}`), null);
                 });
                 snapshot.history.forEach((item, i) => {
                     const key = snapshot.historyKeys[i];
@@ -18984,7 +18986,8 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 const liveKeys = snap.exists() ? Object.keys(snap.val()) : [];
                 const keptKeys = snapshot.goalKeys.filter(Boolean);
                 liveKeys.forEach(k => {
-                    if (!keptKeys.includes(k)) set(ref(database, `users/${username}/goals/${k}`), null);
+                    // SAFETY: DISABLED - This code deletes goals not in snapshot
+                    // if (!keptKeys.includes(k)) set(ref(database, `users/${username}/goals/${k}`), null);
                 });
                 snapshot.goals.forEach((goal, i) => {
                     const key = snapshot.goalKeys[i];

@@ -19466,7 +19466,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     try {
                         const file = await fileHandle.getFile();
                         const content = await file.text();
-                        await processSmsFileContent(content);
+                        await processSmsFileContent(content, fileHandle);
                     } catch (e) {
                         console.error('Error reading file:', e);
                         showNotification('Failed to read file. Please select it again.', true);
@@ -19496,7 +19496,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 const reader = new FileReader();
                 reader.onload = function (e) {
                     const content = e.target.result;
-                    processSmsFileContent(content);
+                    processSmsFileContent(content, null); // null = no file handle (iOS)
                     document.body.removeChild(input);
                 };
                 reader.onerror = function () {
@@ -19573,7 +19573,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             });
         }
 
-        window.processSmsFileContent = async function (content) {
+        window.processSmsFileContent = async function (content, fileHandle = null) {
             if (!content || !content.trim()) {
                 showNotification('File is empty', true);
                 return;
@@ -19600,7 +19600,25 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 }
             }
 
-            showNotification(`Imported ${processed} SMS messages${errors > 0 ? ` (${errors} errors)` : ''}`);
+            if (processed > 0) {
+                // Clear the file after successful import (desktop browsers only)
+                if (fileHandle && 'createWritable' in fileHandle) {
+                    try {
+                        const writable = await fileHandle.createWritable();
+                        await writable.write('');
+                        await writable.close();
+                    } catch (e) {
+                        console.error('Failed to clear file:', e);
+                    }
+                } else {
+                    // iOS Safari - can't clear file automatically
+                    showNotification(`Imported ${processed} SMS. Please clear offline-sms.txt manually.`, false);
+                    return;
+                }
+                showNotification(`Imported ${processed} SMS messages. File cleared.${errors > 0 ? ` (${errors} errors)` : ''}`, false);
+            } else {
+                showNotification(`Imported ${processed} SMS messages${errors > 0 ? ` (${errors} errors)` : ''}`);
+            }
         };
 
 

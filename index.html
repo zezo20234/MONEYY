@@ -13808,10 +13808,10 @@ Use the conversation history provided to you to remember what's already been sai
             setTimeout(() => { const ta = document.getElementById('smsManualText'); if (ta) ta.focus(); }, 50);
         };
 
-        window.smsManualSubmit = async function () {
+        window.smsManualSubmit = async function (text = null, showUI = true) {
             if (!currentUser) return;
-            const ta = document.getElementById('smsManualText');
-            const p = smsParseManual(ta ? ta.value : '');
+            const smsText = text || (document.getElementById('smsManualText')?.value || '');
+            const p = smsParseManual(smsText);
             if (!p) { showNotification('Could not find an amount (look for "Amount: 50 SAR")', true); return; }
             try {
                 const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -13819,8 +13819,10 @@ Use the conversation history provided to you to remember what's already been sai
                     ...(p.income ? { type: 'topup' } : {}),
                     amount: p.amount, store: p.store, createdAt: Date.now(), purchasedAt: p.at || Date.now()
                 });
-                const m = document.getElementById('smsManualModal');
-                if (m) m.remove();
+                if (showUI) {
+                    const m = document.getElementById('smsManualModal');
+                    if (m) m.remove();
+                }
             } catch (e) {
                 console.error(e);
                 showNotification('Could not save it — check your connection and try again', true);
@@ -13849,6 +13851,7 @@ Use the conversation history provided to you to remember what's already been sai
                     <div style="font-size:13px;opacity:.6;margin:16px 0 0;">Is this income or an expense?</div>
                     <button onclick="smsSetMode('${item.id}','expense')" style="width:100%;padding:14px;margin-top:10px;border:none;border-radius:14px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#ff7b5c,#e0483a);cursor:pointer;">➖ Expense<span style="opacity:.85;font-weight:500;"> (I spent it)</span>${hint(item.kind !== 'topup')}</button>
                     <button onclick="smsSetMode('${item.id}','income')" style="width:100%;padding:14px;margin-top:10px;border:none;border-radius:14px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#2ed573,#17a85a);cursor:pointer;">➕ Income<span style="opacity:.85;font-weight:500;"> (money in)</span>${hint(item.kind === 'topup')}</button>
+                    <button onclick="smsSetMode('${item.id}','allowance')" style="width:100%;padding:14px;margin-top:10px;border:none;border-radius:14px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#667eea,#4a5fd0);cursor:pointer;">💰 Allowance<span style="opacity:.85;font-weight:500;"> (monthly allowance)</span></button>
                     <button onclick="smsDecline('${item.id}')" style="width:100%;padding:12px;margin-top:14px;border:1px solid rgba(255,255,255,.25);border-radius:14px;font-size:15px;color:#ff6b6b;background:transparent;cursor:pointer;">✖ Decline — this was a mistake</button>
                 </div>`;
             document.body.appendChild(el);
@@ -13905,6 +13908,64 @@ Use the conversation history provided to you to remember what's already been sai
             }
         };
 
+        function renderAllowancePopup(item) {
+            const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            const el = document.createElement('div');
+            el.id = 'smsPopup';
+            el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
+            el.innerHTML = `
+                <div style="width:100%;max-width:380px;max-height:92vh;overflow-y:auto;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius: 10px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center;">
+                    <button onclick="smsSetMode('${item.id}',null)" style="display:block;margin:0 0 6px;padding:4px 2px;border:none;background:transparent;color:rgba(255,255,255,.6);font-size:13px;cursor:pointer;text-align:left;">← Back</button>
+                    <div style="font-size:34px;">💰</div>
+                    <div style="font-size:13px;opacity:.7;margin-top:2px;">Allowance received${smsQueue.length > 1 ? ` · ${smsQueue.length - 1} more waiting` : ''}</div>
+                    ${smsAmountInput(item, '#667eea')}
+                    <div style="font-size:14px;opacity:.8;word-break:break-word;">${esc(item.store)}</div>
+                    ${item.at ? `<div style="font-size:12px;opacity:.55;margin-top:4px;">${esc(new Date(item.at).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }))}</div>` : ''}
+                    <div style="font-size:13px;opacity:.6;margin:14px 0 0;">How should this allowance be split?</div>
+                    <button onclick="smsPickAllowance('${item.id}','usual')" style="width:100%;padding:14px;margin-top:10px;border:none;border-radius:14px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#2ed573,#17a85a);cursor:pointer;">✅ Usual<span style="opacity:.85;font-weight:500;"> (normal split)</span></button>
+                    <button onclick="smsPickAllowance('${item.id}','different')" style="width:100%;padding:14px;margin-top:10px;border:none;border-radius:14px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#667eea,#4a5fd0);cursor:pointer;">✏️ Different<span style="opacity:.85;font-weight:500;"> (custom amount/split)</span></button>
+                    <button onclick="smsDecline('${item.id}')" style="width:100%;padding:12px;margin-top:14px;border:1px solid rgba(255,255,255,.25);border-radius:14px;font-size:15px;color:#ff6b6b;background:transparent;cursor:pointer;">✖ Decline — this was a mistake</button>
+                </div>`;
+            document.body.appendChild(el);
+        }
+
+        window.smsPickAllowance = async function (id, type) {
+            if (smsBusy || !currentUser) return;
+            const item = smsQueue.find((x) => x.id === id);
+            if (!item) return;
+            const amount = smsReadAmount(item);
+            if (amount === null) return;
+            
+            if (type === 'usual') {
+                // Use the usual allowance split
+                const total = getUsualAllowanceAmount();
+                const s = computeAllowanceSplit(total, 'normal');
+                smsBusy = true;
+                try {
+                    const r = await runTransaction(ref(database, `users/${currentUser.username}/pendingSms/${id}`), (cur) => cur ? null : undefined);
+                    if (!r.committed) return;
+                    balances.hangout = r2(balances.hangout + s.hangout);
+                    balances.savings = r2(balances.savings + s.savings);
+                    saveBalances();
+                    playMoneySound();
+                    const when = item.at && item.at < Date.now() ? { date: new Date(item.at).toISOString() } : {};
+                    addToHistory('Allowance', total, 'hangout', `Allowance from ${item.store || 'UrPay'}`, '💰', when);
+                    delete smsDraft[id];
+                    showNotification(`Added allowance: ${s.hangout} ⃁ Hangout + ${s.savings} ⃁ Savings`);
+                } catch (e) {
+                    console.error(e);
+                    showNotification('Could not save it — check your connection and try again', true);
+                } finally {
+                    smsBusy = false;
+                }
+            } else if (type === 'different') {
+                // Open the allowance modal for custom amount/split
+                const old = document.getElementById('smsPopup');
+                if (old) old.remove();
+                openAllowanceModal();
+            }
+        };
+
         function renderSmsPopup() {
             const old = document.getElementById('smsPopup');
             const item = smsQueue[0];
@@ -13920,6 +13981,7 @@ Use the conversation history provided to you to remember what's already been sai
             const mode = smsGetDraft(item.id).mode;
             if (!mode) { renderIncomeExpenseAsk(item); return; }
             if (mode === 'income') { renderTopupPopup(item); return; }
+            if (mode === 'allowance') { renderAllowancePopup(item); return; }
 
             const draft = smsGetDraft(item.id);
             const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -19240,6 +19302,8 @@ JSON: {"score": 1, "reason": "short reason"}`;
         let currentTransactionType = 'expense';
         let addBtnPressTimer = null;
         let addBtnLongPress = false;
+        let addBtnLastTap = 0;
+        let addBtnTapTimeout = null;
 
         window.startAddBtnPress = function () {
             addBtnLongPress = false;
@@ -19256,8 +19320,24 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 addBtnPressTimer = null;
             }
             if (!addBtnLongPress) {
-                // Short press - open transaction modal
-                openNewTransactionModal();
+                // Check for double-tap
+                const now = Date.now();
+                if (now - addBtnLastTap < 300) {
+                    // Double-tap detected - import SMS file
+                    clearTimeout(addBtnTapTimeout);
+                    addBtnTapTimeout = null;
+                    addBtnLastTap = 0;
+                    importSmsFile();
+                } else {
+                    // First tap - wait to see if second tap comes
+                    addBtnLastTap = now;
+                    addBtnTapTimeout = setTimeout(() => {
+                        // No second tap within 300ms - it's a single tap
+                        addBtnLastTap = 0;
+                        addBtnTapTimeout = null;
+                        openNewTransactionModal();
+                    }, 300);
+                }
             }
             addBtnLongPress = false;
         };
@@ -19275,6 +19355,71 @@ JSON: {"score": 1, "reason": "short reason"}`;
             document.getElementById('newTransactionType').value = 'food';
             setTransactionType('expense');
             document.getElementById('newTransactionModal').classList.add('active');
+        };
+
+        window.importSmsFile = function () {
+            if (!currentUser) {
+                showNotification('Please login first', true);
+                return;
+            }
+            // Create hidden file input
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.txt';
+            input.style.display = 'none';
+            document.body.appendChild(input);
+
+            input.onchange = function (e) {
+                const file = e.target.files[0];
+                if (!file) {
+                    document.body.removeChild(input);
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    const content = e.target.result;
+                    processSmsFileContent(content);
+                    document.body.removeChild(input);
+                };
+                reader.onerror = function () {
+                    showNotification('Failed to read file', true);
+                    document.body.removeChild(input);
+                };
+                reader.readAsText(file);
+            };
+
+            input.click();
+        };
+
+        window.processSmsFileContent = async function (content) {
+            if (!content || !content.trim()) {
+                showNotification('File is empty', true);
+                return;
+            }
+
+            // Split by ~~~ separator
+            const messages = content.split('~~~').map(m => m.trim()).filter(m => m.length > 10);
+
+            if (messages.length === 0) {
+                showNotification('No valid SMS messages found', true);
+                return;
+            }
+
+            let processed = 0;
+            let errors = 0;
+
+            for (const msg of messages) {
+                try {
+                    await smsManualSubmit(msg, false); // false = don't show UI for each
+                    processed++;
+                } catch (e) {
+                    console.error('Failed to process SMS:', e);
+                    errors++;
+                }
+            }
+
+            showNotification(`Imported ${processed} SMS messages${errors > 0 ? ` (${errors} errors)` : ''}`);
         };
 
         window.setTransactionType = function (type) {

@@ -5672,7 +5672,7 @@
             </div>
 
             <!-- Fixed Add Transaction Button (above tab bar, right side) -->
-            <button class="fixed-add-btn" id="addTransactionBtn" onmousedown="startAddBtnPress()" onmouseup="endAddBtnPress()" onmouseleave="endAddBtnPress()" ontouchstart="startAddBtnPress()" ontouchend="endAddBtnPress()" onclick="return false;">
+            <button class="fixed-add-btn" onclick="openNewTransactionModal()">
                 <img src="./ADD+.png" alt="Add Transaction" style="width: 100%; height: 100%; object-fit: contain;">
             </button>
 
@@ -7061,14 +7061,6 @@
                         <button type="button" class="modal-btn confirm" onclick="adminAddPoints()">Add</button>
                     </div>
                 </div>
-            </div>
-
-            <!-- SMS Import section -->
-            <div class="form-group">
-                <label class="form-label">📩 Import SMS from File</label>
-                <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">Double-tap the Add Transaction button to import. First time: select file. After that: automatic (desktop only).</small>
-                <button type="button" class="modal-btn confirm" style="width:100%; background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);"
-                    onclick="importSmsFile()">📥 Select SMS File (First Time)</button>
             </div>
 
             <!-- My Card section -->
@@ -10634,24 +10626,6 @@
                         break;
                     }
                 }
-
-                // 4) SMS entries made while offline.
-                const smsQueue = getPendingSmsQueue();
-                if (smsQueue.length > 0) {
-                    const failedSms = [];
-                    for (const item of smsQueue) {
-                        try {
-                            await set(ref(database, `users/${username}/pendingSms/${item.id}`), item);
-                        } catch (e) {
-                            console.error('Failed to sync SMS:', e);
-                            failedSms.push(item);
-                        }
-                    }
-                    if (failedSms.length < smsQueue.length) {
-                        setPendingSmsQueue(failedSms);
-                        showNotification(`Synced ${smsQueue.length - failedSms.length} SMS messages${failedSms.length > 0 ? ` (${failedSms.length} still queued)` : ''}`, false);
-                    }
-                }
             } finally {
                 flushInProgress = false;
             }
@@ -13834,74 +13808,24 @@ Use the conversation history provided to you to remember what's already been sai
             setTimeout(() => { const ta = document.getElementById('smsManualText'); if (ta) ta.focus(); }, 50);
         };
 
-        window.smsManualSubmit = async function (text = null, showUI = true) {
+        window.smsManualSubmit = async function () {
             if (!currentUser) return;
-            const smsText = text || (document.getElementById('smsManualText')?.value || '');
-            const p = smsParseManual(smsText);
+            const ta = document.getElementById('smsManualText');
+            const p = smsParseManual(ta ? ta.value : '');
             if (!p) { showNotification('Could not find an amount (look for "Amount: 50 SAR")', true); return; }
-
-            const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-            const smsData = {
-                ...(p.income ? { type: 'topup' } : {}),
-                amount: p.amount, store: p.store, createdAt: Date.now(), purchasedAt: p.at || Date.now()
-            };
-
             try {
-                await set(ref(database, `users/${currentUser.username}/pendingSms/${id}`), smsData);
-                if (showUI) {
-                    const m = document.getElementById('smsManualModal');
-                    if (m) m.remove();
-                }
+                const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+                await set(ref(database, `users/${currentUser.username}/pendingSms/${id}`), {
+                    ...(p.income ? { type: 'topup' } : {}),
+                    amount: p.amount, store: p.store, createdAt: Date.now(), purchasedAt: p.at || Date.now()
+                });
+                const m = document.getElementById('smsManualModal');
+                if (m) m.remove();
             } catch (e) {
                 console.error(e);
-                // Offline: queue locally
-                const pendingQueue = getPendingSmsQueue();
-                pendingQueue.push({ id, ...smsData });
-                setPendingSmsQueue(pendingQueue);
-                showNotification('Offline: SMS queued. Will sync when online.', false);
-                if (showUI) {
-                    const m = document.getElementById('smsManualModal');
-                    if (m) m.remove();
-                }
+                showNotification('Could not save it — check your connection and try again', true);
             }
         };
-
-        function getPendingSmsQueue() {
-            try {
-                const stored = localStorage.getItem(`pendingSmsQueue_${currentUser?.username}`);
-                return stored ? JSON.parse(stored) : [];
-            } catch {
-                return [];
-            }
-        }
-
-        function setPendingSmsQueue(queue) {
-            try {
-                localStorage.setItem(`pendingSmsQueue_${currentUser?.username}`, JSON.stringify(queue));
-            } catch (e) {
-                console.error('Failed to save pending SMS queue:', e);
-            }
-        }
-
-        async function flushPendingSmsQueue() {
-            const queue = getPendingSmsQueue();
-            if (queue.length === 0) return;
-
-            const failed = [];
-            for (const item of queue) {
-                try {
-                    await set(ref(database, `users/${currentUser.username}/pendingSms/${item.id}`), item);
-                } catch (e) {
-                    console.error('Failed to sync SMS:', e);
-                    failed.push(item);
-                }
-            }
-
-            if (failed.length < queue.length) {
-                setPendingSmsQueue(failed);
-                showNotification(`Synced ${queue.length - failed.length} SMS messages${failed.length > 0 ? ` (${failed.length} still queued)` : ''}`, false);
-            }
-        }
 
         // Step 1 for every UrPay message: is it money OUT (expense) or money IN (income)?
         window.smsSetMode = function (id, m) {
@@ -13925,7 +13849,6 @@ Use the conversation history provided to you to remember what's already been sai
                     <div style="font-size:13px;opacity:.6;margin:16px 0 0;">Is this income or an expense?</div>
                     <button onclick="smsSetMode('${item.id}','expense')" style="width:100%;padding:14px;margin-top:10px;border:none;border-radius:14px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#ff7b5c,#e0483a);cursor:pointer;">➖ Expense<span style="opacity:.85;font-weight:500;"> (I spent it)</span>${hint(item.kind !== 'topup')}</button>
                     <button onclick="smsSetMode('${item.id}','income')" style="width:100%;padding:14px;margin-top:10px;border:none;border-radius:14px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#2ed573,#17a85a);cursor:pointer;">➕ Income<span style="opacity:.85;font-weight:500;"> (money in)</span>${hint(item.kind === 'topup')}</button>
-                    <button onclick="smsSetMode('${item.id}','allowance')" style="width:100%;padding:14px;margin-top:10px;border:none;border-radius:14px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#667eea,#4a5fd0);cursor:pointer;">💰 Allowance<span style="opacity:.85;font-weight:500;"> (monthly allowance)</span></button>
                     <button onclick="smsDecline('${item.id}')" style="width:100%;padding:12px;margin-top:14px;border:1px solid rgba(255,255,255,.25);border-radius:14px;font-size:15px;color:#ff6b6b;background:transparent;cursor:pointer;">✖ Decline — this was a mistake</button>
                 </div>`;
             document.body.appendChild(el);
@@ -13982,64 +13905,6 @@ Use the conversation history provided to you to remember what's already been sai
             }
         };
 
-        function renderAllowancePopup(item) {
-            const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-            const el = document.createElement('div');
-            el.id = 'smsPopup';
-            el.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
-            el.innerHTML = `
-                <div style="width:100%;max-width:380px;max-height:92vh;overflow-y:auto;background:#1a1a2e;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius: 10px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center;">
-                    <button onclick="smsSetMode('${item.id}',null)" style="display:block;margin:0 0 6px;padding:4px 2px;border:none;background:transparent;color:rgba(255,255,255,.6);font-size:13px;cursor:pointer;text-align:left;">← Back</button>
-                    <div style="font-size:34px;">💰</div>
-                    <div style="font-size:13px;opacity:.7;margin-top:2px;">Allowance received${smsQueue.length > 1 ? ` · ${smsQueue.length - 1} more waiting` : ''}</div>
-                    ${smsAmountInput(item, '#667eea')}
-                    <div style="font-size:14px;opacity:.8;word-break:break-word;">${esc(item.store)}</div>
-                    ${item.at ? `<div style="font-size:12px;opacity:.55;margin-top:4px;">${esc(new Date(item.at).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }))}</div>` : ''}
-                    <div style="font-size:13px;opacity:.6;margin:14px 0 0;">How should this allowance be split?</div>
-                    <button onclick="smsPickAllowance('${item.id}','usual')" style="width:100%;padding:14px;margin-top:10px;border:none;border-radius:14px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#2ed573,#17a85a);cursor:pointer;">✅ Usual<span style="opacity:.85;font-weight:500;"> (normal split)</span></button>
-                    <button onclick="smsPickAllowance('${item.id}','different')" style="width:100%;padding:14px;margin-top:10px;border:none;border-radius:14px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#667eea,#4a5fd0);cursor:pointer;">✏️ Different<span style="opacity:.85;font-weight:500;"> (custom amount/split)</span></button>
-                    <button onclick="smsDecline('${item.id}')" style="width:100%;padding:12px;margin-top:14px;border:1px solid rgba(255,255,255,.25);border-radius:14px;font-size:15px;color:#ff6b6b;background:transparent;cursor:pointer;">✖ Decline — this was a mistake</button>
-                </div>`;
-            document.body.appendChild(el);
-        }
-
-        window.smsPickAllowance = async function (id, type) {
-            if (smsBusy || !currentUser) return;
-            const item = smsQueue.find((x) => x.id === id);
-            if (!item) return;
-            const amount = smsReadAmount(item);
-            if (amount === null) return;
-            
-            if (type === 'usual') {
-                // Use the usual allowance split
-                const total = getUsualAllowanceAmount();
-                const s = computeAllowanceSplit(total, 'normal');
-                smsBusy = true;
-                try {
-                    const r = await runTransaction(ref(database, `users/${currentUser.username}/pendingSms/${id}`), (cur) => cur ? null : undefined);
-                    if (!r.committed) return;
-                    balances.hangout = r2(balances.hangout + s.hangout);
-                    balances.savings = r2(balances.savings + s.savings);
-                    saveBalances();
-                    playMoneySound();
-                    const when = item.at && item.at < Date.now() ? { date: new Date(item.at).toISOString() } : {};
-                    addToHistory('Allowance', total, 'hangout', `Allowance from ${item.store || 'UrPay'}`, '💰', when);
-                    delete smsDraft[id];
-                    showNotification(`Added allowance: ${s.hangout} ⃁ Hangout + ${s.savings} ⃁ Savings`);
-                } catch (e) {
-                    console.error(e);
-                    showNotification('Could not save it — check your connection and try again', true);
-                } finally {
-                    smsBusy = false;
-                }
-            } else if (type === 'different') {
-                // Open the allowance modal for custom amount/split
-                const old = document.getElementById('smsPopup');
-                if (old) old.remove();
-                openAllowanceModal();
-            }
-        };
-
         function renderSmsPopup() {
             const old = document.getElementById('smsPopup');
             const item = smsQueue[0];
@@ -14055,7 +13920,6 @@ Use the conversation history provided to you to remember what's already been sai
             const mode = smsGetDraft(item.id).mode;
             if (!mode) { renderIncomeExpenseAsk(item); return; }
             if (mode === 'income') { renderTopupPopup(item); return; }
-            if (mode === 'allowance') { renderAllowancePopup(item); return; }
 
             const draft = smsGetDraft(item.id);
             const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16483,12 +16347,6 @@ Use the conversation history provided to you to remember what's already been sai
             const refreshBtn = document.getElementById('aiWeeklyRefreshBtn');
             const today = new Date().toDateString();
 
-            // Check if elements exist
-            if (!contentEl) {
-                console.log('aiWeeklyContent element not found');
-                return;
-            }
-
             // Check if balances exists (might not be loaded yet)
             if (typeof balances === 'undefined' || !balances) {
                 contentEl.innerHTML = '⏳ Loading balance data...';
@@ -16646,10 +16504,8 @@ Be specific, mention actual amounts and categories. Be encouraging but honest. N
                         const errorMsg = error.message || error.toString();
                         contentEl.innerHTML = `<div style="font-size: 11px; color: rgba(255,100,100,0.8); margin-bottom: 8px;">⚠️ AI error: ${errorMsg}</div>` + basicSummary;
                     } finally {
-                        if (refreshBtn) {
-                            refreshBtn.disabled = false;
-                            refreshBtn.style.opacity = '1';
-                        }
+                        refreshBtn.disabled = false;
+                        refreshBtn.style.opacity = '1';
                     }
                 }, 500); // Small delay to not block UI
         };
@@ -19382,61 +19238,6 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
         // ===== New Transaction Modal =====
         let currentTransactionType = 'expense';
-        let addBtnPressTimer = null;
-        let addBtnLongPress = false;
-        let addBtnLastTap = 0;
-        let addBtnTapTimeout = null;
-
-        window.startAddBtnPress = function () {
-            addBtnLongPress = false;
-            addBtnPressTimer = setTimeout(() => {
-                addBtnLongPress = true;
-                // Long press - open allowance flow directly
-                startAllowanceFlow();
-            }, 500); // 500ms long press
-        };
-
-        window.endAddBtnPress = function () {
-            if (addBtnPressTimer) {
-                clearTimeout(addBtnPressTimer);
-                addBtnPressTimer = null;
-            }
-            if (!addBtnLongPress) {
-                // Check for double-tap
-                const now = Date.now();
-                if (now - addBtnLastTap < 300) {
-                    // Double-tap detected - import SMS file
-                    clearTimeout(addBtnTapTimeout);
-                    addBtnTapTimeout = null;
-                    addBtnLastTap = 0;
-                    importSmsFile();
-                } else {
-                    // First tap - wait to see if second tap comes
-                    addBtnLastTap = now;
-                    addBtnTapTimeout = setTimeout(() => {
-                        // No second tap within 300ms - it's a single tap
-                        addBtnLastTap = 0;
-                        addBtnTapTimeout = null;
-                        openNewTransactionModal();
-                    }, 300);
-                }
-            }
-            addBtnLongPress = false;
-        };
-
-        // Prevent double-firing from mouse + touch events
-        let addBtnLastEventTime = 0;
-        const addBtnEventDebounce = 100; // ms
-
-        document.getElementById('addTransactionBtn')?.addEventListener('click', function(e) {
-            const now = Date.now();
-            if (now - addBtnLastEventTime < addBtnEventDebounce) {
-                e.preventDefault();
-                e.stopPropagation();
-                return;
-            }
-            addBtnLastEventTime = now;
-        });
 
         window.openNewTransactionModal = function () {
             if (!currentUser) {
@@ -19452,198 +19253,6 @@ JSON: {"score": 1, "reason": "short reason"}`;
             setTransactionType('expense');
             document.getElementById('newTransactionModal').classList.add('active');
         };
-
-        window.importSmsFile = async function () {
-            if (!currentUser) {
-                showNotification('Please login first', true);
-                return;
-            }
-
-            // Check if File System Access API is available (Chrome/Edge on desktop)
-            if ('showOpenFilePicker' in window) {
-                try {
-                    let fileHandle = await getSmsFileHandle();
-
-                    if (!fileHandle) {
-                        // First time - ask user to select the file
-                        try {
-                            [fileHandle] = await window.showOpenFilePicker({
-                                types: [{
-                                    description: 'Text files',
-                                    accept: { 'text/plain': ['.txt'] }
-                                }],
-                                multiple: false
-                            });
-                            // Save the handle for next time
-                            await saveSmsFileHandle(fileHandle);
-                            showNotification('File remembered! Double-tap Add button to auto-import next time.', false);
-                        } catch (e) {
-                            if (e.name === 'AbortError') {
-                                return; // User cancelled
-                            }
-                            throw e;
-                        }
-                    }
-
-                    try {
-                        const file = await fileHandle.getFile();
-                        const content = await file.text();
-                        await processSmsFileContent(content, fileHandle);
-                    } catch (e) {
-                        console.error('Error reading file:', e);
-                        showNotification('Failed to read file. Please select it again.', true);
-                        await clearSmsFileHandle();
-                    }
-                    return;
-                } catch (e) {
-                    console.error('File System Access API error:', e);
-                    // Fall through to fallback
-                }
-            }
-
-            // Fallback for iOS Safari and other browsers
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = '.txt';
-            input.style.display = 'none';
-            document.body.appendChild(input);
-
-            input.onchange = function (e) {
-                const file = e.target.files[0];
-                if (!file) {
-                    document.body.removeChild(input);
-                    return;
-                }
-
-                const reader = new FileReader();
-                reader.onload = function (e) {
-                    const content = e.target.result;
-                    processSmsFileContent(content, null); // null = no file handle (iOS)
-                    document.body.removeChild(input);
-                };
-                reader.onerror = function () {
-                    showNotification('Failed to read file', true);
-                    document.body.removeChild(input);
-                };
-                reader.readAsText(file);
-            };
-
-            input.click();
-        };
-
-        // IndexedDB helpers for storing file handle
-        async function getSmsFileHandle() {
-            return new Promise((resolve, reject) => {
-                const request = indexedDB.open('MoneyAppDB', 1);
-                request.onerror = () => reject(request.error);
-                request.onsuccess = () => {
-                    const db = request.result;
-                    const transaction = db.transaction(['settings'], 'readonly');
-                    const store = transaction.objectStore('settings');
-                    const getReq = store.get('smsFileHandle');
-                    getReq.onsuccess = () => resolve(getReq.result);
-                    getReq.onerror = () => reject(getReq.error);
-                };
-                request.onupgradeneeded = () => {
-                    const db = request.result;
-                    if (!db.objectStoreNames.contains('settings')) {
-                        db.createObjectStore('settings');
-                    }
-                };
-            });
-        }
-
-        async function saveSmsFileHandle(handle) {
-            return new Promise((resolve, reject) => {
-                const request = indexedDB.open('MoneyAppDB', 1);
-                request.onerror = () => reject(request.error);
-                request.onsuccess = () => {
-                    const db = request.result;
-                    const transaction = db.transaction(['settings'], 'readwrite');
-                    const store = transaction.objectStore('settings');
-                    store.put(handle, 'smsFileHandle');
-                    transaction.oncomplete = () => resolve();
-                    transaction.onerror = () => reject(transaction.error);
-                };
-                request.onupgradeneeded = () => {
-                    const db = request.result;
-                    if (!db.objectStoreNames.contains('settings')) {
-                        db.createObjectStore('settings');
-                    }
-                };
-            });
-        }
-
-        async function clearSmsFileHandle() {
-            return new Promise((resolve, reject) => {
-                const request = indexedDB.open('MoneyAppDB', 1);
-                request.onerror = () => reject(request.error);
-                request.onsuccess = () => {
-                    const db = request.result;
-                    const transaction = db.transaction(['settings'], 'readwrite');
-                    const store = transaction.objectStore('settings');
-                    store.delete('smsFileHandle');
-                    transaction.oncomplete = () => resolve();
-                    transaction.onerror = () => reject(transaction.error);
-                };
-                request.onupgradeneeded = () => {
-                    const db = request.result;
-                    if (!db.objectStoreNames.contains('settings')) {
-                        db.createObjectStore('settings');
-                    }
-                };
-            });
-        }
-
-        window.processSmsFileContent = async function (content, fileHandle = null) {
-            if (!content || !content.trim()) {
-                showNotification('File is empty', true);
-                return;
-            }
-
-            // Split by ~~~ separator
-            const messages = content.split('~~~').map(m => m.trim()).filter(m => m.length > 10);
-
-            if (messages.length === 0) {
-                showNotification('No valid SMS messages found', true);
-                return;
-            }
-
-            let processed = 0;
-            let errors = 0;
-
-            for (const msg of messages) {
-                try {
-                    await smsManualSubmit(msg, false); // false = don't show UI for each
-                    processed++;
-                } catch (e) {
-                    console.error('Failed to process SMS:', e);
-                    errors++;
-                }
-            }
-
-            if (processed > 0) {
-                // Clear the file after successful import (desktop browsers only)
-                if (fileHandle && 'createWritable' in fileHandle) {
-                    try {
-                        const writable = await fileHandle.createWritable();
-                        await writable.write('');
-                        await writable.close();
-                    } catch (e) {
-                        console.error('Failed to clear file:', e);
-                    }
-                } else {
-                    // iOS Safari - can't clear file automatically
-                    showNotification(`Imported ${processed} SMS. Please clear offline-sms.txt manually.`, false);
-                    return;
-                }
-                showNotification(`Imported ${processed} SMS messages. File cleared.${errors > 0 ? ` (${errors} errors)` : ''}`, false);
-            } else {
-                showNotification(`Imported ${processed} SMS messages${errors > 0 ? ` (${errors} errors)` : ''}`);
-            }
-        };
-
-
 
         window.setTransactionType = function (type) {
             currentTransactionType = type;

@@ -5672,7 +5672,7 @@
             </div>
 
             <!-- Fixed Add Transaction Button (above tab bar, right side) -->
-            <button class="fixed-add-btn" id="addTransactionBtn" onmousedown="startAddBtnPress()" onmouseup="endAddBtnPress()" onmouseleave="endAddBtnPress()" ontouchstart="startAddBtnPress()" ontouchend="endAddBtnPress()">
+            <button class="fixed-add-btn" id="addTransactionBtn" onmousedown="startAddBtnPress()" onmouseup="endAddBtnPress()" onmouseleave="endAddBtnPress()" ontouchstart="startAddBtnPress()" ontouchend="endAddBtnPress()" onclick="return false;">
                 <img src="./ADD+.png" alt="Add Transaction" style="width: 100%; height: 100%; object-fit: contain;">
             </button>
 
@@ -16483,6 +16483,12 @@ Use the conversation history provided to you to remember what's already been sai
             const refreshBtn = document.getElementById('aiWeeklyRefreshBtn');
             const today = new Date().toDateString();
 
+            // Check if elements exist
+            if (!contentEl) {
+                console.log('aiWeeklyContent element not found');
+                return;
+            }
+
             // Check if balances exists (might not be loaded yet)
             if (typeof balances === 'undefined' || !balances) {
                 contentEl.innerHTML = '⏳ Loading balance data...';
@@ -16640,8 +16646,10 @@ Be specific, mention actual amounts and categories. Be encouraging but honest. N
                         const errorMsg = error.message || error.toString();
                         contentEl.innerHTML = `<div style="font-size: 11px; color: rgba(255,100,100,0.8); margin-bottom: 8px;">⚠️ AI error: ${errorMsg}</div>` + basicSummary;
                     } finally {
-                        refreshBtn.disabled = false;
-                        refreshBtn.style.opacity = '1';
+                        if (refreshBtn) {
+                            refreshBtn.disabled = false;
+                            refreshBtn.style.opacity = '1';
+                        }
                     }
                 }, 500); // Small delay to not block UI
         };
@@ -19415,6 +19423,20 @@ JSON: {"score": 1, "reason": "short reason"}`;
             }
             addBtnLongPress = false;
         };
+
+        // Prevent double-firing from mouse + touch events
+        let addBtnLastEventTime = 0;
+        const addBtnEventDebounce = 100; // ms
+
+        document.getElementById('addTransactionBtn')?.addEventListener('click', function(e) {
+            const now = Date.now();
+            if (now - addBtnLastEventTime < addBtnEventDebounce) {
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+            addBtnLastEventTime = now;
+        });
 
         window.openNewTransactionModal = function () {
             if (!currentUser) {

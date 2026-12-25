@@ -7922,9 +7922,18 @@
         }
 
         const configEndpoint = location.hostname.endsWith('github.io') ? 'https://moneyy-sdwg.vercel.app/api/firebase-config' : '/api/firebase-config';
-        const configResponse = await fetch(configEndpoint, { cache: 'no-store' });
-        if (!configResponse.ok) throw new Error('Firebase configuration is unavailable. Configure the server environment variables described in SECURITY.md.');
-        const firebaseConfig = await configResponse.json();
+        let firebaseConfig;
+        try {
+            const configResponse = await fetch(configEndpoint, { cache: 'no-store' });
+            if (!configResponse.ok) throw new Error('Firebase configuration is unavailable. Configure the server environment variables described in SECURITY.md.');
+            firebaseConfig = await configResponse.json();
+        } catch (configError) {
+            console.error('Failed to load Firebase config:', configError);
+            // Show login screen even if config fails - user can still see the app
+            document.getElementById('splashScreen')?.classList.add('is-hidden');
+            alert('Could not load app configuration. Please check your internet connection and try again.');
+            throw configError;
+        }
         const app = initializeApp(firebaseConfig);
         const database = getDatabase(app);
         const auth = getAuth(app);
@@ -26048,7 +26057,20 @@ JSON: {"score": 1, "reason": "short reason"}`;
         })();
 
         // Restore an existing Firebase Auth session after reload; localStorage usernames never grant access.
+        // Add timeout for slow devices - if auth takes too long, just show login screen
+        let authTimeout = setTimeout(() => {
+            if (!currentUser) {
+                console.log('Auth restoration timed out, showing login screen');
+                const splash = document.getElementById('splashScreen');
+                if (splash) {
+                    splash.classList.add('is-hidden');
+                    setTimeout(() => splash.remove(), 450);
+                }
+            }
+        }, 10000); // 10 second timeout
+
         onAuthStateChanged(auth, async (firebaseUser) => {
+            clearTimeout(authTimeout);
             if (!firebaseUser) return;
             if (currentUser) return;
             try {

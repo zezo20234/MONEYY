@@ -7923,17 +7923,69 @@
 
         const configEndpoint = location.hostname.endsWith('github.io') ? 'https://moneyy-sdwg.vercel.app/api/firebase-config' : '/api/firebase-config';
         let firebaseConfig;
-        try {
-            const configResponse = await fetch(configEndpoint, { cache: 'no-store' });
-            if (!configResponse.ok) throw new Error('Firebase configuration is unavailable. Configure the server environment variables described in SECURITY.md.');
-            firebaseConfig = await configResponse.json();
-        } catch (configError) {
-            console.error('Failed to load Firebase config:', configError);
-            // Show login screen even if config fails - user can still see the app
-            document.getElementById('splashScreen')?.classList.add('is-hidden');
-            alert('Could not load app configuration. Please check your internet connection and try again.');
-            throw configError;
+
+        // Retry logic for Firebase config - some phones have network issues
+        async function fetchConfigWithRetry(maxRetries = 3, delay = 1000) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const configResponse = await fetch(configEndpoint, { cache: 'no-store' });
+                    if (configResponse.ok) {
+                        return await configResponse.json();
+                    }
+                    if (i < maxRetries - 1) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2; // Exponential backoff
+                    }
+                } catch (e) {
+                    if (i < maxRetries - 1) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                    } else {
+                        throw e;
+                    }
+                }
+            }
+            throw new Error('Firebase configuration is unavailable after retries');
         }
+
+        try {
+            firebaseConfig = await fetchConfigWithRetry();
+        } catch (configError) {
+            console.error('Failed to load Firebase config after retries:', configError);
+            // Try to use cached config from localStorage if available
+            const cachedConfig = localStorage.getItem('mm_firebase_config');
+            if (cachedConfig) {
+                try {
+                    firebaseConfig = JSON.parse(cachedConfig);
+                    console.log('Using cached Firebase config');
+                } catch (e) {
+                    console.error('Failed to parse cached config:', e);
+                }
+            }
+
+            if (!firebaseConfig) {
+                // Hide splash screen and show login screen without Firebase
+                document.getElementById('splashScreen')?.classList.add('is-hidden');
+                // Set a flag to disable Firebase features
+                window.firebaseConfigError = true;
+                // Continue with hardcoded fallback config if needed
+                firebaseConfig = {
+                    apiKey: 'AIzaSyCugS0qHKstGZArd5vEBzm-DaLZAIDugo',
+                    authDomain: 'money-e560a.firebaseapp.com',
+                    databaseURL: 'https://money-e560a-default-rtdb.firebaseio.com',
+                    projectId: 'money-e560a',
+                    storageBucket: 'money-e560a.firebasestorage.app',
+                    messagingSenderId: '477551627159',
+                    appId: '1:477551627159:web:b19f853905331f71ee92d2'
+                };
+            }
+        }
+
+        // Cache the config for offline use
+        if (firebaseConfig) {
+            localStorage.setItem('mm_firebase_config', JSON.stringify(firebaseConfig));
+        }
+
         const app = initializeApp(firebaseConfig);
         const database = getDatabase(app);
         const auth = getAuth(app);

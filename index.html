@@ -6826,8 +6826,8 @@
                 <button class="close-btn" onclick="closeModal('loginModal')">&times;</button>
             </div>
             <div class="form-group">
-                <label class="form-label">Username</label>
-                <input type="text" class="form-input" id="loginUsername" placeholder="Enter username">
+                <label class="form-label">Email</label>
+                <input type="email" class="form-input" id="loginEmail" placeholder="Enter your email" autocomplete="username">
             </div>
             <div class="form-group">
                 <label class="form-label">Password</label>
@@ -6837,6 +6837,7 @@
                 <button class="modal-btn cancel" onclick="closeModal('loginModal')">Cancel</button>
                 <button class="modal-btn confirm" onclick="login()">Login</button>
             </div>
+            <div style="text-align:center;margin-top:12px"><a href="#" onclick="resetLoginPassword();return false" style="color:var(--accent-3,#667eea)">First login? Set a new password / Forgot password</a></div>
             <div id="loginSignupPrompt" style="text-align: center; margin-top: 15px;">
                 <span style="color: rgba(255,255,255,0.6);">Don't have an account? </span>
                 <a href="#" onclick="closeModal('loginModal'); openSignupModal();" style="color: var(--accent-3, #667eea);">Sign up</a>
@@ -7245,8 +7246,8 @@
                 </div>
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Ask Zezo for the webhook URL.</small>
                 
-                <!-- Hangout Limit Setting (Hidden - Zezo only via Command Center) -->
-                <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08); display: none;">
+                <!-- Hangout Limit Setting -->
+                <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);">
                     <label class="form-label" style="font-size: 14px;">💸 Hangout Limit</label>
                     <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">When Hangout balance exceeds this limit, the excess is automatically transferred to Savings.</small>
                     <input type="number" class="form-input" id="hangoutLimitInput" placeholder="Enter limit amount" min="0" step="any" inputmode="decimal" style="margin-bottom: 10px;">
@@ -7908,6 +7909,7 @@
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
         import { getDatabase, ref, set, get, update, onValue, push, remove, query, orderByChild, equalTo, runTransaction, goOnline, increment } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+        import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
         // Optional module: if it is missing/stale the app must still open (commands fall back to plain text).
         let normalizeCommand = (input) => String(input || '').trim();
         let formatCommandHelp = () => 'Command help is unavailable right now (command-catalog.js failed to load).';
@@ -7925,6 +7927,7 @@
         const firebaseConfig = await configResponse.json();
         const app = initializeApp(firebaseConfig);
         const database = getDatabase(app);
+        const auth = getAuth(app);
         let globalAIDisabled = false;
 
         // ===== Custom theme colors (Settings > Appearance) =====
@@ -8671,12 +8674,6 @@
             const input = document.getElementById('hangoutLimitInput');
             const display = document.getElementById('hangoutLimitDisplay');
             if (!input || !currentUser) return;
-
-            // Zezo only - hangout limit can only be changed via Command Center
-            if (!admIsZezo()) {
-                showNotification('Only Zezo can change the Hangout limit', true);
-                return;
-            }
 
             const value = parseFloat(input.value);
             if (isNaN(value) || value < 0) {
@@ -13118,7 +13115,7 @@ Use the conversation history provided to you to remember what's already been sai
         // Data structure
         let currentUser = null;
         let userPreferences = {
-            hangoutLimit: 80, // Default hangout limit (only Zezo can change via Command Center)
+            hangoutLimit: 80, // Default hangout limit (users can change in Settings)
             enablePlaystation: false,
             useFixedAmounts: false,
             hangoutPercent: 50,
@@ -13615,21 +13612,10 @@ Use the conversation history provided to you to remember what's already been sai
             // Check for monthly report notification
             checkMonthlyReportNotification();
 
-            // Check if user is logged in from localStorage
-            const savedUsername = localStorage.getItem('moneyManagerUsername');
-            if (savedUsername) {
-                currentUser = { username: savedUsername };
-                const welcomeEl = document.getElementById('welcomeUsername');
-                if (welcomeEl) welcomeEl.textContent = savedUsername;
-                document.getElementById('authSection').classList.remove('active');
-                document.getElementById('appContent').classList.add('active');
-                loadUserData();
-                checkPinAfterLogin();
-            } else {
-                currentUser = null;
-                document.getElementById('authSection').classList.add('active');
-                document.getElementById('appContent').classList.remove('active');
-            }
+            // Never restore access from a localStorage username; Firebase Auth must establish identity.
+            currentUser = null;
+            document.getElementById('authSection').classList.add('active');
+            document.getElementById('appContent').classList.remove('active');
         }
 
         // Load user data
@@ -13702,7 +13688,7 @@ Use the conversation history provided to you to remember what's already been sai
                 if (snapshot.exists()) {
                     userPreferences = snapshot.val();
                     // Ensure hangoutLimit is set to default 80 if not present
-                    if (userPreferences.hangoutLimit === undefined) {
+                    if (userPreferences.hangoutLimit === undefined || userPreferences.hangoutLimit === null) {
                         userPreferences.hangoutLimit = 80;
                     }
                     // Ensure minimumSavings is set (default to 0 if not present)
@@ -13733,7 +13719,7 @@ Use the conversation history provided to you to remember what's already been sai
                             };
                             set(prefsRef, userPreferences);
                         }
-                        // Update hangout limit to 80 (only Zezo can change via Command Center)
+                        // Update hangout limit to 80 (users can change in Settings)
                         userPreferences.hangoutLimit = 80;
                         set(prefsRef, userPreferences);
                         // Ensure default allowance amount is set
@@ -16522,7 +16508,7 @@ Use the conversation history provided to you to remember what's already been sai
         function loadMyBugReports() {
             if (!currentUser || currentUser.username.toLowerCase() === 'zezo') return;
 
-            const bugReportsRef = ref(database, 'bugReports');
+            const bugReportsRef = query(ref(database, 'bugReports'), orderByChild('user'), equalTo(currentUser.username));
             onValue(bugReportsRef, (snapshot) => {
                 const reportsList = document.getElementById('bugReportsMyList');
                 const myReports = document.getElementById('bugReportMyReports');
@@ -22874,90 +22860,65 @@ JSON: {"score": 1, "reason": "short reason"}`;
             document.getElementById('signupModal').classList.add('active');
         };
 
-        // Login function
-        window.login = function () {
-            const username = document.getElementById('loginUsername').value;
+        // Firebase Authentication login. The username comes from the verified custom claim.
+        window.login = async function () {
+            const email = document.getElementById('loginEmail').value.trim();
             const password = document.getElementById('loginPassword').value;
-
-            if (!username || !password) {
-                showNotification('Please fill in all fields', true);
-                return;
-            }
-
-            // Check if user exists in database
-            const userRef = ref(database, `users_auth/${username}`);
-            get(userRef).then((snapshot) => {
-                if (snapshot.exists()) {
-                    const userData = snapshot.val();
-                    if (userData.password === password) {
-                        // Login successful
-                        currentUser = { username: username };
-                        localStorage.setItem('moneyManagerUsername', username);
-                        const welcomeEl = document.getElementById('welcomeUsername');
-                        if (welcomeEl) welcomeEl.textContent = username;
-                        document.getElementById('authSection').classList.remove('active');
-                        document.getElementById('appContent').classList.add('active');
-                        closeModal('loginModal');
-
-                        // Clear previous user data
-                        balances = {
-                            hangout: 0,
-                            savings: 0,
-            
-                        };
-                        history = [];
-                        historyKeys = [];
-                        goals = [];
-                        goalKeys = [];
-
-                        // Special handling for Asser
-                        if (username.toLowerCase() === 'asser') {
-                            // Set Asser's default preferences immediately
-                            userPreferences = {
-                                hangoutLimit: 35, // Updated to match default hangout amount
-                                enablePlaystation: false,
-                                useFixedAmounts: true,
-                                fixedHangoutAmount: 35,
-                                fixedSavingsAmount: 25,
-                                defaultAllowanceAmount: 60, // Default allowance 60 ⃁
-                                weeklyHangoutBudget: 4,
-                                hangoutBudgetPerDay: 15,
-                                minimumSavings: 25,
-                                allowanceSchedule: {
-                                    startDate: null, // Will be set on first allowance
-                                    frequency: 4, // Every 4 weeks
-                                    lastAllowanceDate: null
-                                }
-                            };
-                        } else {
-                            // Reset to default for other users
-                            userPreferences = {
-                                hangoutLimit: 140,
-                                enablePlaystation: false,
-                                hangoutPercent: 50,
-                                savingsPercent: 37.5,
-                    
-                                minimumSavings: 0,
-                                allowanceSchedule: null
-                            };
+            if (!email || !password) { showNotification('Enter your email and password', true); return; }
+            try {
+                const credential = await signInWithEmailAndPassword(auth, email, password);
+                const token = await credential.user.getIdTokenResult(true);
+                const username = token.claims.username;
+                if (!username) { await signOut(auth); showNotification('This account is not linked to an app user yet. Contact Zezo.', true); return; }
+                currentUser = { username, uid: credential.user.uid };
+                localStorage.removeItem('moneyManagerUsername');
+                const welcomeEl = document.getElementById('welcomeUsername');
+                if (welcomeEl) welcomeEl.textContent = username;
+                document.getElementById('authSection').classList.remove('active');
+                document.getElementById('appContent').classList.add('active');
+                closeModal('loginModal');
+                balances = { hangout: 0, savings: 0 };
+                history = []; historyKeys = []; goals = []; goalKeys = [];
+                userPreferences = username.toLowerCase() === 'asser' ? {
+                    hangoutLimit: 35, enablePlaystation: false, useFixedAmounts: true,
+                    fixedHangoutAmount: 35, fixedSavingsAmount: 25, defaultAllowanceAmount: 60,
+                    weeklyHangoutBudget: 4, hangoutBudgetPerDay: 15, minimumSavings: 25,
+                    allowanceSchedule: { startDate: null, frequency: 4, lastAllowanceDate: null }
+                } : {
+                    hangoutLimit: 140, enablePlaystation: false, hangoutPercent: 50,
+                    savingsPercent: 37.5, minimumSavings: 0, allowanceSchedule: null
+                };
+                loadUserData();
+                checkPinAfterLogin();
+                showNotification('Login successful!');
+                document.getElementById('loginEmail').value = '';
+                document.getElementById('loginPassword').value = '';
+            } catch (error) {
+                if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(error.code)) {
+                    const sendReset = window.confirm('Could not sign in. If this is your first login, would you like an email link to create a new password?');
+                    if (sendReset) {
+                        try {
+                            await sendPasswordResetEmail(auth, email);
+                            showNotification('If this email has an account, check your inbox for a link to create a new password. Then return here to log in.');
+                        } catch (_) {
+                            showNotification('Could not send a password setup email. Check the email address and try again.', true);
                         }
-
-                        loadUserData();
-                        checkPinAfterLogin();
-                        showNotification('Login successful!');
-                        document.getElementById('loginUsername').value = '';
-                        document.getElementById('loginPassword').value = '';
-                    } else {
-                        showNotification('Incorrect password', true);
                     }
-                } else {
-                    showNotification('User not found', true);
+                    return;
                 }
-            }).catch((error) => {
-                showNotification('Login failed: ' + error.message, true);
-            });
+                const messages = { 'auth/invalid-email': 'Enter a valid email address', 'auth/too-many-requests': 'Too many attempts. Try again later.' };
+                showNotification(messages[error.code] || 'Login failed. Check your connection and try again.', true);
+            }
         };
 
+        window.resetLoginPassword = async function () {
+            const email = document.getElementById('loginEmail').value.trim();
+            if (!email) { showNotification('Enter your email first', true); return; }
+            try {
+                await sendPasswordResetEmail(auth, email);
+                showNotification('If this email has an account, check your inbox for a link to create a new password.');
+            } catch (_) { showNotification('Could not send a reset email. Try again later.', true); }
+        };
         // ---- Account limit: at most MAX_USERS accounts. Once reached, Sign Up disappears. ----
         const MAX_USERS = 3;
         async function countAccounts() {
@@ -22989,121 +22950,12 @@ JSON: {"score": 1, "reason": "short reason"}`;
         }
         refreshSignupAvailability();
 
-        // Signup function
-        window.signup = async function () {
-            return signupInner();
+        // New account provisioning is admin-only while Firebase Auth claims and database rules are being migrated.
+        window.signup = function () {
+            showNotification('New accounts are temporarily managed by Zezo. Contact Zezo to be added.', true);
         };
-        const signupInner = function () {
-            const username = document.getElementById('signupUsername').value;
-            const password = document.getElementById('signupPassword').value;
-            const confirmPassword = document.getElementById('signupConfirmPassword').value;
-
-            if (!username || !password || !confirmPassword) {
-                showNotification('Please fill in all fields', true);
-                return;
-            }
-
-            if (username.length < 3) {
-                showNotification('Username must be at least 3 characters', true);
-                return;
-            }
-
-            if (password.length < 4) {
-                showNotification('Password must be at least 4 characters', true);
-                return;
-            }
-
-            if (password !== confirmPassword) {
-                showNotification('Passwords do not match', true);
-                return;
-            }
-
-            // Check if username already exists
-            const userRef = ref(database, `users_auth/${username}`);
-            get(userRef).then((snapshot) => {
-                if (snapshot.exists()) {
-                    showNotification('Username already taken', true);
-                } else {
-                    // Create new user
-                    set(userRef, {
-                        username: username,
-                        password: password,
-                        createdAt: new Date().toISOString()
-                    }).then(() => {
-                        closeModal('signupModal');
-                        showNotification('Account created successfully!');
-                        document.getElementById('signupUsername').value = '';
-                        document.getElementById('signupPassword').value = '';
-                        document.getElementById('signupConfirmPassword').value = '';
-
-                        // Auto-login and show setup
-                        currentUser = { username: username };
-                        localStorage.setItem('moneyManagerUsername', username);
-                        const welcomeEl = document.getElementById('welcomeUsername');
-                        if (welcomeEl) welcomeEl.textContent = username;
-                        document.getElementById('authSection').classList.remove('active');
-                        document.getElementById('appContent').classList.add('active');
-
-                        // Clear previous user data
-                        balances = {
-                            hangout: 0,
-                            savings: 0,
-            
-                        };
-                        history = [];
-                        historyKeys = [];
-                        goals = [];
-                        goalKeys = [];
-
-                        // Special setup for Asser
-                        if (username.toLowerCase() === 'asser') {
-                            // Set Asser's default preferences immediately
-                            userPreferences = {
-                                hangoutLimit: 35, // Updated to match default hangout amount
-                                enablePlaystation: false,
-                                useFixedAmounts: true,
-                                fixedHangoutAmount: 35,
-                                fixedSavingsAmount: 25,
-                                defaultAllowanceAmount: 60, // Default allowance 60 ⃁
-                                weeklyHangoutBudget: 4,
-                                hangoutBudgetPerDay: 15,
-                                minimumSavings: 25,
-                                allowanceSchedule: {
-                                    startDate: null, // Will be set on first allowance
-                                    frequency: 4, // Every 4 weeks
-                                    lastAllowanceDate: null
-                                }
-                            };
-                            // Save Asser's preferences to database
-                            const prefsRef = ref(database, `users/Asser/preferences`);
-                            set(prefsRef, userPreferences);
-                            loadUserData();
-                            showNotification('Welcome Asser! Your account is configured for smart weekly budgeting.');
-                        } else {
-                            // Reset to default for other users
-                            userPreferences = {
-                                hangoutLimit: 140,
-                                enablePlaystation: false,
-                                hangoutPercent: 50,
-                                savingsPercent: 37.5,
-                    
-                                minimumSavings: 0,
-                                allowanceSchedule: null
-                            };
-                            // Show setup modal for other users
-                            openSetupModal();
-                        }
-                    }).catch((error) => {
-                        showNotification('Signup failed: ' + error.message, true);
-                    });
-                }
-            }).catch((error) => {
-                showNotification('Signup failed: ' + error.message, true);
-            });
-        };
-
         // Logout function
-        window.logout = function () {
+        window.logout = async function () {
             // Detach any active user listeners
             detachSelectedUserListeners();
             if (commandPopupUnsub) {
@@ -23116,6 +22968,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             document.getElementById('redeemModal').classList.remove('active');
 
             localStorage.removeItem('moneyManagerUsername');
+            await signOut(auth).catch(() => {});
             currentUser = null;
             userPreferences = {
                 hangoutLimit: 140,
@@ -26224,6 +26077,25 @@ JSON: {"score": 1, "reason": "short reason"}`;
             setTimeout(hide, 5000);
         })();
 
+        // Restore an existing Firebase Auth session after reload; localStorage usernames never grant access.
+        onAuthStateChanged(auth, async (firebaseUser) => {
+            if (!firebaseUser) return;
+            if (currentUser) return;
+            try {
+                const token = await firebaseUser.getIdTokenResult(true);
+                const username = token.claims.username;
+                if (!username) { await signOut(auth); return; }
+                currentUser = { username, uid: firebaseUser.uid };
+                const welcomeEl = document.getElementById('welcomeUsername');
+                if (welcomeEl) welcomeEl.textContent = username;
+                document.getElementById('authSection').classList.remove('active');
+                document.getElementById('appContent').classList.add('active');
+                loadUserData();
+                checkPinAfterLogin();
+            } catch (_) {
+                await signOut(auth).catch(() => {});
+            }
+        });
         init();
 
         // Register Service Worker for PWA

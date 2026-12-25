@@ -7245,8 +7245,8 @@
                 </div>
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Ask Zezo for the webhook URL.</small>
                 
-                <!-- Hangout Limit Setting -->
-                <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);">
+                <!-- Hangout Limit Setting (Hidden - Zezo only via Command Center) -->
+                <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08); display: none;">
                     <label class="form-label" style="font-size: 14px;">💸 Hangout Limit</label>
                     <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">When Hangout balance exceeds this limit, the excess is automatically transferred to Savings.</small>
                     <input type="number" class="form-input" id="hangoutLimitInput" placeholder="Enter limit amount" min="0" step="any" inputmode="decimal" style="margin-bottom: 10px;">
@@ -7919,17 +7919,10 @@
             console.warn('command-catalog.js failed to load:', catalogError);
         }
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyCugS0qHKstGZArd5vEBzm-DaLZAIDugo",
-            authDomain: "money-e560a.firebaseapp.com",
-            databaseURL: "https://money-e560a-default-rtdb.firebaseio.com",
-            projectId: "money-e560a",
-            storageBucket: "money-e560a.firebasestorage.app",
-            messagingSenderId: "477551627159",
-            appId: "1:477551627159:web:b19f853905331f71ee92d2",
-            measurementId: "G-YYQD2E5J7J"
-        };
-
+        const configEndpoint = location.hostname.endsWith('github.io') ? 'https://moneyy-sdwg.vercel.app/api/firebase-config' : '/api/firebase-config';
+        const configResponse = await fetch(configEndpoint, { cache: 'no-store' });
+        if (!configResponse.ok) throw new Error('Firebase configuration is unavailable. Configure the server environment variables described in SECURITY.md.');
+        const firebaseConfig = await configResponse.json();
         const app = initializeApp(firebaseConfig);
         const database = getDatabase(app);
         let globalAIDisabled = false;
@@ -8295,8 +8288,8 @@
 
         // ===== Week counter + Allowance days (based on the calendar date, Riyadh time) =====
         //   Week 1 = days 1-7, Week 2 = 8-14, Week 3 = 15-21, Week 4 = 22 to the end of the month.
-        //   Allowance time = the 28th up to the 1st of the next month. On each of those days the app asks
-        //   "Got your allowance yet?" until the allowance is added (one allowance per 28th-1st period).
+        //   Allowance time = the 1st of the month. On that day the app asks
+        //   "Got your allowance yet?" until the allowance is added (one allowance per month).
         let allowanceDonePeriod = '';      // per user: the allowance period (its "28th" date) already handled
         let allowanceDoneLoaded = false;
         let allowancePopupLater = false;   // "Not yet" hides it until the app is opened again
@@ -8313,9 +8306,8 @@
             let week = dateWeekOf(dom);
             const manual = false;
             if (manual) week = weekState.week;
-            let period = null; // "YYYY-MM-28" of the month the allowance period started in
-            if (dom >= 28) period = today.slice(0, 7) + '-28';
-            else if (dom === 1) period = new Date(Date.UTC(y, m - 2, 28)).toISOString().slice(0, 10);
+            let period = null; // "YYYY-MM-1" of the month the allowance period started in
+            if (dom === 1) period = today.slice(0, 7) + '-1';
             return { today, week, manual: !!manual, allowancePeriod: period, allowanceFriday: period };
         }
 
@@ -8508,7 +8500,7 @@
                 mi = y * 12 + (m - 1);
             }
             mi += N - 1;
-            return new Date(Date.UTC(Math.floor(mi / 12), mi % 12, 28)).toISOString().slice(0, 10);
+            return new Date(Date.UTC(Math.floor(mi / 12), mi % 12, 1)).toISOString().slice(0, 10);
         }
         function fmtAllowanceDay(str) {
             return new Date(str + 'T00:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -8679,13 +8671,19 @@
             const input = document.getElementById('hangoutLimitInput');
             const display = document.getElementById('hangoutLimitDisplay');
             if (!input || !currentUser) return;
-            
+
+            // Zezo only - hangout limit can only be changed via Command Center
+            if (!admIsZezo()) {
+                showNotification('Only Zezo can change the Hangout limit', true);
+                return;
+            }
+
             const value = parseFloat(input.value);
             if (isNaN(value) || value < 0) {
                 showNotification('Please enter a valid limit amount', true);
                 return;
             }
-            
+
             userPreferences.hangoutLimit = value;
             const prefsRef = ref(database, `users/${currentUser.username}/preferences`);
             set(prefsRef, userPreferences)
@@ -10458,6 +10456,7 @@
             clampBalances();
             markBalancesDirty();
             cacheUserDataLocally(username);
+            scheduleAutoBackup(); // Create auto-backup
             const balancesRef = ref(database, `users/${username}/balances`);
             set(balancesRef, balances)
                 .then(() => clearBalancesDirty(username))
@@ -10480,6 +10479,250 @@
                 console.log('Could not persist pending history queue:', e);
             }
         }
+
+        // ===== AUTOMATIC BACKUP SYSTEM =====
+        // Creates automatic backups to prevent data loss like what happened with the AI revert bug
+
+        function createAutoBackup() {
+            if (!currentUser) return;
+            const username = currentUser.username;
+
+            // Create backup data
+            const backupData = {
+                version: '1.0',
+                username: username,
+                exportedAt: Date.now(),
+                balances: { ...balances },
+                preferences: { ...userPreferences },
+                history: [...history],
+                historyKeys: [...historyKeys],
+                goals: [...goals],
+                goalKeys: [...goalKeys],
+                timestamp: new Date().toISOString()
+            };
+
+            // 1. Save to localStorage (survives page refresh)
+            try {
+                localStorage.setItem(`autoBackup_${username}`, JSON.stringify(backupData));
+                console.log('Auto-backup saved to localStorage');
+            } catch (e) {
+                console.error('Failed to save auto-backup to localStorage:', e);
+            }
+
+            // 2. Save to Firebase (primary backup)
+            if (isOnline) {
+                set(ref(database, `users/${username}/autoBackups/latest`), {
+                    balances: backupData.balances,
+                    preferences: backupData.preferences,
+                    historyCount: backupData.history.length,
+                    exportedAt: backupData.exportedAt,
+                    timestamp: backupData.timestamp
+                }).catch(e => console.error('Failed to save auto-backup to Firebase:', e));
+
+                // 3. Save to Firebase history backups (keep last 10 backups)
+                const backupId = Date.now().toString();
+                set(ref(database, `users/${username}/autoBackups/history/${backupId}`), {
+                    balances: backupData.balances,
+                    preferences: backupData.preferences,
+                    history: backupData.history,
+                    historyKeys: backupData.historyKeys,
+                    goals: backupData.goals,
+                    goalKeys: backupData.goalKeys,
+                    exportedAt: backupData.exportedAt,
+                    timestamp: backupData.timestamp
+                }).catch(e => console.error('Failed to save backup history:', e));
+
+                // Clean up old backups (keep only last 10)
+                get(ref(database, `users/${username}/autoBackups/history`)).then(snap => {
+                    if (snap.exists()) {
+                        const backups = Object.keys(snap.val()).sort().reverse();
+                        if (backups.length > 10) {
+                            backups.slice(10).forEach(oldId => {
+                                set(ref(database, `users/${username}/autoBackups/history/${oldId}`), null);
+                            });
+                        }
+                    }
+                });
+            }
+        }
+        
+        // Create auto-backup every time data changes
+        function scheduleAutoBackup() {
+            // Debounce - only backup once every 30 seconds max
+            if (window.autoBackupTimeout) {
+                clearTimeout(window.autoBackupTimeout);
+            }
+            window.autoBackupTimeout = setTimeout(() => {
+                createAutoBackup();
+            }, 30000); // 30 seconds
+        }
+        
+        // Restore from auto-backup (checks localStorage first, then Firebase)
+        async function restoreFromAutoBackup() {
+            if (!currentUser) return null;
+            const username = currentUser.username;
+
+            // Try localStorage first
+            try {
+                const backupRaw = localStorage.getItem(`autoBackup_${username}`);
+                if (backupRaw) {
+                    const backup = JSON.parse(backupRaw);
+                    if (backup.history && backup.history.length > 0) {
+                        console.log('Found auto-backup with', backup.history.length, 'transactions (localStorage)');
+                        return backup;
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to load auto-backup from localStorage:', e);
+            }
+
+            // Try Firebase backup
+            if (isOnline) {
+                try {
+                    const backupSnap = await get(ref(database, `users/${username}/autoBackups/latest`));
+                    if (backupSnap.exists()) {
+                        const backup = backupSnap.val();
+                        if (backup.history && backup.history.length > 0) {
+                            console.log('Found auto-backup with', backup.history.length, 'transactions (Firebase)');
+                            return backup;
+                        }
+                    }
+                } catch (e) {
+                    console.error('Failed to load auto-backup from Firebase:', e);
+                }
+            }
+
+            return null;
+        }
+        
+        // Export backup as file
+        window.exportBackupFile = function() {
+            if (!currentUser) {
+                showNotification('Please login first', true);
+                return;
+            }
+            
+            const backupData = {
+                version: '1.0',
+                username: currentUser.username,
+                exportedAt: Date.now(),
+                balances: { ...balances },
+                preferences: { ...userPreferences },
+                history: [...history],
+                historyKeys: [...historyKeys],
+                goals: [...goals],
+                goalKeys: [...goalKeys],
+                timestamp: new Date().toISOString()
+            };
+            
+            const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `money-backup-${currentUser.username}-${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification('Backup downloaded! Save this file somewhere safe.');
+        };
+        
+        // Check if we need to restore from backup
+        async function checkForDataLoss() {
+            if (!currentUser) return;
+            const username = currentUser.username;
+
+            // If history is empty but we have a backup with history, warn the user
+            if (history.length === 0) {
+                const backup = await restoreFromAutoBackup();
+                if (backup && backup.history.length > 0) {
+                    console.warn('History is empty but backup exists with', backup.history.length, 'transactions');
+                    // Show notification after 2 seconds
+                    setTimeout(() => {
+                        if (confirm(`Your history appears to be empty. Found a backup with ${backup.history.length} transactions. Would you like to restore it?`)) {
+                            restoreFromBackup(backup);
+                        }
+                    }, 2000);
+                }
+            }
+        }
+
+        // Restore from a backup object
+        function restoreFromBackup(backup) {
+            if (!backup || !currentUser) return false;
+
+            const username = currentUser.username;
+
+            // Validate backup
+            if (!backup.balances || !backup.preferences) {
+                showNotification('Invalid backup file', true);
+                return false;
+            }
+
+            // Restore data
+            balances = { ...backup.balances };
+            userPreferences = { ...backup.preferences };
+            history = [...(backup.history || [])];
+            historyKeys = [...(backup.historyKeys || [])];
+            goals = [...(backup.goals || [])];
+            goalKeys = [...(backup.goalKeys || [])];
+
+            // Save to Firebase
+            saveBalances();
+            set(ref(database, `users/${username}/preferences`), userPreferences);
+            set(ref(database, `users/${username}/history`), history);
+            set(ref(database, `users/${username}/goals`), goals);
+
+            // Update UI
+            updateUI();
+            updateTransactionsList();
+            updateCharts();
+            updateOverviewTab();
+            updateActionsTab();
+            updateBudgetsTab();
+
+            showNotification(`✅ Restored backup from ${new Date(backup.exportedAt).toLocaleString()}`);
+            return true;
+        }
+
+        // Handle restore backup file upload
+        window.restoreBackupFile = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const backup = JSON.parse(e.target.result);
+
+                    if (!backup.balances || !backup.preferences) {
+                        showNotification('That file does not look like a valid backup', true);
+                        event.target.value = '';
+                        return;
+                    }
+
+                    const confirmed = confirm(
+                        `Restore this backup from "${backup.username}"?\n\n` +
+                        `This will REPLACE your current balances, history, goals and settings.\n` +
+                        `This cannot be undone.\n\n` +
+                        `Continue?`
+                    );
+
+                    if (!confirmed) {
+                        event.target.value = '';
+                        return;
+                    }
+
+                    restoreFromBackup(backup);
+                    event.target.value = '';
+                } catch (err) {
+                    showNotification('Failed to read backup file', true);
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        };
 
         // Deletes made while offline are remembered here so they still reach Firebase later.
         function getPendingDeletes(username) {
@@ -10818,9 +11061,7 @@
         }
 
         // Update announcements go to this Discord channel.
-        const UPDATE_DISCORD_WEBHOOK = '[REDACTED_SECRET]';
-
-        function defaultUpdateAnnouncement(version, slides) {
+function defaultUpdateAnnouncement(version, slides) {
             let text = `🚀 **${version}** is out!\n\n**What's new**`;
             slides.forEach((s) => {
                 text += s.title ? `\n\n**${s.title}**\n${s.body}` : `\n\n${s.body}`;
@@ -10837,11 +11078,7 @@
             return text;
         }
         function postUpdateToDiscord(text) {
-            return fetch(UPDATE_DISCORD_WEBHOOK, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username: 'Money', content: text, allowed_mentions: { parse: [] } })
-            }).then((res) => { if (!res.ok) throw new Error('Discord replied ' + res.status); });
+            return Promise.reject(new Error('Discord update announcements are not configured on the server.'));
         }
         function announceUpdateOnDiscord(version, slides, custom) {
             return postUpdateToDiscord(buildUpdateAnnouncement(version, slides, custom));
@@ -12881,7 +13118,7 @@ Use the conversation history provided to you to remember what's already been sai
         // Data structure
         let currentUser = null;
         let userPreferences = {
-            hangoutLimit: 35,
+            hangoutLimit: 80, // Default hangout limit (only Zezo can change via Command Center)
             enablePlaystation: false,
             useFixedAmounts: false,
             hangoutPercent: 50,
@@ -13452,6 +13689,9 @@ Use the conversation history provided to you to remember what's already been sai
             loadCachedUserDataLocally(username);
             flushPendingWrites();
 
+            // Create automatic backup when app opens
+            createAutoBackup();
+
             // Initialize Log Purchase tab
             initLogPurchaseTab();
 
@@ -13461,6 +13701,10 @@ Use the conversation history provided to you to remember what's already been sai
                 weekReady.prefs = true;
                 if (snapshot.exists()) {
                     userPreferences = snapshot.val();
+                    // Ensure hangoutLimit is set to default 80 if not present
+                    if (userPreferences.hangoutLimit === undefined) {
+                        userPreferences.hangoutLimit = 80;
+                    }
                     // Ensure minimumSavings is set (default to 0 if not present)
                     if (userPreferences.minimumSavings === undefined) {
                         userPreferences.minimumSavings = 0;
@@ -13489,11 +13733,9 @@ Use the conversation history provided to you to remember what's already been sai
                             };
                             set(prefsRef, userPreferences);
                         }
-                        // Update hangout limit to 35 if it's still at old value
-                        if (userPreferences.hangoutLimit === 40 || userPreferences.hangoutLimit === 50) {
-                            userPreferences.hangoutLimit = 35;
-                            set(prefsRef, userPreferences);
-                        }
+                        // Update hangout limit to 80 (only Zezo can change via Command Center)
+                        userPreferences.hangoutLimit = 80;
+                        set(prefsRef, userPreferences);
                         // Ensure default allowance amount is set
                         if (!userPreferences.defaultAllowanceAmount) {
                             userPreferences.defaultAllowanceAmount = 60;
@@ -13506,7 +13748,7 @@ Use the conversation history provided to you to remember what's already been sai
                         }
                         // Ensure hangout limit is set
                         if (!userPreferences.hangoutLimit) {
-                            userPreferences.hangoutLimit = 35;
+                            userPreferences.hangoutLimit = 80;
                             set(prefsRef, userPreferences);
                         }
                     }
@@ -13532,7 +13774,7 @@ Use the conversation history provided to you to remember what's already been sai
                             lastAllowanceDate: null
                         };
                         // Set Asser's complete default preferences
-                        userPreferences.hangoutLimit = 35;
+                        userPreferences.hangoutLimit = 80;
                         userPreferences.enablePlaystation = false;
                         userPreferences.useFixedAmounts = true;
                         userPreferences.fixedHangoutAmount = 35;
@@ -13642,6 +13884,7 @@ Use the conversation history provided to you to remember what's already been sai
                     updateBudgetsTab();
                 }
                 cacheUserDataLocally(username);
+                checkForDataLoss(); // Check if we lost data and can restore from backup
             });
 
             listenPendingSms(username);
@@ -24013,6 +24256,13 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 return;
             }
 
+            // Ensure split adds up to total
+            const splitSum = hangout + savings;
+            if (Math.abs(splitSum - total) > 0.01) {
+                showNotification(`Split doesn't add up to total (${hangout} + ${savings} = ${splitSum}, should be ${total})`, true);
+                return;
+            }
+
             // Check if there's already an allowance this month
             const now = new Date();
             const currentMonth = now.getMonth();
@@ -24097,8 +24347,10 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
         // Shared by "Usual" (one tap) and "Different": actually adds the money.
         function commitAllowance(total, hangout, savings) {
+            console.log('commitAllowance called:', { total, hangout, savings, username: currentUser?.username });
             balances.hangout += hangout;
             balances.savings += savings;
+            console.log('Balances after adding:', { hangout: balances.hangout, savings: balances.savings });
             let appliedSavings = savings;
             let appliedHangout = hangout;
 

@@ -6402,17 +6402,10 @@
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
         import { getDatabase, ref, set, get, update, onValue, push, remove, query, orderByChild, equalTo, runTransaction, goOnline } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyCugS0qHKstGZArd5vEBzm-DaLZAIDugo",
-            authDomain: "money-e560a.firebaseapp.com",
-            databaseURL: "https://money-e560a-default-rtdb.firebaseio.com",
-            projectId: "money-e560a",
-            storageBucket: "money-e560a.firebasestorage.app",
-            messagingSenderId: "477551627159",
-            appId: "1:477551627159:web:b19f853905331f71ee92d2",
-            measurementId: "G-YYQD2E5J7J"
-        };
-
+        const configEndpoint = location.hostname.endsWith('github.io') ? 'https://moneyy-sdwg.vercel.app/api/firebase-config' : '/api/firebase-config';
+        const configResponse = await fetch(configEndpoint, { cache: 'no-store' });
+        if (!configResponse.ok) throw new Error('Firebase configuration is unavailable. Configure the server environment variables described in SECURITY.md.');
+        const firebaseConfig = await configResponse.json();
         const app = initializeApp(firebaseConfig);
         const database = getDatabase(app);
 
@@ -8746,9 +8739,7 @@
         }
 
         // Update announcements go to this Discord channel.
-        const UPDATE_DISCORD_WEBHOOK = '[REDACTED_SECRET]';
-
-        function defaultUpdateAnnouncement(version, slides) {
+function defaultUpdateAnnouncement(version, slides) {
             let text = `🚀 **${version}** is out!\n\n**What's new**`;
             slides.forEach((s) => {
                 text += s.title ? `\n\n**${s.title}**\n${s.body}` : `\n\n${s.body}`;
@@ -8764,11 +8755,7 @@
             return text;
         }
         function postUpdateToDiscord(text) {
-            return fetch(UPDATE_DISCORD_WEBHOOK, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username: 'Money', content: text, allowed_mentions: { parse: [] } })
-            }).then((res) => { if (!res.ok) throw new Error('Discord replied ' + res.status); });
+            return Promise.reject(new Error('Discord update announcements are not configured on the server.'));
         }
         function announceUpdateOnDiscord(version, slides, custom) {
             return postUpdateToDiscord(buildUpdateAnnouncement(version, slides, custom));

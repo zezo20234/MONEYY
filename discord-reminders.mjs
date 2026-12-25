@@ -100,8 +100,7 @@ let sent = 0;
 // Once the scheduled time has passed, publish the update to everyone and announce it on Discord.
 // "Claiming" it is an atomic conditional delete (ETag), so it can only go out once even if an open
 // app grabs it at the same moment. This never touches reminder fields (nextReminderAt etc.).
-const UPDATE_WEBHOOK = process.env.UPDATE_DISCORD_WEBHOOK
-    || '[REDACTED_SECRET]';
+const UPDATE_WEBHOOK = process.env.UPDATE_DISCORD_WEBHOOK;
 if (!FORCE) {
     try {
         const sres = await fetch(`${DB}/appUpdates/scheduled.json`, { headers: { 'X-Firebase-ETag': 'true' } });

@@ -1,0 +1,26 @@
+# Local environment and credentials
+.env
+**/.env
+.env.*
+**/.env.*
+!.env.example
+*.json
+!package.json
+!**/package.json
+!firebase.json
+!**/firebase.json
+node_modules/
+**/node_modules/
+service-account*.json
+*-firebase-adminsdk*.json
+secrets/
+credentials/
+
+# Local data, logs, and editor files
+*.csv
+*.sqlite
+*.sqlite3
+*.db
+*.log
+firebase-debug.log
+firebase-debug.*.log

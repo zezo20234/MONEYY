@@ -1,12 +1,10 @@
 import { createHash, createHmac, createSign, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
 
 const PROJECT_ID = 'money-e560a';
 const DB_URL = (process.env.FIREBASE_DATABASE_URL || 'https://money-e560a-default-rtdb.firebaseio.com').replace(/\/$/, '');
 const ALLOWED_USERS = new Set(['Zezo', 'Lilly', 'Asser']);
 let codeSecret;
 let serviceAccount;
-let firebaseApp;
 let googleAccessToken;
 let googleAccessTokenExpiresAt = 0;
 
@@ -25,15 +23,25 @@ function base64url(value) { return Buffer.from(value).toString('base64url'); }
 async function getGoogleAccessToken() {
   if (googleAccessToken && googleAccessTokenExpiresAt > Date.now() + 60_000) return googleAccessToken;
   const account = getServiceAccount();
-  firebaseApp = firebaseApp || getApps().find((item) => item.name === 'money-email-approval') || initializeApp({
-    credential: cert(account), databaseURL: DB_URL
-  }, 'money-email-approval');
-  const access = await firebaseApp.options.credential.getAccessToken();
-  if (!access?.access_token) throw new Error('Google service authorization failed.');
-  googleAccessToken = access.access_token;
-  googleAccessTokenExpiresAt = Number(access.expires_in) > 0
-    ? Date.now() + Number(access.expires_in) * 1000
-    : Date.now() + 50 * 60_000;
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = `${base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64url(JSON.stringify({
+    iss: account.client_email,
+    scope: 'https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/identitytoolkit',
+    aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
+  }))}`;
+  const signer = createSign('RSA-SHA256');
+  signer.update(unsigned);
+  signer.end();
+  const assertion = `${unsigned}.${signer.sign(account.private_key).toString('base64url')}`;
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+    signal: AbortSignal.timeout(7000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) throw new Error('Google service authorization failed.');
+  googleAccessToken = data.access_token;
+  googleAccessTokenExpiresAt = Date.now() + Number(data.expires_in || 3600) * 1000;
   return googleAccessToken;
 }
 

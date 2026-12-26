@@ -7171,28 +7171,12 @@
                 </div>
             </details>
 
-            <!-- AI Settings (Groq and Gemini — both keys supported) -->
+            <!-- Shared AI (configured server-side; no personal key required) -->
             <div class="form-group" id="apiKeySettingsSection"
                 style="border-top: 1px solid rgba(255,255,255,0.12); padding-top: 16px;">
-                <label class="form-label">🔑 AI Settings</label>
-                <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:12px;">Add both keys — app tries Groq first, falls back to Gemini if Groq fails.</small>
-
-                <div style="margin-bottom: 16px;">
-                    <label style="font-size: 13px; color: rgba(255,255,255,0.7); display:block; margin-bottom:6px;">Groq API Key</label>
-                    <input type="password" class="form-input" id="settingsGroqKeyInput" placeholder="gsk_..." oninput="saveGroqApiKeyInline(this.value)">
-                    <div id="groqKeyStatus" style="font-size: 12px; color: rgba(255,255,255,0.5); margin-top:4px;">Not set</div>
-                </div>
-
-                <div style="margin-bottom: 16px;">
-                    <label style="font-size: 13px; color: rgba(255,255,255,0.7); display:block; margin-bottom:6px;">Gemini API Key</label>
-                    <input type="password" class="form-input" id="settingsGeminiKeyInput" placeholder="AIza..." oninput="saveGeminiApiKeyInline(this.value)">
-                    <div id="geminiKeyStatus" style="font-size: 12px; color: rgba(255,255,255,0.5); margin-top:4px;">Not set</div>
-                </div>
-
                 <div id="apiKeySettingsStatus"
-                    style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 12px;">⚠️ No API keys set — AI features are off</div>
-
-                <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Each provider uses <strong>your own</strong> API key — nothing is bundled into this file. Saved only on this device.</small>
+                    style="font-size: 14px; color: rgba(0,245,212,0.8); margin-bottom: 12px;">✨ Shared AI is ready — no personal key needed.</div>
+                <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">AI uses the app’s shared server-side provider. Your account data is sent only with your authenticated request.</small>
 
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">When you ask, AI can suggest an action. It always waits for your approval before doing it.</small>
             </div>
@@ -8099,20 +8083,19 @@
             }
 
             if (!firebaseConfig) {
-                // Hide splash screen and show login screen without Firebase
-                document.getElementById('splashScreen')?.classList.add('is-hidden');
-                // Set a flag to disable Firebase features
-                window.firebaseConfigError = true;
-                // Continue with hardcoded fallback config if needed
+                // Public Firebase web-app configuration is a client identifier, not an admin credential.
+                // Keep this last-resort fallback so sign-in still works if the config endpoint is down.
                 firebaseConfig = {
-                    apiKey: 'AIzaSyCugS0qHKstGZArd5vEBzm-DaLZAIDugo',
+                    apiKey: 'AIzaSyCugS0qHKstXGZArd5vEBzm-DaLZAIDugo',
                     authDomain: 'money-e560a.firebaseapp.com',
                     databaseURL: 'https://money-e560a-default-rtdb.firebaseio.com',
                     projectId: 'money-e560a',
                     storageBucket: 'money-e560a.firebasestorage.app',
                     messagingSenderId: '477551627159',
-                    appId: '1:477551627159:web:b19f853905331f71ee92d2'
+                    appId: '1:477551627159:web:b19f853905331f71ee92d2',
+                    measurementId: 'G-YYQD2E5J7J'
                 };
+                console.warn('Using last-resort Firebase web config fallback.');
             }
         }
 
@@ -11274,8 +11257,8 @@ function defaultUpdateAnnouncement(version, slides) {
         // Asks whichever AI provider this device uses (Groq or Gemini) and returns plain text.
         // Try Groq first, then fallback to Gemini. Reuse working model if available.
         async function callActiveAIText(prompt) {
-            const hasGroq = !!getGroqApiKey();
-            const hasGemini = !!getGeminiApiKey();
+            const hasGroq = userHasAI();
+            const hasGemini = false;
 
             // Try Groq first
             if (hasGroq) {
@@ -11320,7 +11303,7 @@ function defaultUpdateAnnouncement(version, slides) {
 
         window.makeAIDoUpdate = async function () {
             if (!currentUser || currentUser.username.toLowerCase() !== 'zezo') { showNotification('Only Zezo can do this', true); return; }
-            if (!getGroqApiKey() && !getGeminiApiKey()) { showNotification('Add an AI key in Settings first', true); return; }
+            if (!userHasAI()) { showNotification('Shared AI is currently unavailable.', true); return; }
             const notes = (document.getElementById('aiUpdatePrompt').value || '').trim();
             if (!notes) { showNotification('Tell the AI what changed first', true); return; }
             const btn = document.getElementById('aiUpdateBtn');
@@ -12050,10 +12033,9 @@ Rules:
 
         // ---- Provider selection ----
         function getAIProvider() {
-            return localStorage.getItem(AI_PROVIDER_STORAGE) || 'groq';
+            return 'groq';
         }
         window.setAIProvider = function (provider) {
-            localStorage.setItem(AI_PROVIDER_STORAGE, provider);
             renderApiKeySettingsStatus();
         };
 
@@ -12112,83 +12094,46 @@ Rules:
 
         function renderApiKeySettingsStatus() {
             const statusEl = document.getElementById('apiKeySettingsStatus');
-            const groqStatusEl = document.getElementById('groqKeyStatus');
-            const geminiStatusEl = document.getElementById('geminiKeyStatus');
-            const groqInput = document.getElementById('settingsGroqKeyInput');
-            const geminiInput = document.getElementById('settingsGeminiKeyInput');
-
-            if (groqInput) groqInput.value = getGroqApiKey();
-            if (geminiInput) geminiInput.value = getGeminiApiKey();
-
-            const hasGroq = !!getGroqApiKey();
-            const hasGemini = !!getGeminiApiKey();
-
-            if (groqStatusEl) {
-                groqStatusEl.textContent = hasGroq ? '✓ Set' : 'Not set';
-                groqStatusEl.style.color = hasGroq ? 'rgba(0,245,212,0.8)' : 'rgba(255,255,255,0.5)';
-            }
-
-            if (geminiStatusEl) {
-                geminiStatusEl.textContent = hasGemini ? '✓ Set' : 'Not set';
-                geminiStatusEl.style.color = hasGemini ? 'rgba(0,245,212,0.8)' : 'rgba(255,255,255,0.5)';
-            }
-
             if (!statusEl) return;
-
-            if (hasGroq && hasGemini) {
-                statusEl.textContent = '🔑 Both API keys set — AI will try Groq first, fallback to Gemini';
-                statusEl.style.color = 'rgba(0,245,212,0.8)';
-            } else if (hasGroq) {
-                statusEl.textContent = '🔑 Groq API key set — AI ready';
-                statusEl.style.color = 'rgba(0,245,212,0.8)';
-            } else if (hasGemini) {
-                statusEl.textContent = '🔑 Gemini API key set — AI ready';
-                statusEl.style.color = 'rgba(0,245,212,0.8)';
-            } else {
-                statusEl.textContent = '⚠️ No API keys set — AI features are off';
-                statusEl.style.color = 'rgba(255,255,255,0.7)';
-            }
+            statusEl.textContent = globalAIDisabled
+                ? 'AI is currently turned off by Zezo.'
+                : '✨ Shared AI is ready — no personal key needed.';
+            statusEl.style.color = globalAIDisabled ? 'rgba(255,255,255,0.7)' : 'rgba(0,245,212,0.8)';
         }
-        const GROQ_API_BASE = "https://api.groq.com/openai/v1";
-        const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
         const PROXY_API_BASE = "/api/ai-proxy"; // Vercel serverless function
 
-        // Models to try, in order. Update this list if Groq renames/retires models —
-        // check https://console.groq.com/docs/models
-        //
-        // "groq/compound" goes first because it has built-in tools (including
-        // live web search) that it uses automatically when a question needs
-        // current, real-world info — like "how much does FC 27 cost" — instead
-        // of guessing from stale training data. If it's ever unavailable, we
-        // fall through to the plain chat models below (which still work, they
-        // just won't have live web info).
-        const GROQ_MODELS_TO_TRY = [
-            "groq/compound",
-            "openai/gpt-oss-120b",
-            "llama-3.3-70b-versatile",
-            "llama-3.1-8b-instant"
-        ];
+        // Fast shared default for ordinary chat, tagging, and price-rating requests.
+        const FAST_GROQ_MODEL = 'llama-3.1-8b-instant';
+        const GROQ_MODELS_TO_TRY = [FAST_GROQ_MODEL];
 
-        let workingGroqModel = null; // set once we find a model that actually responds
-        let useProxy = true; // try proxy first, fall back to user key if it fails
+        let workingGroqModel = FAST_GROQ_MODEL;
 
-        // Call the Vercel proxy (holds shared API key)
+        // The shared provider key stays on Vercel. Every request carries the signed-in Firebase ID token.
         async function callProxy(provider, messages, model = null) {
             if (globalAIDisabled) throw new Error('AI is disabled for everyone by the app administrator.');
-            const url = PROXY_API_BASE;
-
-            const res = await fetch(url, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ provider, messages, model })
-            });
+            const signedInUser = auth.currentUser;
+            if (!signedInUser) throw new Error('Sign in to use shared AI.');
+            const idToken = await signedInUser.getIdToken();
+            let res;
+            try {
+                res = await fetch(PROXY_API_BASE, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+                    body: JSON.stringify({ provider, messages, model }),
+                    signal: AbortSignal.timeout(5000)
+                });
+            } catch (error) {
+                const timeout = new Error('The shared AI took too long. Try a shorter question in a moment.');
+                timeout.status = 504;
+                throw timeout;
+            }
 
             const data = await res.json().catch(() => null);
 
             if (!res.ok) {
-                const proxyMessage = data?.error || res.statusText;
-                console.log("Proxy failed:", proxyMessage);
-                throw new Error(`Proxy error: ${proxyMessage}`);
+                const error = new Error(data?.error || 'The shared AI is temporarily unavailable. Please try again.');
+                error.status = res.status;
+                throw error;
             }
 
             return data.text || "";
@@ -12215,135 +12160,16 @@ Rules:
             if (systemInstruction) {
                 messages = [{ role: 'system', content: systemInstruction }, ...messages];
             }
-
-            // Try proxy first (shared key)
-            if (useProxy) {
-                try {
-                    console.log("Trying Groq via proxy...");
-                    const text = await callProxy('groq', messages, modelName);
-                    if (text) {
-                        console.log("Proxy succeeded");
-                        return text;
-                    }
-                } catch (proxyError) {
-                    console.log("Proxy failed, falling back to user key:", proxyError.message);
-                    useProxy = false; // don't try proxy again for this session
-                }
-            }
-
-            // Fall back to user's own key
-            const url = `${GROQ_API_BASE}/chat/completions`;
-
-            const res = await fetch(url, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${getGroqApiKey()}`
-                },
-                body: JSON.stringify({ model: modelName, messages })
-            });
-
-            const data = await res.json().catch(() => null);
-
-            if (!res.ok) {
-                // Surface Groq's actual error message instead of a generic one
-                const groqMessage = data?.error?.message || res.statusText;
-                const err = new Error(`HTTP ${res.status}: ${groqMessage}`);
-                err.status = res.status;
-                throw err;
-            }
-
-            const text = data?.choices?.[0]?.message?.content || "";
-            if (!text) {
-                throw new Error("Groq returned an empty response (no choices/message in payload).");
-            }
-            return text;
+            return callProxy('groq', messages, modelName || FAST_GROQ_MODEL);
         }
 
-        // Initialize Groq AI: find the first model in our list that actually works
+        // No extra startup request: the proxy selects and monitors the shared fast model.
         window.initializeGroqAI = async function () {
-            console.log("Attempting to initialize Groq AI via REST...");
-            useProxy = true; // try proxy first
-
-            // Try proxy first (no user key needed)
-            try {
-                console.log("Trying Groq via proxy first...");
-                await callProxy('groq', [{ role: 'user', content: 'Hello' }], 'llama-3.3-70b-versatile');
-                console.log("Proxy works for Groq!");
-                workingGroqModel = 'llama-3.3-70b-versatile';
-                return;
-            } catch (proxyError) {
-                console.log("Proxy not available, will try user key:", proxyError.message);
-                useProxy = false;
-            }
-
-            // Fall back to user's own key
-            if (!getGroqApiKey()) {
-                console.error("No Groq API key set and proxy failed.");
-                return;
-            }
-
-            for (const modelName of GROQ_MODELS_TO_TRY) {
-                try {
-                    console.log(`Trying model: ${modelName}`);
-                    await callGroq(modelName, "Hello");
-                    console.log(`Successfully connected using model: ${modelName}`);
-                    workingGroqModel = modelName;
-                    return; // success
-                } catch (modelError) {
-                    console.log(`Model ${modelName} failed: ${modelError.message}`);
-                    // If it's an auth/permission error, no point trying other models —
-                    // the key itself is the problem, not the model name.
-                    if (modelError.status === 401 || modelError.status === 403) {
-                        console.error("Auth/permission error from Groq — likely a bad API key:", modelError.message);
-                        window.lastGroqError = modelError.message;
-                        return;
-                    }
-                    window.lastGroqError = modelError.message;
-                }
-            }
-
-            console.error("All models failed to initialize. Last error:", window.lastGroqError);
+            workingGroqModel = FAST_GROQ_MODEL;
+            return workingGroqModel;
         }
 
-        // ===== Google AI Studio (Gemini) integration =====
-        // Models to try, in order — all "flash" models, chosen deliberately
-        // because they carry the highest free-tier request limits, so a
-        // personal API key doesn't run out quickly. "gemini-flash-latest" is
-        // Google's rolling alias for their current-best flash model; the
-        // rest are pinned fallbacks in case that alias or a specific model
-        // is ever unavailable for a given key.
-        const GEMINI_MODELS_TO_TRY = [
-            "gemini-3.8-flash",
-            "gemini-flash-latest",
-            "gemini-2.5-flash"
-        ];
-
-        // Google retires models regularly (that's what caused the old
-        // "gemini-2.0-flash is no longer available" 404). If every model in
-        // the hardcoded list fails, ask the API which models this key can
-        // actually use and try the newest "flash" ones automatically.
-        async function discoverGeminiFlashModels() {
-            try {
-                const res = await fetch(`${GEMINI_API_BASE}/models?pageSize=200&key=${encodeURIComponent(getGeminiApiKey())}`);
-                if (!res.ok) return [];
-                const data = await res.json();
-                const versionOf = n => {
-                    const m = n.match(/gemini-(\d+(?:\.\d+)?)/);
-                    return m ? parseFloat(m[1]) : 0;
-                };
-                return (data.models || [])
-                    .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-                    .map(m => m.name.replace(/^models\//, ''))
-                    .filter(n => /flash/.test(n) && !/lite|image|tts|live|audio|exp|embedding|robotics|computer-use/.test(n))
-                    .sort((a, b) => versionOf(b) - versionOf(a))
-                    .slice(0, 4);
-            } catch (e) {
-                console.log("Gemini model discovery failed:", e.message);
-                return [];
-            }
-        }
-
+        // Gemini remains available as a server-side shared fallback provider.
         let workingGeminiModel = null; // set once we find a model that actually responds
         onValue(ref(database, 'appSettings/aiDisabled'), (snap) => {
             const disabled = snap.val() === true;
@@ -12364,134 +12190,18 @@ Rules:
         // or { role, parts:[{text}] } (native Gemini shape).
         async function callGemini(modelName, input, systemInstruction = null) {
             if (globalAIDisabled) throw new Error('AI is disabled for everyone by the app administrator.');
-            let messages;
-            if (typeof input === 'string') {
-                messages = [{ role: 'user', content: input }];
-            } else {
-                messages = input;
-            }
-
-            // Try proxy first (shared key)
-            if (useProxy) {
-                try {
-                    console.log("Trying Gemini via proxy...");
-                    const text = await callProxy('gemini', messages, modelName);
-                    if (text) {
-                        console.log("Proxy succeeded");
-                        return text;
-                    }
-                } catch (proxyError) {
-                    console.log("Proxy failed, falling back to user key:", proxyError.message);
-                    useProxy = false; // don't try proxy again for this session
-                }
-            }
-
-            // Fall back to user's own key
-            const url = `${GEMINI_API_BASE}/models/${modelName}:generateContent?key=${encodeURIComponent(getGeminiApiKey())}`;
-
-            let contents;
-            if (typeof input === 'string') {
-                contents = [{ role: 'user', parts: [{ text: input }] }];
-            } else {
-                contents = input
-                    .filter(m => m.role !== 'system') // system goes in systemInstruction, not contents
-                    .map(m => ({
-                        role: m.role === 'assistant' ? 'model' : m.role,
-                        parts: m.parts || [{ text: m.content || '' }]
-                    }));
-            }
-
-            const body = { contents };
-            if (systemInstruction) {
-                body.systemInstruction = { parts: [{ text: systemInstruction }] };
-            }
-
-            const res = await fetch(url, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(body)
-            });
-
-            const data = await res.json().catch(() => null);
-
-            if (!res.ok) {
-                const geminiMessage = data?.error?.message || res.statusText;
-                const err = new Error(`HTTP ${res.status}: ${geminiMessage}`);
-                err.status = res.status;
-                throw err;
-            }
-
-            const parts = data?.candidates?.[0]?.content?.parts || [];
-            const text = parts.map(p => p.text || "").join("");
-            if (!text) {
-                // A common non-error case: the response was cut off by a safety
-                // filter or hit the token limit with no text produced yet.
-                const finishReason = data?.candidates?.[0]?.finishReason;
-                throw new Error(finishReason
-                    ? `Gemini returned no text (finishReason: ${finishReason}).`
-                    : "Gemini returned an empty response.");
-            }
-            return text;
+            const messages = typeof input === 'string' ? [{ role: 'user', content: input }] : input.map((message) => ({
+                role: message.role === 'model' ? 'assistant' : message.role,
+                content: message.content !== undefined ? message.content : (message.parts || []).map((part) => part.text || '').join('')
+            }));
+            if (systemInstruction) messages.unshift({ role: 'system', content: systemInstruction });
+            return callProxy('gemini', messages, modelName || 'gemini-2.5-flash');
         }
 
-        // Initialize Gemini AI: find the first model in our list that actually works
+        // Shared Gemini fallback is server-side; no startup probe or user key is needed.
         window.initializeGeminiAI = async function () {
-            console.log("Attempting to initialize Gemini AI via REST...");
-            useProxy = true; // try proxy first
-
-            // Try proxy first (no user key needed)
-            try {
-                console.log("Trying Gemini via proxy first...");
-                await callProxy('gemini', [{ role: 'user', content: 'Hello' }], 'gemini-1.5-flash');
-                console.log("Proxy works for Gemini!");
-                workingGeminiModel = 'gemini-1.5-flash';
-                return;
-            } catch (proxyError) {
-                console.log("Proxy not available, will try user key:", proxyError.message);
-                useProxy = false;
-            }
-
-            // Fall back to user's own key
-            if (!getGeminiApiKey()) {
-                console.error("No Gemini API key set and proxy failed.");
-                return;
-            }
-
-            window.lastGeminiError = null;
-            const tried = new Set();
-            let candidates = [...GEMINI_MODELS_TO_TRY];
-            let discovered = false;
-
-            while (candidates.length) {
-                const modelName = candidates.shift();
-                if (tried.has(modelName)) continue;
-                tried.add(modelName);
-                try {
-                    console.log(`Trying Gemini model: ${modelName}`);
-                    await callGemini(modelName, "Hello");
-                    console.log(`Successfully connected using Gemini model: ${modelName}`);
-                    workingGeminiModel = modelName;
-                    return; // success
-                } catch (modelError) {
-                    console.log(`Gemini model ${modelName} failed: ${modelError.message}`);
-                    // Auth/permission error — the key itself is the problem, no
-                    // point trying other models.
-                    if (modelError.status === 400 || modelError.status === 401 || modelError.status === 403) {
-                        console.error("Auth/permission error from Gemini — likely a bad API key:", modelError.message);
-                        window.lastGeminiError = modelError.message;
-                        return;
-                    }
-                    window.lastGeminiError = modelError.message;
-                }
-
-                // Hardcoded list exhausted — ask Google which models exist now.
-                if (!candidates.length && !discovered) {
-                    discovered = true;
-                    candidates = await discoverGeminiFlashModels();
-                }
-            }
-
-            console.error("All Gemini models failed to initialize. Last error:", window.lastGeminiError);
+            workingGeminiModel = 'gemini-2.5-flash';
+            return workingGeminiModel;
         }
 
         // Get AI context with user data
@@ -12551,165 +12261,25 @@ Rules:
 
         // Generate AI response
         window.generateAIResponse = async function (userMessage) {
-            console.log("Generating AI response for:", userMessage);
-
-            const hasGroq = !!getGroqApiKey();
-            const hasGemini = !!getGeminiApiKey();
-
-            if (!hasGroq && !hasGemini) {
-                return `🔑 **No AI Key Set**\n\nYou don't have any API keys set up. Add your Groq or Gemini key in Settings → AI Settings.`;
-            }
-
-            // Try Groq first, then fallback to Gemini
-            let aiProvider = null;
-            let workingModel = null;
-
-            if (hasGroq) {
-                console.log("Trying Groq first...");
-                if (!workingGroqModel) {
-                    await initializeGroqAI();
-                }
-                if (workingGroqModel) {
-                    aiProvider = 'groq';
-                    workingModel = workingGroqModel;
-                    console.log("Groq available, using it");
-                } else {
-                    console.log("Groq failed, will try Gemini as fallback");
-                }
-            }
-
-            // If Groq failed or not available, try Gemini
-            if (!workingModel && hasGemini) {
-                console.log("Trying Gemini as fallback...");
-                if (!workingGeminiModel) {
-                    await initializeGeminiAI();
-                }
-                if (workingGeminiModel) {
-                    aiProvider = 'gemini';
-                    workingModel = workingGeminiModel;
-                    console.log("Gemini available, using it");
-                }
-            }
-
-            if (!workingModel) {
-                const detail = (window.lastGroqError || window.lastGeminiError) ? `\n\n**Last error:** ${window.lastGroqError || window.lastGeminiError}` : "";
-                return `❌ **AI Connection Failed**\n\nNeither Groq nor Gemini could be initialized.${detail}\n\nCheck your API keys in Settings → AI Settings.`;
-            }
-
+            if (!currentUser) return 'Sign in to use the shared AI.';
+            if (globalAIDisabled) return 'Shared AI is currently turned off by Zezo.';
             const context = getAIContext();
-            console.log("AI Context:", context);
-
-            const actionsInstructions = isAIActionsEnabled() ? [
-                'ACTIONS YOU CAN PROPOSE:',
-                'You cannot change anything yourself — the app always shows the user a permission card first, listing every task you\'re proposing, and nothing happens unless they tap Approve. From that card the user can also edit any task\'s details or remove individual tasks before approving. Only propose actions when the user\'s LATEST message explicitly asks you to make a change (log a purchase, add money, transfer money, change a setting, manage a goal, etc.). Never propose one for questions, chit-chat, or general advice.',
-                'IMPORTANT: Be smart about details. If the user provides enough info to complete the action (e.g., "spent 15 on lunch" - that\'s enough to log a purchase), DO NOT ask for more details. Only ask clarification questions when something is genuinely missing or ambiguous.',
-                'To propose one or more actions, after your normal reply, end your message with a fenced block in exactly this format, with nothing after it — always use the "actions" array, even for a single action:',
-                '```zezo-action',
-                '{"actions": [',
-                '  {"action": "log_purchase", "params": {"category": "hangout", "amount": 15, "name": "Lunch"}, "summary": "Log a 15 ⃁ \'Lunch\' purchase from Hangout"},',
-                '  {"action": "add_money", "params": {"category": "savings", "amount": 20}, "summary": "Add 20 ⃁ to Savings"}',
-                ']}',
-                '```',
-                'Rules:',
-                '- Include at most one zezo-action block. Put every task the user asked for in the same "actions" array so they get one card with all of them — don\'t send several blocks across a reply.',
-                '- Only propose actions explicitly asked for; don\'t add extra ones the user didn\'t request.',
-                '- "action" must be exactly one of: log_purchase, add_money, transfer, update_setting, add_goal, delete_goal, delete_last_transaction.',
-                '- log_purchase params: category (hangout|savings), amount (positive number), name (short string).',
-                '- add_money params: category (hangout|savings), amount (positive number).',
-                '- transfer params: from, to (hangout|savings, must differ), amount (positive number).',
-                `- update_setting params: key (one of ${Object.keys(AI_SETTING_KEYS).join(', ')}), value (the new value; true/false for ${AI_BOOLEAN_SETTING_KEYS.join(' and ')}, otherwise a number).`,
-                '- add_goal params: name (short string), amount (positive number).',
-                '- delete_goal params: name (must match an existing goal\'s name).',
-                '- delete_last_transaction params: {} (no params) — deletes the single most recent transaction and undoes its effect on balances.',
-                '- These actions cover every setting, every bucket balance, purchases, transfers, and goals in the app — there is no separate "chart" action, because charts are just a live view of this same balance/history data and update automatically whenever any of the above runs.',
-                '- Always include a short, plain-language "summary" on each task describing exactly what will happen — this is shown to the user on the permission card, so make it clear and specific (amounts, buckets, names).',
-                '- Never say an action is already done — say something like "Here\'s what I\'ll do, just confirm below." Everything, including a whole batch of tasks, still only runs after the user taps Approve, and after they approve they get a Revert button that undoes the entire batch in one tap.'
-            ].join('\n') : 'You may propose actions when the user asks. Always show the exact action and wait for the user to approve it before making any change.';
-
-            const weeksRemainingInMonth = getWeeksRemainingInMonth();
-            const systemPrompt = `You are the built-in assistant for a personal money management app. You're a friendly, general-purpose helper — you can chat about anything the user brings up (school, random questions, advice, whatever). You also happen to have access to the user's financial data below, so when the conversation is about money, budgeting, purchases, or their balances, use that data to give personalized, practical advice.
-
-Current Financial Context:
-- Total Balance: ${context.userProfile.totalBalance} ⃁
-- Hangout Balance: ${context.userProfile.balances.hangout} ⃁ (Limit: ${context.spendingAnalysis.hangoutLimit} ⃁)
-- Savings Balance: ${context.userProfile.balances.savings} ⃁
-- Calendar month: ${context.spendingAnalysis.currentMonth} (started ${context.spendingAnalysis.financialMonthStarted})
-- Monthly Spending (this financial month): ${context.spendingAnalysis.monthlySpending} ⃁
-- Weekly Spending: ${context.spendingAnalysis.weeklySpending} ⃁
-- Hangout Remaining: ${context.spendingAnalysis.hangoutRemaining} ⃁
-- Weekly Budget: ${r2(context.spendingAnalysis.hangoutLimit / weeksRemainingInMonth)} ⃁ (divided by ${weeksRemainingInMonth} weeks remaining in month)
-- This Week's Spending: ${r2(context.spendingAnalysis.enhancedAnalysis.currentWeekSpending || 0)} ⃁
-- This Week's Budget Remaining: ${r2(Math.max(0, (context.spendingAnalysis.hangoutLimit / weeksRemainingInMonth) - (context.spendingAnalysis.enhancedAnalysis.currentWeekSpending || 0)))} ⃁
-
-Enhanced Spending Analysis:
-- Current Month (${context.spendingAnalysis.enhancedAnalysis.currentMonthName}): ${context.spendingAnalysis.enhancedAnalysis.currentMonthSpending} ⃁
-- Last Month (${context.spendingAnalysis.enhancedAnalysis.lastMonthName}): ${context.spendingAnalysis.enhancedAnalysis.lastMonthSpending} ⃁
-- Month-over-Month Change: ${context.spendingAnalysis.enhancedAnalysis.monthOverMonthChange > 0 ? '+' : ''}${context.spendingAnalysis.enhancedAnalysis.monthOverMonthChange.toFixed(1)}%
-- Spending by Category: ${JSON.stringify(context.spendingAnalysis.enhancedAnalysis.spendingByCategory)}
-
-Recent Transactions: ${JSON.stringify(context.recentActivity)}
-Goals: ${JSON.stringify(context.goals)}
-
-Important Weekly Budget Rules:
-- The weekly budget is ${r2(context.spendingAnalysis.hangoutLimit / weeksRemainingInMonth)} ⃁ (divided by ${weeksRemainingInMonth} weeks remaining in month)
-- If a user overspent this week, advise them to reduce spending next week to get back on track
-- When advising about overspending, tell them their MAX for next week and suggest specific ways to stay within it
-- Never show negative numbers for weekly remaining - show 0 and advise to be more careful next week
-
-Guidelines:
-- You can answer ANY question, not just money-related ones. Never refuse a question just because it's not about finances — answer it normally like a helpful assistant would.
-- Match your response length to the question. A greeting or simple message ("hi", "thanks", "ok") gets ONE short friendly sentence — never a paragraph, never bullet points.
-- Only go into detail (multiple sentences, breakdowns, bullet points) when the user actually asks something that needs it — like a purchase decision, spending analysis, or budgeting advice.
-- Be friendly and conversational, not formal or robotic
-- When the topic IS about their money: provide specific, actionable advice based on their actual data, but only include the numbers/details that are relevant to what they asked. Use ⃁ currency and reference their actual balances when relevant.
-- If they overspent their weekly budget, be encouraging but practical - suggest staying within ${r2(context.spendingAnalysis.hangoutLimit / weeksRemainingInMonth)} ⃁ next week
-- Warn about potential overspending but don't be overly restrictive
-- Remember: The user can always make their own decisions - you're just advising
-- For purchase questions, consider if they have enough money and if it aligns with their goals
-- For transfer questions, consider the impact on different buckets
-- For spending analysis, compare current spending to last month and their limits
-- If spending increased significantly, briefly explain what might have caused it
-- If spending decreased, congratulate them
-- Default to short answers. Only expand when the topic genuinely requires it.
-- If you have access to live web search, use it for anything you need current real-world info for — prices of games/products, whether something is on sale, release dates, exchange rates, and similar. Don't guess a specific number from memory when a quick search would get the real one.
-- If you're ever genuinely unsure about a specific current fact (like an exact price) and can't look it up, say so plainly instead of making up a number — a rough, clearly-labeled estimate is fine, a confident wrong answer is not.
-
-${actionsInstructions}
-
-Use the conversation history provided to you to remember what's already been said — don't ask the user to repeat information they already gave you earlier in the chat.`;
-
-            // Build multi-turn messages from persisted chat history so the AI actually
-            // remembers earlier turns, instead of only ever seeing the latest message.
-            const turns = chatHistory
-                .filter(m => m.sender === 'user' || m.sender === 'assistant')
-                .map(m => ({
-                    role: m.sender === 'user' ? 'user' : 'assistant',
-                    content: m.content
-                }));
-
-            // The current user message was already pushed into chatHistory by
-            // addChatMessage() before this function runs, so `turns` already ends
-            // with it. Just make sure we don't send an empty/malformed sequence.
-            const messages = turns.length > 0 ? turns : [{ role: 'user', content: userMessage }];
-
+            const weeksRemaining = getWeeksRemainingInMonth();
+            const weeklyBudget = r2(context.spendingAnalysis.hangoutLimit / weeksRemaining);
+            const actionGuide = `Only propose actions when the latest message explicitly asks for a change. The app shows a confirmation card and nothing runs until the user approves. For requested changes, end with one fenced zezo-action JSON block: {"actions":[{"action":"log_purchase|add_money|transfer|update_setting|add_goal|delete_goal|delete_last_transaction","params":{},"summary":"specific change"}]}. Valid actions: log_purchase(category hangout|savings,amount>0,name), add_money(category,amount>0), transfer(from,to,amount>0), update_setting(key,value), add_goal(name,amount>0), delete_goal(name), delete_last_transaction({}). Ask only if needed details are missing.`;
+            const systemPrompt = `You are Money's friendly assistant. Answer general questions too. Be brief by default. Use ⃁ and only relevant financial context. Never claim a proposed action is already done. Financial snapshot: balances hangout ${context.userProfile.balances.hangout}, savings ${context.userProfile.balances.savings}; hangout limit ${context.spendingAnalysis.hangoutLimit}; month spending ${context.spendingAnalysis.monthlySpending}; week spending ${context.spendingAnalysis.weeklySpending}; weekly budget ${weeklyBudget}; recent transactions ${JSON.stringify((context.recentActivity || []).slice(-5))}; goals ${JSON.stringify((context.goals || []).slice(0,8))}. ${actionGuide}`;
+            const turns = chatHistory.filter(m => m.sender === 'user' || m.sender === 'assistant').slice(-6).map(m => ({
+                role: m.sender === 'user' ? 'user' : 'assistant',
+                content: String(m.content || '').slice(-1200)
+            }));
+            const messages = turns.length ? turns : [{ role: 'user', content: String(userMessage || '').slice(0,1200) }];
             try {
-                if (aiProvider === 'gemini') {
-                    console.log(`Sending request to Gemini model: ${workingGeminiModel} with ${messages.length} turns of history...`);
-                    const text = await callGemini(workingGeminiModel, messages, systemPrompt);
-                    console.log("AI response received:", text);
-                    return text;
-                } else {
-                    console.log(`Sending request to Groq model: ${workingGroqModel} with ${messages.length} turns of history...`);
-                    const text = await callGroq(workingGroqModel, messages, systemPrompt);
-                    console.log("AI response received:", text);
-                    return text;
-                }
+                return await callGroq(FAST_GROQ_MODEL, messages, systemPrompt);
             } catch (error) {
-                console.error("AI generation error:", error);
-                // If this specific model started failing mid-session, clear it so the
-                // next request re-runs initialization and can fall back to another model.
-                if (aiProvider === 'gemini') workingGeminiModel = null; else workingGroqModel = null;
-                return `❌ **AI Request Failed**\n\nError: ${error.message}\n\nThis could be due to:\n• API rate limits\n• Network issues\n• Invalid request format\n\nPlease try again in a moment.`;
+                console.warn('Shared AI request failed:', error.status || 'network');
+                if (error.status === 429) return 'The shared AI is busy right now. Wait a few seconds and try again.';
+                if (error.status === 504) return 'The shared AI took too long. Try a shorter question in a moment.';
+                return generateFallbackResponse(userMessage) + '\n\nShared AI is temporarily unavailable. Please try again shortly.';
             }
         }
 
@@ -16791,11 +16361,11 @@ Use the conversation history provided to you to remember what's already been sai
             contentEl.innerHTML = basicSummary;
 
             // Try to enhance with AI asynchronously
-            const hasGroqKey = getGroqApiKey();
-            const hasGeminiKey = getGeminiApiKey();
+            const hasGroqKey = userHasAI();
+            const hasGeminiKey = false;
 
-            if (!hasGroqKey && !hasGeminiKey) {
-                contentEl.innerHTML = `<div style="font-size: 11px; color: rgba(255,200,100,0.8); margin-bottom: 8px;">⚠️ No AI keys set - add them in Settings → AI Settings</div>` + basicSummary;
+            if (!userHasAI()) {
+                contentEl.innerHTML = `<div style="font-size: 11px; color: rgba(255,200,100,0.8); margin-bottom: 8px;">⚠️ Shared AI is temporarily unavailable.</div>` + basicSummary;
                 return;
             }
 
@@ -16878,7 +16448,7 @@ Be specific, mention actual amounts and categories. Be encouraging but honest. N
                         let lastError = null;
 
                         // Try Groq first
-                        if (getGroqApiKey()) {
+                        if (userHasAI()) {
                             try {
                                 console.log('Weekly overview: trying Groq...');
                                 if (!workingGroqModel) await initializeGroqAI();
@@ -16890,23 +16460,6 @@ Be specific, mention actual amounts and categories. Be encouraging but honest. N
                                 }
                             } catch (e) {
                                 console.error('Groq weekly overview error:', e);
-                                lastError = e;
-                            }
-                        }
-
-                        // Try Gemini if Groq failed
-                        if (!response && getGeminiApiKey()) {
-                            try {
-                                console.log('Weekly overview: trying Gemini...');
-                                if (!workingGeminiModel) await initializeGeminiAI();
-                                if (workingGeminiModel) {
-                                    response = await callGemini(workingGeminiModel, [{ role: 'user', content: prompt }]);
-                                    console.log('Weekly overview: Gemini success');
-                                } else {
-                                    console.log('Weekly overview: Gemini model not available');
-                                }
-                            } catch (e) {
-                                console.error('Gemini weekly overview error:', e);
                                 lastError = e;
                             }
                         }
@@ -18034,39 +17587,7 @@ Be specific, mention actual amounts and categories. Be encouraging but honest. N
         // since it's better at puzzling out messy handwriting; if it's ever
         // unavailable we fall back to the smaller (faster) vision model.
         //
-        // Groq periodically renames/retires models without much notice, so these
-        // hardcoded IDs can go stale (that's why you might see a 404 "does not
-        // exist or you do not have access to it"). If ALL of these fail, we
-        // fall back to asking the Groq account itself what it has access to
-        // (see getFallbackVisionModels below) instead of just giving up.
-        const GROQ_VISION_MODELS_TO_TRY = [
-            "meta-llama/llama-4-maverick-17b-128e-instruct",
-            "meta-llama/llama-4-scout-17b-16e-instruct"
-        ];
-
-        // Ask Groq's /models endpoint what this account can actually see, and
-        // guess which ones are vision-capable by name (Groq doesn't expose a
-        // "supports images" flag in that list, so this is a heuristic). Used
-        // only as a last resort when every model in GROQ_VISION_MODELS_TO_TRY
-        // above has failed — e.g. because Groq renamed/retired them.
-        async function getFallbackVisionModels() {
-            try {
-                const res = await fetch(`${GROQ_API_BASE}/models`, {
-                    headers: { "Authorization": `Bearer ${getGroqApiKey()}` }
-                });
-                if (!res.ok) return [];
-                const data = await res.json().catch(() => null);
-                const ids = (data?.data || []).map(m => m.id);
-                const visionHints = ['vision', 'scout', 'maverick', 'llama-4', 'llava'];
-                return ids.filter(id =>
-                    visionHints.some(hint => id.toLowerCase().includes(hint)) &&
-                    !GROQ_VISION_MODELS_TO_TRY.includes(id)
-                );
-            } catch (err) {
-                console.log('Could not list Groq models for vision fallback:', err.message);
-                return [];
-            }
-        }
+        const GROQ_VISION_MODELS_TO_TRY = ['meta-llama/llama-4-scout-17b-16e-instruct'];
 
         let scanImageDataUrl = null;
         let scanDetectedMissions = []; // [{ title, selected }]
@@ -18161,42 +17682,10 @@ Be specific, mention actual amounts and categories. Be encouraging but honest. N
         // temperature (accuracy over creativity), and its own model fallback list.
         async function callGroqVision(modelName, imageDataUrl, promptText) {
             if (globalAIDisabled) throw new Error('AI is disabled for everyone by the app administrator.');
-            const url = `${GROQ_API_BASE}/chat/completions`;
-            const res = await fetch(url, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${getGroqApiKey()}`
-                },
-                body: JSON.stringify({
-                    model: modelName,
-                    temperature: 0.2,
-                    messages: [
-                        {
-                            role: "user",
-                            content: [
-                                { type: "text", text: promptText },
-                                { type: "image_url", image_url: { url: imageDataUrl } }
-                            ]
-                        }
-                    ]
-                })
-            });
-
-            const data = await res.json().catch(() => null);
-
-            if (!res.ok) {
-                const groqMessage = data?.error?.message || res.statusText;
-                const err = new Error(`HTTP ${res.status}: ${groqMessage}`);
-                err.status = res.status;
-                throw err;
-            }
-
-            const text = data?.choices?.[0]?.message?.content || "";
-            if (!text) {
-                throw new Error("The AI returned an empty response.");
-            }
-            return text;
+            return callProxy('groq', [{ role: 'user', content: [
+                { type: 'text', text: promptText },
+                { type: 'image_url', image_url: { url: imageDataUrl } }
+            ] }], modelName);
         }
 
         // Pull the JSON array out of the model's reply even if it wrapped it in
@@ -18240,9 +17729,9 @@ If you genuinely cannot find any tasks on the page, respond with exactly: []`;
         window.runMissionScan = async function () {
             if (!scanImageDataUrl) return;
 
-            if (!getGroqApiKey() && !getGeminiApiKey()) {
+            if (!userHasAI()) {
                 closeScanMissionsModal();
-                showNotification('Add your Groq or Gemini API key in Settings first', true);
+                showNotification('Shared AI is currently unavailable.', true);
                 return;
             }
 
@@ -18284,15 +17773,7 @@ If you genuinely cannot find any tasks on the page, respond with exactly: []`;
                         authFailed = true;
                         break;
                     }
-                    // If we just finished the hardcoded list and haven't tried
-                    // account-discovered fallbacks yet, fetch and append them.
-                    if (i === modelsToTry.length - 1 && !authFailed) {
-                        const discovered = await getFallbackVisionModels();
-                        if (discovered.length > 0) {
-                            console.log('Trying account-discovered vision models as fallback:', discovered);
-                            modelsToTry = modelsToTry.concat(discovered);
-                        }
-                    }
+
                 }
             }
 
@@ -18300,12 +17781,12 @@ If you genuinely cannot find any tasks on the page, respond with exactly: []`;
             document.getElementById('scanStepUpload').style.display = 'block';
 
             if (authFailed) {
-                showNotification('Scan failed: ' + (lastError ? lastError.message : 'Auth error') + ' — check your Groq API key in Settings', true);
+                showNotification('Scan failed: ' + (lastError ? lastError.message : 'Auth error') + ' — please try again shortly', true);
             } else {
                 showNotification(
                     'Scan failed — Groq may have renamed/retired the vision models this app uses (' +
                     (lastError ? lastError.message : 'unknown error') +
-                    '). Check console.groq.com/docs/models for current model IDs.',
+                    '). Please try again shortly.',
                     true
                 );
             }
@@ -18548,7 +18029,7 @@ If you genuinely cannot find any tasks on the page, respond with exactly: []`;
         const PURCHASE_TAGS = { Food: '🍔', Drinks: '🥤', Snacks: '🍿', Games: '🎮', Entertainment: '🎬', Shopping: '🛍️', Clothes: '👕', Tech: '💻', Transport: '🚗', Gifts: '🎁', Education: '📚', Health: '💊', Charity: '❤️', Other: '📦' };
 
         // "Has AI" = this device has an AI key saved (Settings). Only then can the AI add tags.
-        function userHasAI() { return !!getActiveApiKey(); }
+        function userHasAI() { return !!currentUser && !globalAIDisabled; }
 
         // Tag chip on a purchase. Tap it to change the tag.
         function tagChipHtml(item) {
@@ -18745,7 +18226,7 @@ Reply with ONLY the single emoji character. No words, no explanation, no quotes 
 
             // Check if AI is available
             if (!userHasAI()) {
-                console.log('No AI key available, skipping rating');
+                console.log('Shared AI unavailable, skipping rating');
                 const transactionRef = ref(database, `users/${username}/history/${key}`);
                 update(transactionRef, { priceRatingPending: false, priceRatingUnavailable: true }).catch(() => {});
                 const idx = historyKeys.indexOf(key);
@@ -22932,7 +22413,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
         async function cmdRatePurchases(target) {
             try {
-                if (!userHasAI()) return '❌ No AI key available. Please set up AI in Settings first.';
+                if (!userHasAI()) return '❌ Shared AI is currently unavailable.';
                 
                 const cutoffDate = new Date('2026-12-01T00:00:00');
                 const usersToProcess = target === 'all' ? ['Zezo', 'Asser', 'Mussa'] : [target];

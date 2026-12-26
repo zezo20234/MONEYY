@@ -1,25 +1,105 @@
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { getDatabase } from 'firebase-admin/database';
+import { createHash, createHmac, createSign, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
 const PROJECT_ID = 'money-e560a';
 const DB_URL = process.env.FIREBASE_DATABASE_URL || 'https://money-e560a-default-rtdb.firebaseio.com';
 const ALLOWED_USERS = new Set(['Zezo', 'Lilly', 'Asser']);
-let app;
 let codeSecret;
+let serviceAccount;
+let googleAccessToken;
+let googleAccessTokenExpiresAt = 0;
 
-function adminApp() {
-  if (app) return app;
+function getServiceAccount() {
+  if (serviceAccount) return serviceAccount;
   const encoded = process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT_B64;
   if (!encoded) throw new Error('Firebase Admin is not configured.');
-  const serviceAccount = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+  serviceAccount = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
   if (serviceAccount.project_id !== PROJECT_ID) throw new Error('Firebase Admin project mismatch.');
   codeSecret = createHash('sha256').update(encoded).digest();
-  app = getApps().find((item) => item.name === 'money-email-approval') || initializeApp({
-    credential: cert(serviceAccount), databaseURL: DB_URL
-  }, 'money-email-approval');
-  return app;
+  if (!serviceAccount.client_email || !serviceAccount.private_key) throw new Error('Firebase Admin credential is incomplete.');
+  return serviceAccount;
+}
+
+function base64url(value) { return Buffer.from(value).toString('base64url'); }
+async function getGoogleAccessToken() {
+  if (googleAccessToken && googleAccessTokenExpiresAt > Date.now() + 60_000) return googleAccessToken;
+  const account = getServiceAccount();
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = `${base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64url(JSON.stringify({
+    iss: account.client_email, scope: 'https://www.googleapis.com/auth/cloud-platform',
+    aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
+  }))}`;
+  const signer = createSign('RSA-SHA256');
+  signer.update(unsigned);
+  signer.end();
+  const assertion = `${unsigned}.${signer.sign(account.private_key).toString('base64url')}`;
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+    signal: AbortSignal.timeout(7000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) throw new Error('Google service authorization failed.');
+  googleAccessToken = data.access_token;
+  googleAccessTokenExpiresAt = Date.now() + Number(data.expires_in || 3600) * 1000;
+  return googleAccessToken;
+}
+
+async function databaseRequest(path, method = 'GET', body, headers = {}) {
+  const token = await getGoogleAccessToken();
+  const response = await fetch(`${DB_URL}/${path}.json`, {
+    method, headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(7000)
+  });
+  if (!response.ok && response.status !== 412) throw new Error(`Realtime Database request failed (${response.status}).`);
+  return { response, value: response.status === 204 ? null : await response.json().catch(() => null), etag: response.headers.get('etag') };
+}
+
+function dbRef(path) {
+  return {
+    async get() { const result = await databaseRequest(path); return { val: () => result.value, forEach(callback) { if (result.value && typeof result.value === 'object') for (const [key, value] of Object.entries(result.value)) callback({ key, val: () => value }); } }; },
+    async set(value) { await databaseRequest(path, 'PUT', value); },
+    async update(value) { await databaseRequest(path, 'PATCH', value); },
+    async remove() { await databaseRequest(path, 'DELETE'); },
+    async transaction(updateFn) {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const current = await databaseRequest(path, 'GET', undefined, { 'X-Firebase-ETag': 'true' });
+        const next = updateFn(current.value);
+        if (next === undefined) return { committed: false, snapshot: { val: () => current.value } };
+        const written = await databaseRequest(path, 'PUT', next, { 'if-match': current.etag || 'null_etag' });
+        if (written.response.status !== 412) return { committed: true, snapshot: { val: () => next } };
+      }
+      return { committed: false, snapshot: { val: () => null } };
+    }
+  };
+}
+
+async function lookupUser(match) {
+  const token = await getGoogleAccessToken();
+  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:lookup`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(match), signal: AbortSignal.timeout(7000)
+  });
+  if (!response.ok) return null;
+  const data = await response.json().catch(() => ({}));
+  const user = data.users?.[0];
+  if (!user) return null;
+  let customClaims = {};
+  try { customClaims = JSON.parse(user.customAttributes || '{}'); } catch { }
+  return { uid: user.localId, email: user.email, customClaims, disabled: !!user.disabled };
+}
+
+function createCustomToken(uid, claims) {
+  const account = getServiceAccount();
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = `${base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64url(JSON.stringify({
+    iss: account.client_email, sub: account.client_email,
+    aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',
+    iat: now, exp: now + 3600, uid, claims
+  }))}`;
+  const signer = createSign('RSA-SHA256');
+  signer.update(unsigned);
+  signer.end();
+  return `${unsigned}.${signer.sign(account.private_key).toString('base64url')}`;
 }
 
 function clean(value, max = 100) {
@@ -33,27 +113,24 @@ function cleanHeader(value, max = 80) {
 }
 function validRequestId(value) { return typeof value === 'string' && /^[A-Za-z0-9_-]{32}$/.test(value); }
 function codeHash(requestId, code) { return createHmac('sha256', codeSecret).update(`${requestId}:${code}`).digest(); }
-function requestRef(requestId) { return getDatabase(adminApp()).ref(`authEmailLinkRequests/${requestId}`); }
-function codeRef(requestId) { return getDatabase(adminApp()).ref(`authEmailLinkCodes/${requestId}`); }
+function requestRef(requestId) { return dbRef(`authEmailLinkRequests/${requestId}`); }
+function codeRef(requestId) { return dbRef(`authEmailLinkCodes/${requestId}`); }
 
 async function removeExpiredRequests() {
-  const ref = getDatabase(adminApp()).ref('authEmailLinkRequests');
-  const expired = await ref.orderByChild('expiresAt').endAt(Date.now()).limitToFirst(25).get();
-  const updates = {};
-  expired.forEach((child) => { updates[child.key] = null; });
-  if (Object.keys(updates).length) await ref.update(updates);
+  // Requests expire logically at their stored timestamp; avoid an indexed scan.
 }
 
 async function createRequest(req, body) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 254) return { status: 400, error: 'Enter a valid account email.' };
   let user;
-  try { user = await getAuth(adminApp()).getUserByEmail(email); }
-  catch { return { status: 404, error: 'No Money account is linked to that email.' }; }
+  try { user = await lookupUser({ email: [email] }); }
+  catch { return { status: 503, error: 'Sign-in approval is temporarily unavailable.' }; }
+  if (!user) return { status: 404, error: 'No Money account is linked to that email.' };
   const username = user.customClaims?.username;
   if (!ALLOWED_USERS.has(username) || user.disabled) return { status: 404, error: 'No Money account is linked to that email.' };
 
-  const rateRef = getDatabase(adminApp()).ref(`authEmailLinkLimits/${user.uid}`);
+  const rateRef = dbRef(`authEmailLinkLimits/${user.uid}`);
   const now = Date.now();
   const rate = await rateRef.transaction((value) => {
     if (value?.lastRequestAt && now - value.lastRequestAt < 45_000) return;
@@ -93,8 +170,9 @@ async function approveRequest(body) {
   if (!request || request.expiresAt <= Date.now()) return { status: 410, error: 'This sign-in request expired. Request a new link from Money.' };
   if (request.status !== 'pending') return { status: 409, error: 'This sign-in request was already handled. Request a new link from Money.' };
   let existing;
-  try { existing = await getAuth(adminApp()).getUserByEmail(request.email); }
-  catch { return { status: 401, error: 'This email is not linked to a Money account.' }; }
+  try { existing = await lookupUser({ email: [request.email] }); }
+  catch { return { status: 503, error: 'Sign-in approval is temporarily unavailable.' }; }
+  if (!existing) return { status: 401, error: 'This email is not linked to a Money account.' };
   if (existing.uid !== request.uid || !ALLOWED_USERS.has(existing.customClaims?.username)) return { status: 401, error: 'This email is not linked to a Money account.' };
 
   const reserved = await ref.transaction((value) => {
@@ -171,11 +249,12 @@ async function verifyCode(body) {
   if (!result.committed || !matchedUser) return { status: 401, error: 'That code is incorrect or expired.' };
 
   try {
-    const user = await getAuth(adminApp()).getUser(matchedUser);
+    const user = await lookupUser({ localId: [matchedUser] });
+    if (!user) return { status: 401, error: 'This account is not enabled for Money.' };
     const username = user.customClaims?.username;
     if (!ALLOWED_USERS.has(username) || user.disabled || user.uid !== request.uid) return { status: 401, error: 'This account is not enabled for Money.' };
     await requestRef(requestId).update({ status: 'used', usedAt: Date.now() });
-    const customToken = await getAuth(adminApp()).createCustomToken(user.uid, { username });
+    const customToken = createCustomToken(user.uid, { username });
     await ref.remove().catch(() => {});
     return { status: 200, customToken };
   } catch (error) {

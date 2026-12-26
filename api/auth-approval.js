@@ -47,8 +47,10 @@ async function getGoogleAccessToken() {
 
 async function databaseRequest(path, method = 'GET', body, headers = {}) {
   const token = await getGoogleAccessToken();
-  const response = await fetch(`${DB_URL}/${path}.json`, {
-    method, headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
+  const url = new URL(`${DB_URL}/${path}.json`);
+  url.searchParams.set('access_token', token);
+  const response = await fetch(url, {
+    method, headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(7000)
   });
   if (!response.ok && response.status !== 412) throw new Error(`Realtime Database request failed (${response.status}).`);

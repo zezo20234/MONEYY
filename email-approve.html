@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Approve Money sign-in</title>
+  <style>
+    :root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#17221a;background:#fff;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#fff}
+    main{width:min(100%,440px);padding:28px;border:1px solid #e5e9e6;border-radius:20px;box-shadow:0 12px 40px #14271912}
+    h1{margin:0 0 8px;font-size:25px}p{color:#58635b;line-height:1.5;margin:8px 0 20px}.detail{padding:14px 16px;margin:10px 0;background:#f5f8f5;border-radius:12px}.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#68756b}.value{font-size:16px;font-weight:600;margin-top:4px;overflow-wrap:anywhere}
+    button{width:100%;min-height:48px;border:0;border-radius:12px;font:600 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;margin-top:10px}.primary{background:#21834d;color:white}.secondary{background:#f0f2f0;color:#27332a}.code{font:700 34px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em;text-align:center;padding:18px;background:#f3f7f3;border-radius:14px;margin:18px 0}.status{min-height:24px;color:#536158;font-size:14px}.error{color:#a52b2b}.hidden{display:none!important}
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="title">Approve Money sign-in</h1>
+    <p id="intro">Checking this sign-in request…</p>
+    <section id="details" class="hidden">
+      <div class="detail"><div class="label">Approximate location</div><div class="value" id="location">Unavailable</div></div>
+      <div class="detail"><div class="label">Device</div><div class="value" id="device">Unknown device</div></div>
+      <p>Only accept if you just requested to sign in to Money on this device.</p>
+      <button class="primary" id="accept">Accept sign-in</button>
+      <button class="secondary" id="decline">Decline</button>
+    </section>
+    <section id="approved" class="hidden">
+      <p>Copy this six-digit code, return to the Money app, and tap <b>Paste code</b> to finish signing in.</p>
+      <div id="code" class="code" aria-label="Six digit sign-in code"></div>
+      <button class="primary" id="copy">Copy code</button>
+    </section>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const nested = params.get('link');
+    if (nested) { try { const link = new URL(nested); for (const [key,value] of link.searchParams) if (!params.has(key)) params.set(key,value); } catch {} }
+    const requestId = params.get('requestId') || '';
+    const oobCode = params.get('oobCode') || '';
+    const details = document.getElementById('details');
+    const status = document.getElementById('status');
+    async function call(action, extra = {}) {
+      const response = await fetch('/api/auth-approval', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action,requestId,...extra}) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not complete this request.');
+      return data;
+    }
+    async function load() {
+      if (!requestId) throw new Error('This sign-in link is missing its request. Start again in the Money app.');
+      const data = await call('details');
+      document.getElementById('location').textContent = data.location || 'Unavailable';
+      document.getElementById('device').textContent = data.deviceName || 'Unknown device';
+      details.classList.remove('hidden');
+      if (data.statusText !== 'pending') {
+        details.classList.add('hidden');
+        throw new Error(data.statusText === 'approved' ? 'This request was already approved. If you did not copy the code, start a new sign-in from Money.' : 'This sign-in request has already been handled. Start again in Money.');
+      }
+    }
+    document.getElementById('accept').addEventListener('click', async () => {
+      const button = document.getElementById('accept'); button.disabled = true; status.textContent = 'Approving…';
+      try {
+        if (!oobCode) throw new Error('The email link is missing its Firebase verification code. Request a new link from Money.');
+        const data = await call('accept', {oobCode});
+        details.classList.add('hidden'); document.getElementById('approved').classList.remove('hidden');
+        document.getElementById('code').textContent = data.code; status.textContent = 'Sign-in approved.';
+        history.replaceState(null, '', location.pathname);
+      } catch (error) { status.textContent = error.message; status.classList.add('error'); button.disabled = false; }
+    });
+    document.getElementById('decline').addEventListener('click', async () => {
+      const button = document.getElementById('decline'); button.disabled = true; status.textContent = 'Declining…';
+      try { await call('decline'); details.classList.add('hidden'); document.getElementById('title').textContent = 'Sign-in declined'; status.textContent = 'This request was declined. You can close this page.'; }
+      catch (error) { status.textContent = error.message; status.classList.add('error'); button.disabled = false; }
+    });
+    document.getElementById('copy').addEventListener('click', async () => {
+      const code = document.getElementById('code').textContent;
+      try { await navigator.clipboard.writeText(code); status.textContent = 'Code copied. Return to the Money app and paste it.'; }
+      catch { status.textContent = 'Select and copy the code, then return to the Money app.'; }
+    });
+    load().catch(error => { status.textContent = error.message; status.classList.add('error'); });
+  </script>
+</body>
+</html>

@@ -6830,13 +6830,14 @@
                 <input type="email" class="form-input" id="loginEmail" placeholder="Enter your email" autocomplete="username">
             </div>
             <div class="form-group" id="loginLinkHint" style="margin-top:-8px">
-                <small style="color:rgba(255,255,255,.7)">We’ll email you a secure sign-in link. Open it and tap Confirm sign-in to enter Money.</small>
+                <small style="color:rgba(255,255,255,.7)">We’ll email a sign-in link. Approve it in Safari, copy the code, then paste it here.</small>
             </div>
-            <div id="loginApprovalDetails" style="display:none;margin:12px 0;padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(255,255,255,.04)">
-                <div style="font-weight:700;margin-bottom:8px">Review this sign-in</div>
-                <div style="margin:5px 0;color:rgba(255,255,255,.82)">Device: <span id="loginApprovalDevice">Checking…</span></div>
-                <div style="margin:5px 0;color:rgba(255,255,255,.82)">Approximate location: <span id="loginApprovalLocation">Checking…</span></div>
-                <small style="display:block;margin-top:8px;color:rgba(255,255,255,.58)">Only accept if you requested this sign-in.</small>
+            <div class="form-group" id="loginCodeGroup" style="display:none">
+                <label class="form-label">6-digit approval code</label>
+                <input type="text" class="form-input" id="loginOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Paste the code from Safari">
+                <button type="button" class="modal-btn cancel" id="loginPasteCodeBtn" onclick="pasteLoginApprovalCode()" style="width:100%;margin-top:8px">Paste code</button>
+                <small style="display:block;margin-top:6px;color:rgba(255,255,255,.65)">Keep this screen open. Approve the email link in Safari, copy its code, then paste it here.</small>
+                <div style="text-align:center;margin-top:8px"><a href="#" onclick="startOverLoginCode();return false" style="color:var(--accent-3,#667eea)">Start over</a></div>
             </div>
             <div class="form-group" id="loginPasswordFallback" style="display:none">
                 <label class="form-label">Password</label>
@@ -6846,7 +6847,6 @@
                 <button class="modal-btn cancel" onclick="closeLoginModal()">Cancel</button>
                 <button class="modal-btn confirm" id="loginSubmitBtn" onclick="login()">Email me a sign-in link</button>
             </div>
-            <button class="modal-btn cancel" id="loginDeclineBtn" style="display:none;width:100%;margin-top:8px" onclick="declineEmailLinkSignIn()">Decline sign-in</button>
             <div style="text-align:center;margin-top:10px"><a href="#" id="passwordLoginToggle" onclick="togglePasswordLogin();return false" style="color:var(--accent-3,#667eea)">Use password instead</a></div>
             <div style="text-align:center;margin-top:12px"><a href="#" onclick="resetLoginPassword();return false" style="color:var(--accent-3,#667eea)">Set or reset password</a></div>
             <div id="loginSignupPrompt" style="text-align: center; margin-top: 15px;">
@@ -8028,7 +8028,7 @@
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
         import { getDatabase, ref, set, get, update, onValue, push, remove, query, orderByChild, equalTo, runTransaction, goOnline, increment } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
-        import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+        import { getAuth, signInWithEmailAndPassword, signInWithCustomToken, sendPasswordResetEmail, sendSignInLinkToEmail, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
         // Optional module: if it is missing/stale the app must still open (commands fall back to plain text).
         let normalizeCommand = (input) => String(input || '').trim();
         let formatCommandHelp = () => 'Command help is unavailable right now (command-catalog.js failed to load).';
@@ -22549,39 +22549,16 @@ JSON: {"score": 1, "reason": "short reason"}`;
         };
 
         const EMAIL_LINK_STORAGE_KEY = 'mm_email_link_email';
+        const EMAIL_APPROVAL_REQUEST_KEY = 'mm_email_approval_request';
         function resetEmailLinkForm() {
             const email = document.getElementById('loginEmail');
             const submit = document.getElementById('loginSubmitBtn');
-            const isApproval = isSignInWithEmailLink(auth, window.location.href);
-            if (submit) submit.textContent = isApproval ? 'Accept & Sign In' : 'Email me a sign-in link';
-            const details = document.getElementById('loginApprovalDetails');
-            const decline = document.getElementById('loginDeclineBtn');
-            if (details) details.style.display = isApproval ? '' : 'none';
-            if (decline) decline.style.display = isApproval ? '' : 'none';
-            if (email && !isSignInWithEmailLink(auth, window.location.href)) email.value = '';
+            const codeGroup = document.getElementById('loginCodeGroup');
+            const pendingRequest = localStorage.getItem(EMAIL_APPROVAL_REQUEST_KEY);
+            if (email && !email.value) email.value = localStorage.getItem(EMAIL_LINK_STORAGE_KEY) || '';
+            if (codeGroup) codeGroup.style.display = pendingRequest ? '' : 'none';
+            if (submit) submit.textContent = pendingRequest ? 'Verify approval code' : 'Email me a sign-in link';
         }
-        async function showEmailLinkApproval() {
-            const hint = document.querySelector('#loginLinkHint small');
-            if (hint) hint.textContent = 'Review the device and approximate location, then accept or decline this sign-in.';
-            const device = getDeviceName(navigator.userAgent);
-            const browser = /Edg\//.test(navigator.userAgent) ? 'Edge' : /Firefox\//.test(navigator.userAgent) ? 'Firefox' : /Chrome\//.test(navigator.userAgent) ? 'Chrome' : /Safari\//.test(navigator.userAgent) ? 'Safari' : 'Browser';
-            document.getElementById('loginApprovalDevice').textContent = `${device} · ${browser}`;
-            const fallbackLocation = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Unavailable';
-            document.getElementById('loginApprovalLocation').textContent = `Timezone ${fallbackLocation}`;
-            try {
-                const response = await fetch('/api/auth-context', { cache: 'no-store' });
-                if (!response.ok) return;
-                const context = await response.json();
-                const place = [context.city, context.region, context.country].filter(Boolean).join(', ');
-                if (place) document.getElementById('loginApprovalLocation').textContent = `${place} · approximate`;
-            } catch (_) { }
-        }
-        window.declineEmailLinkSignIn = function () {
-            localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
-            window.history.replaceState({}, document.title, window.location.pathname);
-            closeModal('loginModal');
-            showNotification('Sign-in declined on this device. The email link remains usable until it expires.');
-        };
         let passwordLoginEnabled = false;
         window.togglePasswordLogin = function () {
             passwordLoginEnabled = !passwordLoginEnabled;
@@ -22590,27 +22567,31 @@ JSON: {"score": 1, "reason": "short reason"}`;
             document.getElementById('passwordLoginToggle').textContent = passwordLoginEnabled ? 'Use email link instead' : 'Use password instead';
         };
         window.cancelLoginCode = function () { resetEmailLinkForm(); };
-        window.closeLoginModal = function () { closeModal('loginModal'); };
-
-        async function completeEmailLinkSignIn(email) {
-            sessionStorage.setItem('mm_login_alert_pending', '1');
-            const credential = await signInWithEmailLink(auth, email, window.location.href);
-            const token = await credential.user.getIdTokenResult(true);
-            const username = token.claims.username;
-            if (!username || !['custom', 'password'].includes(token.claims.firebase?.sign_in_provider)) {
-                await signOut(auth);
-                throw new Error('This email is not linked to a Money account. Contact Zezo.');
+        window.startOverLoginCode = async function () {
+            const requestId = localStorage.getItem(EMAIL_APPROVAL_REQUEST_KEY);
+            if (requestId) {
+                fetch('/api/auth-approval', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'decline', requestId }) }).catch(() => {});
             }
+            localStorage.removeItem(EMAIL_APPROVAL_REQUEST_KEY);
             localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
-            window.history.replaceState({}, document.title, window.location.pathname);
-            closeModal('loginModal');
-            showNotification('Sign-in confirmed. Welcome back!');
-        }
+            document.getElementById('loginOtpCode').value = '';
+            resetEmailLinkForm();
+        };
+        window.closeLoginModal = function () { closeModal('loginModal'); };
+        window.pasteLoginApprovalCode = async function () {
+            try {
+                if (!navigator.clipboard?.readText) throw new Error('Clipboard access is unavailable. Paste the code into the box.');
+                const code = (await navigator.clipboard.readText()).trim();
+                if (!/^\d{6}$/.test(code)) throw new Error('Clipboard does not contain a 6-digit code.');
+                document.getElementById('loginOtpCode').value = code;
+                showNotification('Approval code pasted. Tap Verify approval code.');
+            } catch (error) { showNotification(error.message || 'Could not read the clipboard. Paste the code manually.', true); }
+        };
 
         window.login = async function () {
             const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-            const isEmailLinkReturn = isSignInWithEmailLink(auth, window.location.href);
             if (!email) { showNotification('Enter your account email', true); return; }
+            let createdRequestId = null;
             try {
                 if (passwordLoginEnabled) {
                     const password = document.getElementById('loginPassword').value;
@@ -22626,19 +22607,53 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     showNotification('Login successful!');
                     return;
                 }
-                if (isEmailLinkReturn) {
-                    await completeEmailLinkSignIn(email);
+                const pendingRequestId = localStorage.getItem(EMAIL_APPROVAL_REQUEST_KEY);
+                if (pendingRequestId) {
+                    const code = document.getElementById('loginOtpCode').value.trim();
+                    if (!/^\d{6}$/.test(code)) { showNotification('Paste the 6-digit code from the approval page.', true); return; }
+                    const response = await fetch('/api/auth-approval', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'verify', requestId: pendingRequestId, code })
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok || !result.customToken) throw new Error(result.error || 'Code is invalid or expired. Request a new link.');
+                    sessionStorage.setItem('mm_login_alert_pending', '1');
+                    await signInWithCustomToken(auth, result.customToken);
+                    localStorage.removeItem(EMAIL_APPROVAL_REQUEST_KEY);
+                    localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
+                    document.getElementById('loginOtpCode').value = '';
+                    closeModal('loginModal');
+                    showNotification('Sign-in approved. Welcome back!');
                     return;
                 }
+                const requestResponse = await fetch('/api/auth-approval', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'request', email,
+                        deviceName: `${getDeviceName(navigator.userAgent)} · ${navigator.userAgent.includes('Safari/') ? 'Safari' : navigator.userAgent.includes('Edg/') ? 'Edge' : navigator.userAgent.includes('Firefox/') ? 'Firefox' : 'Chrome'}`
+                    })
+                });
+                const request = await requestResponse.json().catch(() => ({}));
+                if (!requestResponse.ok || !request.requestId) throw new Error(request.error || 'Could not start sign-in approval. Try again.');
+                createdRequestId = request.requestId;
                 localStorage.setItem(EMAIL_LINK_STORAGE_KEY, email);
+                localStorage.setItem(EMAIL_APPROVAL_REQUEST_KEY, request.requestId);
                 await sendSignInLinkToEmail(auth, email, {
-                    url: `${window.location.origin}${window.location.pathname}`,
+                    url: `${window.location.origin}/email-approve.html?requestId=${encodeURIComponent(request.requestId)}`,
                     handleCodeInApp: true
                 });
-                showNotification('Check your inbox and open the Money sign-in link to confirm.');
-                closeModal('loginModal');
+                document.getElementById('loginCodeGroup').style.display = '';
+                document.getElementById('loginSubmitBtn').textContent = 'Verify approval code';
+                document.getElementById('loginOtpCode').focus();
+                showNotification('Open the email link in Safari, accept, copy the code, then paste it here.');
             } catch (error) {
                 sessionStorage.removeItem('mm_login_alert_pending');
+                if (createdRequestId) {
+                    fetch('/api/auth-approval', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'decline', requestId: createdRequestId }) }).catch(() => {});
+                    localStorage.removeItem(EMAIL_APPROVAL_REQUEST_KEY);
+                    localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
+                    resetEmailLinkForm();
+                }
                 if (error.code === 'auth/operation-not-allowed') {
                     passwordLoginEnabled = true;
                     document.getElementById('loginPasswordFallback').style.display = '';
@@ -26101,16 +26116,6 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 await signOut(auth).catch(() => {});
             }
         });
-        if (isSignInWithEmailLink(auth, window.location.href)) {
-            openLoginModal();
-            const savedEmail = localStorage.getItem(EMAIL_LINK_STORAGE_KEY);
-            showEmailLinkApproval();
-            if (savedEmail) {
-                document.getElementById('loginEmail').value = savedEmail;
-            } else {
-                showNotification('Enter the email address that received this sign-in link, then confirm.');
-            }
-        }
         init();
 
         // Register Service Worker for PWA

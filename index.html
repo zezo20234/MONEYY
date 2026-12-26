@@ -6832,6 +6832,12 @@
             <div class="form-group" id="loginLinkHint" style="margin-top:-8px">
                 <small style="color:rgba(255,255,255,.7)">We’ll email you a secure sign-in link. Open it and tap Confirm sign-in to enter Money.</small>
             </div>
+            <div id="loginApprovalDetails" style="display:none;margin:12px 0;padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(255,255,255,.04)">
+                <div style="font-weight:700;margin-bottom:8px">Review this sign-in</div>
+                <div style="margin:5px 0;color:rgba(255,255,255,.82)">Device: <span id="loginApprovalDevice">Checking…</span></div>
+                <div style="margin:5px 0;color:rgba(255,255,255,.82)">Approximate location: <span id="loginApprovalLocation">Checking…</span></div>
+                <small style="display:block;margin-top:8px;color:rgba(255,255,255,.58)">Only accept if you requested this sign-in.</small>
+            </div>
             <div class="form-group" id="loginPasswordFallback" style="display:none">
                 <label class="form-label">Password</label>
                 <input type="password" class="form-input" id="loginPassword" autocomplete="current-password" placeholder="Enter your password">
@@ -6840,6 +6846,7 @@
                 <button class="modal-btn cancel" onclick="closeLoginModal()">Cancel</button>
                 <button class="modal-btn confirm" id="loginSubmitBtn" onclick="login()">Email me a sign-in link</button>
             </div>
+            <button class="modal-btn cancel" id="loginDeclineBtn" style="display:none;width:100%;margin-top:8px" onclick="declineEmailLinkSignIn()">Decline sign-in</button>
             <div style="text-align:center;margin-top:10px"><a href="#" id="passwordLoginToggle" onclick="togglePasswordLogin();return false" style="color:var(--accent-3,#667eea)">Use password instead</a></div>
             <div style="text-align:center;margin-top:12px"><a href="#" onclick="resetLoginPassword();return false" style="color:var(--accent-3,#667eea)">Set or reset password</a></div>
             <div id="loginSignupPrompt" style="text-align: center; margin-top: 15px;">
@@ -22545,9 +22552,36 @@ JSON: {"score": 1, "reason": "short reason"}`;
         function resetEmailLinkForm() {
             const email = document.getElementById('loginEmail');
             const submit = document.getElementById('loginSubmitBtn');
-            if (submit) submit.textContent = isSignInWithEmailLink(auth, window.location.href) ? 'Confirm sign-in' : 'Email me a sign-in link';
+            const isApproval = isSignInWithEmailLink(auth, window.location.href);
+            if (submit) submit.textContent = isApproval ? 'Accept & Sign In' : 'Email me a sign-in link';
+            const details = document.getElementById('loginApprovalDetails');
+            const decline = document.getElementById('loginDeclineBtn');
+            if (details) details.style.display = isApproval ? '' : 'none';
+            if (decline) decline.style.display = isApproval ? '' : 'none';
             if (email && !isSignInWithEmailLink(auth, window.location.href)) email.value = '';
         }
+        async function showEmailLinkApproval() {
+            const hint = document.querySelector('#loginLinkHint small');
+            if (hint) hint.textContent = 'Review the device and approximate location, then accept or decline this sign-in.';
+            const device = getDeviceName(navigator.userAgent);
+            const browser = /Edg\//.test(navigator.userAgent) ? 'Edge' : /Firefox\//.test(navigator.userAgent) ? 'Firefox' : /Chrome\//.test(navigator.userAgent) ? 'Chrome' : /Safari\//.test(navigator.userAgent) ? 'Safari' : 'Browser';
+            document.getElementById('loginApprovalDevice').textContent = `${device} · ${browser}`;
+            const fallbackLocation = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Unavailable';
+            document.getElementById('loginApprovalLocation').textContent = `Timezone ${fallbackLocation}`;
+            try {
+                const response = await fetch('/api/auth-context', { cache: 'no-store' });
+                if (!response.ok) return;
+                const context = await response.json();
+                const place = [context.city, context.region, context.country].filter(Boolean).join(', ');
+                if (place) document.getElementById('loginApprovalLocation').textContent = `${place} · approximate`;
+            } catch (_) { }
+        }
+        window.declineEmailLinkSignIn = function () {
+            localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
+            window.history.replaceState({}, document.title, window.location.pathname);
+            closeModal('loginModal');
+            showNotification('Sign-in declined on this device. The email link remains usable until it expires.');
+        };
         let passwordLoginEnabled = false;
         window.togglePasswordLogin = function () {
             passwordLoginEnabled = !passwordLoginEnabled;
@@ -26061,11 +26095,9 @@ JSON: {"score": 1, "reason": "short reason"}`;
         if (isSignInWithEmailLink(auth, window.location.href)) {
             openLoginModal();
             const savedEmail = localStorage.getItem(EMAIL_LINK_STORAGE_KEY);
-            const submit = document.getElementById('loginSubmitBtn');
-            if (submit) submit.textContent = 'Confirm sign-in';
+            showEmailLinkApproval();
             if (savedEmail) {
                 document.getElementById('loginEmail').value = savedEmail;
-                window.login();
             } else {
                 showNotification('Enter the email address that received this sign-in link, then confirm.');
             }

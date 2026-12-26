@@ -53,8 +53,12 @@ async function databaseRequest(path, method = 'GET', body, headers = {}) {
     method, headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(7000)
   });
-  if (!response.ok && response.status !== 412) throw new Error(`Realtime Database request failed (${response.status}).`);
-  return { response, value: response.status === 204 ? null : await response.json().catch(() => null), etag: response.headers.get('etag') };
+  const value = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok && response.status !== 412) {
+    const detail = typeof value?.error === 'string' ? value.error.replace(/[\r\n<>]/g, '').slice(0, 100) : 'Unknown response';
+    throw new Error(`Realtime Database request failed (${response.status}): ${detail}`);
+  }
+  return { response, value, etag: response.headers.get('etag') };
 }
 
 function dbRef(path) {
@@ -286,7 +290,7 @@ export default async function handler(req, res) {
     else if (error?.message === 'Firebase Admin is not configured.') reason = 'The server credential is missing from Vercel.';
     else if (error?.message === 'Firebase Admin project mismatch.') reason = 'The server credential belongs to a different Firebase project.';
     else if (error?.message === 'Firebase Admin credential is incomplete.') reason = 'The server credential is incomplete.';
-    else if (/^Realtime Database request failed \(\d+\)\.$/.test(error?.message || '')) reason = error.message;
+    else if (/^Realtime Database request failed \(\d+\): [\w ]+$/.test(error?.message || '')) reason = error.message;
     else if (error?.name === 'TimeoutError' || error?.name === 'AbortError') reason = 'Google or Firebase timed out.';
     console.error('Email approval request failed:', reason);
     return res.status(503).json({ error: 'Sign-in approval is temporarily unavailable.', reason });

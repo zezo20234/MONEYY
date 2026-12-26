@@ -25,7 +25,8 @@ async function getGoogleAccessToken() {
   const account = getServiceAccount();
   const now = Math.floor(Date.now() / 1000);
   const unsigned = `${base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64url(JSON.stringify({
-    iss: account.client_email, scope: 'https://www.googleapis.com/auth/cloud-platform',
+    iss: account.client_email,
+    scope: 'https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/identitytoolkit',
     aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
   }))}`;
   const signer = createSign('RSA-SHA256');

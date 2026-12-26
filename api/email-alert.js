@@ -81,6 +81,17 @@ export default async function handler(req, res) {
     key = `device_${deviceId}`;
     subject = `Money: ${username} signed in on a new device`;
     lines = [`${username} signed in on a new device.`, `Device: ${clean(body.deviceName, 60) || 'Unknown device'}`, `Time: ${new Date().toISOString()}`];
+  } else if (body.type === 'login') {
+    const authTime = Number(user.auth_time);
+    if (!Number.isFinite(authTime) || authTime <= 0) return res.status(400).json({ error: 'Invalid sign-in event.' });
+    key = `login_${authTime}`;
+    const location = [
+      clean(req.headers?.['x-vercel-ip-city'], 60),
+      clean(req.headers?.['x-vercel-ip-country-region'], 60),
+      clean(req.headers?.['x-vercel-ip-country'], 20)
+    ].filter(Boolean).join(', ') || 'Unavailable';
+    subject = `Money: ${username} signed in`;
+    lines = [`${username} signed in to Money.`, `Device: ${clean(body.deviceName, 60) || 'Unknown device'}`, `Approximate location: ${location}`, `Time: ${new Date().toISOString()}`];
   } else if (body.type === 'largeTransaction') {
     const amount = Number(body.amount);
     const eventId = clean(body.eventId, 100);

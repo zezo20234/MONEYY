@@ -22593,6 +22593,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
         window.closeLoginModal = function () { closeModal('loginModal'); };
 
         async function completeEmailLinkSignIn(email) {
+            sessionStorage.setItem('mm_login_alert_pending', '1');
             const credential = await signInWithEmailLink(auth, email, window.location.href);
             const token = await credential.user.getIdTokenResult(true);
             const username = token.claims.username;
@@ -22614,6 +22615,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 if (passwordLoginEnabled) {
                     const password = document.getElementById('loginPassword').value;
                     if (!password) { showNotification('Enter your password', true); return; }
+                    sessionStorage.setItem('mm_login_alert_pending', '1');
                     const credential = await signInWithEmailAndPassword(auth, email, password);
                     const token = await credential.user.getIdTokenResult(true);
                     if (!token.claims.username) {
@@ -22636,6 +22638,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 showNotification('Check your inbox and open the Money sign-in link to confirm.');
                 closeModal('loginModal');
             } catch (error) {
+                sessionStorage.removeItem('mm_login_alert_pending');
                 if (error.code === 'auth/operation-not-allowed') {
                     passwordLoginEnabled = true;
                     document.getElementById('loginPasswordFallback').style.display = '';
@@ -26066,7 +26069,13 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 const deviceRef = ref(database, `users/${username}/devices/${deviceId}`);
                 let knownDevice = true;
                 try { knownDevice = (await get(deviceRef)).exists(); } catch (_) { }
-                if (!knownDevice) {
+                const explicitLogin = sessionStorage.getItem('mm_login_alert_pending') === '1';
+                if (explicitLogin) {
+                    sessionStorage.removeItem('mm_login_alert_pending');
+                    sendEmailNotification('login', {
+                        deviceName: getDeviceName(navigator.userAgent), deviceId
+                    });
+                } else if (!knownDevice) {
                     sendEmailNotification('deviceLogin', {
                         deviceName: getDeviceName(navigator.userAgent), deviceId
                     });

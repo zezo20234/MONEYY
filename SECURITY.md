@@ -23,6 +23,8 @@ Passwordless sign-in uses Firebase Authentication's built-in email-link flow. En
 
 The Vercel reminder worker uses the server-only `FIREBASE_ADMIN_SERVICE_ACCOUNT_B64` environment variable and requires `Authorization: Bearer <CRON_SECRET>`. Never add that credential to browser code or repository files. `/api/reminders` and `/api/remiders` are health checks for UptimeRobot; they do not run the worker. Vercel Cron runs the protected worker at the schedule in `vercel.json`.
 
+Admin email alerts are sent by `/api/email-alert` after the API verifies the Firebase ID token. The route looks up Zezo's registered Firebase Auth email and sends only new-device alerts and purchases of at least 100 SAR, with deduplication. Configure `RESEND_API_KEY` and `AUTH_EMAIL_FROM` as Vercel production secrets. Resend's test sender only delivers to the Resend account owner's email; use a verified sending domain for delivery to Zezo's account email. New-account provisioning is currently admin-managed, so call the account-created alert after the Admin SDK provisions a user.
+
 ## If a secret was exposed
 
 Assume it is compromised. Revoke or rotate the credential with its provider, review access logs, and remove it from the current source. Deleting a file from the latest commit does not remove earlier copies from Git history, forks, or caches. Coordinate a history rewrite for all collaborators, then force-push and ask collaborators to re-clone. Review GitHub secret scanning alerts.

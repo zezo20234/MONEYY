@@ -18423,6 +18423,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 // Email notification for large transactions
                 if (Math.abs(amount) >= 100) {
                     sendEmailNotification('largeTransaction', {
+                        eventId: localId,
                         amount: Math.abs(amount),
                         notes: notes || 'Purchase',
                         category: category
@@ -23263,26 +23264,19 @@ JSON: {"score": 1, "reason": "short reason"}`;
         };
 
         // Trigger email notification (call this when important events happen)
-        function sendEmailNotification(type, data) {
-            const emailPrefs = userPreferences.emailNotifications || {};
-            if (!emailPrefs.email) return;
-
-            // Check if this notification type is enabled
-            if (type === 'largeTransaction' && !emailPrefs.largeTransactions) return;
-            if (type === 'passwordReset' && !emailPrefs.passwordReset) return;
-            if (type === 'deviceLogin' && !emailPrefs.deviceLogin) return;
-
-            // Store notification in Firebase (would be processed by a backend service)
-            const notification = {
-                type,
-                email: emailPrefs.email,
-                username: currentUser.username,
-                data,
-                timestamp: Date.now(),
-                sent: false
-            };
-
-            push(ref(database, 'emailNotifications'), notification).catch(e => console.error('Failed to queue email:', e));
+        async function sendEmailNotification(type, data = {}) {
+            if (!currentUser || !auth.currentUser) return;
+            try {
+                const token = await auth.currentUser.getIdToken();
+                const response = await fetch('/api/email-alert', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                    body: JSON.stringify({ type, ...data })
+                });
+                if (!response.ok) console.warn('Admin email alert is unavailable:', response.status);
+            } catch (error) {
+                console.warn('Could not request admin email alert:', error?.name || 'unknown');
+            }
         }
 
         // Update budget progress
@@ -26033,19 +26027,22 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 document.getElementById('authSection').classList.remove('active');
                 document.getElementById('appContent').classList.add('active');
 
-                // Track device and send notification
+                // Register this device. Alert Zezo only when this device has not appeared before.
                 const deviceId = getDeviceId();
-                set(ref(database, `users/${username}/devices/${deviceId}`), {
+                const deviceRef = ref(database, `users/${username}/devices/${deviceId}`);
+                let knownDevice = true;
+                try { knownDevice = (await get(deviceRef)).exists(); } catch (_) { }
+                if (!knownDevice) {
+                    sendEmailNotification('deviceLogin', {
+                        deviceName: getDeviceName(navigator.userAgent), deviceId
+                    });
+                }
+                set(deviceRef, {
                     id: deviceId,
                     userAgent: navigator.userAgent,
                     lastSeen: Date.now(),
                     current: true
                 }).catch(e => console.error('Failed to track device:', e));
-
-                sendEmailNotification('deviceLogin', {
-                    device: getDeviceName(navigator.userAgent),
-                    deviceId: deviceId
-                });
 
                 loadUserData();
                 checkPinAfterLogin();

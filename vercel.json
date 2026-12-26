@@ -1,5 +1,6 @@
 {
   "functions": {
+    "api/email-alert.js": { "maxDuration": 20 },
     "api/ai-proxy.js": { "maxDuration": 60 },
     "api/reminders.js": { "maxDuration": 60 }
   },

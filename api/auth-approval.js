@@ -290,7 +290,7 @@ export default async function handler(req, res) {
     else if (error?.message === 'Firebase Admin is not configured.') reason = 'The server credential is missing from Vercel.';
     else if (error?.message === 'Firebase Admin project mismatch.') reason = 'The server credential belongs to a different Firebase project.';
     else if (error?.message === 'Firebase Admin credential is incomplete.') reason = 'The server credential is incomplete.';
-    else if (/^Realtime Database request failed \(\d+\): [\w ]+$/.test(error?.message || '')) reason = error.message;
+    else if (/^Realtime Database request failed \(\d+\): [\w ._-]+$/.test(error?.message || '')) reason = error.message;
     else if (error?.name === 'TimeoutError' || error?.name === 'AbortError') reason = 'Google or Firebase timed out.';
     console.error('Email approval request failed:', reason);
     return res.status(503).json({ error: 'Sign-in approval is temporarily unavailable.', reason });

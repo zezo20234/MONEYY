@@ -19,6 +19,8 @@ Protect data with Realtime Database Security Rules that deny access by default a
 
 `database.rules.json` is the deployed Realtime Database rules source. Each account receives its `username` custom claim from the local migration script; users can access only their matching `users/<username>` record, and Zezo has the admin access used by the app. Other database paths remain denied unless they have an explicit authenticated rule. Deploy rule changes with `firebase deploy --only database --project money-e560a`.
 
+Passwordless sign-in uses Firebase Authentication's built-in email-link flow. Enable the Email provider and Email link sign-in method in Firebase Authentication, and allow the deployed app domain in Authorized domains. The app sends a one-time link with `sendSignInLinkToEmail`; opening it returns to the app and signs in the matching account. Firebase ID tokens retain the account's `username` custom claim, and database rules permit only Firebase email/password or custom-token sign-in with username-scoped access. No Resend API key or sender domain is needed for this flow.
+
 The Vercel reminder worker uses the server-only `FIREBASE_ADMIN_SERVICE_ACCOUNT_B64` environment variable and requires `Authorization: Bearer <CRON_SECRET>`. Never add that credential to browser code or repository files. `/api/reminders` and `/api/remiders` are health checks for UptimeRobot; they do not run the worker. Vercel Cron runs the protected worker at the schedule in `vercel.json`.
 
 ## If a secret was exposed

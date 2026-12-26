@@ -4,74 +4,76 @@
     ".write": false,
     "users": {
       "$username": {
-        ".read": "auth != null && (auth.token.username == $username || auth.token.username == 'Zezo')",
-        ".write": "auth != null && (auth.token.username == $username || auth.token.username == 'Zezo')"
+        ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && (auth.token.username == $username || auth.token.username == 'Zezo')",
+        ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && (auth.token.username == $username || auth.token.username == 'Zezo')"
       }
     },
     "financialCycle": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.username == 'Zezo'"
+      ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password')",
+      ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && auth.token.username == 'Zezo'"
     },
     "appSettings": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.username == 'Zezo'"
+      ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password')",
+      ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && auth.token.username == 'Zezo'"
     },
     "appUpdates": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.username == 'Zezo'"
+      ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password')",
+      ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && auth.token.username == 'Zezo'"
     },
     "reminderSettings": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.username == 'Zezo'"
+      ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password')",
+      ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && auth.token.username == 'Zezo'"
     },
     "coderCommands": {
-      ".read": "auth != null && auth.token.username == 'Zezo'",
-      ".write": "auth != null && auth.token.username == 'Zezo'",
+      ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && auth.token.username == 'Zezo'",
+      ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && auth.token.username == 'Zezo'",
       "redeem": {
         "$requestId": {
-          ".read": "auth != null && (auth.token.username == 'Zezo' || data.child('username').val() == auth.token.username)",
-          ".write": "auth != null && (auth.token.username == 'Zezo' || (!data.exists() && newData.child('username').val() == auth.token.username && newData.child('status').val() == 'pending'))"
+          ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && (auth.token.username == 'Zezo' || data.child('username').val() == auth.token.username)",
+          ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && (auth.token.username == 'Zezo' || (!data.exists() && newData.child('username').val() == auth.token.username && newData.child('status').val() == 'pending'))"
         }
       }
     },
     "commandPopups": {
-      ".read": "auth != null && auth.token.username == 'Zezo'",
-      ".write": "auth != null && auth.token.username == 'Zezo'"
+      ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && auth.token.username == 'Zezo'",
+      ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && auth.token.username == 'Zezo'"
     },
     "discordLog": {
-      ".read": "auth != null && auth.token.username == 'Zezo'",
+      ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && auth.token.username == 'Zezo'",
       "$username": {
-        ".read": "auth != null && (auth.token.username == $username || auth.token.username == 'Zezo')",
-        ".write": "auth != null && (auth.token.username == $username || auth.token.username == 'Zezo')"
+        ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && (auth.token.username == $username || auth.token.username == 'Zezo')",
+        ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && (auth.token.username == $username || auth.token.username == 'Zezo')"
       }
     },
     "bugReports": {
-      ".read": "auth != null && (auth.token.username == 'Zezo' || (query.orderByChild == 'user' && query.equalTo == auth.token.username))",
-      ".indexOn": ["user"],
+      ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && (auth.token.username == 'Zezo' || (query.orderByChild == 'user' && query.equalTo == auth.token.username))",
+      ".indexOn": [
+        "user"
+      ],
       "$reportId": {
-        ".write": "auth != null && (auth.token.username == 'Zezo' || (!data.exists() && newData.child('user').val() == auth.token.username))"
+        ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && (auth.token.username == 'Zezo' || (!data.exists() && newData.child('user').val() == auth.token.username))"
       }
     },
     "appAuditLog": {
-      ".read": "auth != null && auth.token.username == 'Zezo'",
+      ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && auth.token.username == 'Zezo'",
       "$eventId": {
-        ".write": "auth != null && !data.exists() && newData.child('username').val() == auth.token.username"
+        ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && !data.exists() && newData.child('username').val() == auth.token.username"
       }
     },
     "sharedGoals": {
-      ".read": "auth != null",
+      ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password')",
       "$goalId": {
-        ".write": "auth != null && (auth.token.username == 'Zezo' || data.child('owner').val() == auth.token.username || (!data.exists() && newData.child('owner').val() == auth.token.username))",
+        ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && (auth.token.username == 'Zezo' || data.child('owner').val() == auth.token.username || (!data.exists() && newData.child('owner').val() == auth.token.username))",
         "members": {
           "$member": {
-            ".write": "auth != null && (auth.token.username == 'Zezo' || auth.token.username == $member || root.child('sharedGoals').child($goalId).child('owner').val() == auth.token.username)"
+            ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && (auth.token.username == 'Zezo' || auth.token.username == $member || root.child('sharedGoals').child($goalId).child('owner').val() == auth.token.username)"
           }
         }
       }
     },
     "emailNotifications": {
-      ".read": "auth != null && auth.token.username == 'Zezo'",
-      ".write": "auth != null"
+      ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password') && auth.token.username == 'Zezo'",
+      ".write": "auth != null && (auth.token.firebase.sign_in_provider == 'custom' || auth.token.firebase.sign_in_provider == 'password')"
     }
   }
 }

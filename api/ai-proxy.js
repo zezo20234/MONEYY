@@ -75,6 +75,9 @@ export default async function handler(req, res) {
   if (!['Zezo', 'Lilly', 'Asser'].includes(user.username)) {
     return res.status(403).json({ error: 'This account is not enabled for shared AI.' });
   }
+  if (!['custom', 'password'].includes(user.firebase?.sign_in_provider)) {
+    return res.status(401).json({ error: 'Sign in with your Money account before using shared AI.' });
+  }
 
   const now = Date.now();
   if (disabledCache.expiresAt < now) {

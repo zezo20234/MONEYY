@@ -278,7 +278,14 @@ export default async function handler(req, res) {
     const { status, ...payload } = result;
     return res.status(status).json(payload);
   } catch (error) {
-    console.error('Email approval request failed:', error?.name || 'unknown');
-    return res.status(503).json({ error: 'Sign-in approval is temporarily unavailable.' });
+    let reason = 'Server-side Firebase authorization failed.';
+    if (error?.message === 'Google service authorization failed.') reason = 'Google rejected the server credential.';
+    else if (error?.message === 'Firebase Admin is not configured.') reason = 'The server credential is missing from Vercel.';
+    else if (error?.message === 'Firebase Admin project mismatch.') reason = 'The server credential belongs to a different Firebase project.';
+    else if (error?.message === 'Firebase Admin credential is incomplete.') reason = 'The server credential is incomplete.';
+    else if (/^Realtime Database request failed \(\d+\)\.$/.test(error?.message || '')) reason = error.message;
+    else if (error?.name === 'TimeoutError' || error?.name === 'AbortError') reason = 'Google or Firebase timed out.';
+    console.error('Email approval request failed:', reason);
+    return res.status(503).json({ error: 'Sign-in approval is temporarily unavailable.', reason });
   }
 }

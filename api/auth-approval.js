@@ -1,7 +1,7 @@
 import { createHash, createHmac, createSign, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
 const PROJECT_ID = 'money-e560a';
-const DB_URL = process.env.FIREBASE_DATABASE_URL || 'https://money-e560a-default-rtdb.firebaseio.com';
+const DB_URL = (process.env.FIREBASE_DATABASE_URL || 'https://money-e560a-default-rtdb.firebaseio.com').replace(/\/$/, '');
 const ALLOWED_USERS = new Set(['Zezo', 'Lilly', 'Asser']);
 let codeSecret;
 let serviceAccount;
@@ -26,7 +26,7 @@ async function getGoogleAccessToken() {
   const now = Math.floor(Date.now() / 1000);
   const unsigned = `${base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64url(JSON.stringify({
     iss: account.client_email,
-    scope: 'https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/identitytoolkit',
+    scope: 'https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/identitytoolkit',
     aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
   }))}`;
   const signer = createSign('RSA-SHA256');

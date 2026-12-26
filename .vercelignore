@@ -1,0 +1,14 @@
+.env
+.env.*
+**/.env
+**/.env.*
+service-account*.json
+*-firebase-adminsdk*.json
+users.csv
+**/users.csv
+node_modules/
+**/node_modules/
+tools/migrate-firebase-auth.mjs
+tools/cleanup-legacy-passwords.mjs
+tools/verify-firebase-rules.mjs
+files.zip

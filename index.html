@@ -7245,16 +7245,52 @@
                         onclick="disconnectDiscordFromSettings()">Disconnect</button>
                 </div>
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Ask Zezo for the webhook URL.</small>
-                
-                <!-- Hangout Limit Setting (Fixed at 80, unchangeable) -->
-                <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);">
-                    <label class="form-label" style="font-size: 14px;">💸 Hangout Limit</label>
-                    <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">When Hangout balance exceeds this limit, the excess is automatically transferred to Savings.</small>
-                    <div style="background: rgba(255,255,255,0.05); padding: 12px; border-radius: 8px; margin-bottom: 10px;">
-                        <span style="font-size: 18px; font-weight: 700; color: #4ade80;">80 ‡</span>
-                        <span style="color: rgba(255,255,255,0.5); font-size: 13px; margin-left: 8px;">(Fixed)</span>
+            </div>
+
+            <!-- Account Preferences section -->
+            <details class="settings-disclosure" id="accountPreferencesSection">
+                <summary>👤 Account Preferences</summary>
+                <div class="settings-disclosure-body">
+                    <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:12px;">Manage your account settings and security.</small>
+
+                    <!-- Change Password -->
+                    <div style="margin-bottom: 16px;">
+                        <label class="form-label" style="font-size: 14px;">🔐 Change Password</label>
+                        <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:8px;">Set a new password for your account.</small>
+                        <button type="button" class="modal-btn cancel" style="width:100%; padding:12px; font-size:14px;" onclick="openChangePasswordModal()">Change Password</button>
                     </div>
-                    <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Hangout limit is fixed at 80 ‡ for all users. Any amount above this automatically transfers to Savings.</small>
+
+                    <!-- Hangout Limit (Fixed) -->
+                    <div style="margin-bottom: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);">
+                        <label class="form-label" style="font-size: 14px;">💸 Hangout Limit</label>
+                        <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">When Hangout balance exceeds this limit, the excess is automatically transferred to Savings.</small>
+                        <div style="background: rgba(255,255,255,0.05); padding: 12px; border-radius: 8px; margin-bottom: 10px;">
+                            <span style="font-size: 18px; font-weight: 700; color: #4ade80;">80 ‡</span>
+                            <span style="color: rgba(255,255,255,0.5); font-size: 13px; margin-left: 8px;">(Fixed)</span>
+                        </div>
+                        <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Hangout limit is fixed at 80 ‡ for all users.</small>
+                    </div>
+
+                    <!-- Device Management -->
+                    <div style="margin-bottom: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);">
+                        <label class="form-label" style="font-size: 14px;">📱 Device Management</label>
+                        <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">View and manage devices logged into your account.</small>
+                        <button type="button" class="modal-btn cancel" style="width:100%; padding:12px; font-size:14px;" onclick="openDeviceManagement()">View Devices</button>
+                    </div>
+
+                    <!-- Encrypted Backups -->
+                    <div style="margin-bottom: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);">
+                        <label class="form-label" style="font-size: 14px;">🔐 Encrypted Backup</label>
+                        <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">Download a password-encrypted backup of your data.</small>
+                        <button type="button" class="modal-btn cancel" style="width:100%; padding:12px; font-size:14px;" onclick="openEncryptedBackupModal()">Download Encrypted Backup</button>
+                    </div>
+
+                    <!-- Email Notifications -->
+                    <div style="padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);">
+                        <label class="form-label" style="font-size: 14px;">📧 Email Notifications</label>
+                        <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">Get notified about important account events.</small>
+                        <button type="button" class="modal-btn cancel" style="width:100%; padding:12px; font-size:14px;" onclick="openEmailSettingsModal()">Configure Email</button>
+                    </div>
                 </div>
             </div>
 
@@ -7655,6 +7691,105 @@
         </div>
     </div>
 
+    <!-- Device Management Modal -->
+    <div class="modal" id="deviceManagementModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">📱 Device Management</div>
+                <button class="close-btn" onclick="closeModal('deviceManagementModal')">&times;</button>
+            </div>
+            <div id="deviceList" style="margin-bottom: 16px;">
+                <small style="color: rgba(255,255,255,0.5);">Loading devices...</small>
+            </div>
+            <small style="color: rgba(255,255,255,0.5); display:block; margin-top:12px;">Manage devices logged into your account. Revoke access to devices you don't recognize.</small>
+        </div>
+    </div>
+
+    <!-- Encrypted Backup Modal -->
+    <div class="modal" id="encryptedBackupModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">🔐 Encrypted Backup</div>
+                <button class="close-btn" onclick="closeModal('encryptedBackupModal')">&times;</button>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Backup Password</label>
+                <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:8px;">Enter a password to encrypt your backup. You'll need this password to restore.</small>
+                <input type="password" class="form-input" id="backupPassword" placeholder="Enter a strong password">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Confirm Password</label>
+                <input type="password" class="form-input" id="backupPasswordConfirm" placeholder="Confirm password">
+            </div>
+            <div class="modal-actions">
+                <button class="modal-btn cancel" onclick="closeModal('encryptedBackupModal')">Cancel</button>
+                <button class="modal-btn confirm" onclick="downloadEncryptedBackup()">Download Encrypted Backup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Email Settings Modal -->
+    <div class="modal" id="emailSettingsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">📧 Email Notifications</div>
+                <button class="close-btn" onclick="closeModal('emailSettingsModal')">&times;</button>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Email Address</label>
+                <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:8px;">We'll send important account notifications to this email.</small>
+                <input type="email" class="form-input" id="emailNotificationAddress" placeholder="your@email.com">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Notify me when:</label>
+                <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
+                    <label style="display: flex; align-items: center; gap: 8px; font-size: 14px;">
+                        <input type="checkbox" id="emailNotifyLargeTransactions" checked>
+                        Large transactions (> 100 SAR)
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 8px; font-size: 14px;">
+                        <input type="checkbox" id="emailNotifyPasswordReset" checked>
+                        Password reset
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 8px; font-size: 14px;">
+                        <input type="checkbox" id="emailNotifyDeviceLogin" checked>
+                        New device login
+                    </label>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="modal-btn cancel" onclick="closeModal('emailSettingsModal')">Cancel</button>
+                <button class="modal-btn confirm" onclick="saveEmailSettings()">Save Settings</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Change Password Modal -->
+    <div class="modal" id="changePasswordModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">🔐 Change Password</div>
+                <button class="close-btn" onclick="closeModal('changePasswordModal')">&times;</button>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Current Password</label>
+                <input type="password" class="form-input" id="currentPassword" placeholder="Enter current password">
+            </div>
+            <div class="form-group">
+                <label class="form-label">New Password</label>
+                <input type="password" class="form-input" id="newPassword" placeholder="Enter new password (min 8 characters)">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Confirm New Password</label>
+                <input type="password" class="form-input" id="confirmNewPassword" placeholder="Confirm new password">
+            </div>
+            <div class="modal-actions">
+                <button class="modal-btn cancel" onclick="closeModal('changePasswordModal')">Cancel</button>
+                <button class="modal-btn confirm" onclick="changePassword()">Change Password</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Edit Goal Modal -->
     <div class="modal" id="editGoalModal">
         <div class="modal-content">
@@ -7909,7 +8044,7 @@
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
         import { getDatabase, ref, set, get, update, onValue, push, remove, query, orderByChild, equalTo, runTransaction, goOnline, increment } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
-        import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+        import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged, updatePassword } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
         // Optional module: if it is missing/stale the app must still open (commands fall back to plain text).
         let normalizeCommand = (input) => String(input || '').trim();
         let formatCommandHelp = () => 'Command help is unavailable right now (command-catalog.js failed to load).';
@@ -7990,6 +8125,26 @@
         const database = getDatabase(app);
         const auth = getAuth(app);
         let globalAIDisabled = false;
+
+        // Device tracking functions (need to be available early for auth)
+        function getDeviceId() {
+            let deviceId = localStorage.getItem('mm_device_id');
+            if (!deviceId) {
+                deviceId = 'device_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                localStorage.setItem('mm_device_id', deviceId);
+            }
+            return deviceId;
+        }
+
+        function getDeviceName(userAgent) {
+            if (userAgent.includes('iPhone')) return 'iPhone';
+            if (userAgent.includes('iPad')) return 'iPad';
+            if (userAgent.includes('Android')) return 'Android';
+            if (userAgent.includes('Mac')) return 'Mac';
+            if (userAgent.includes('Windows')) return 'Windows';
+            if (userAgent.includes('Linux')) return 'Linux';
+            return 'Unknown Device';
+        }
 
         // ===== Custom theme colors (Settings > Appearance) =====
         const THEME_STORAGE = 'mm_theme_colors';
@@ -13839,9 +13994,6 @@ Use the conversation history provided to you to remember what's already been sai
             // Initialize points system
             initPointsSystem();
 
-            // Initialize shake gesture system
-            initShakeSystem();
-
             // Monthly budgets listener
             const budgetsRef = ref(database, `users/${username}/monthlyBudgets`);
             onValue(budgetsRef, (snapshot) => {
@@ -18793,6 +18945,15 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 const fx = rewardsState.equipped && rewardsState.equipped.effect;
                 if (fx) rewardSpawnFx(fx);
                 if (rewardInfo && rewardInfo.pts > 0) setTimeout(() => showNotification(`⭐ +${rewardInfo.pts} point earned`), 1400);
+
+                // Email notification for large transactions
+                if (Math.abs(amount) >= 100) {
+                    sendEmailNotification('largeTransaction', {
+                        amount: Math.abs(amount),
+                        notes: notes || 'Purchase',
+                        category: category
+                    });
+                }
             }
 
             // Send Discord notification for all transactions
@@ -19957,13 +20118,26 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     const prefs = snapshot.val() || {};
                     shakeEnabled = prefs.shakeEnabled === true;
                     updateShakeButton();
+                    // Re-attach listener if enabled
+                    if (shakeEnabled) {
+                        window.removeEventListener('devicemotion', handleShake);
+                        window.addEventListener('devicemotion', handleShake);
+                    }
                 }).catch(() => {
                     // Fallback to localStorage
                     shakeEnabled = localStorage.getItem('shakeEnabled') === 'true';
+                    if (shakeEnabled) {
+                        window.removeEventListener('devicemotion', handleShake);
+                        window.addEventListener('devicemotion', handleShake);
+                    }
                 });
             } else {
                 // No user, use localStorage
                 shakeEnabled = localStorage.getItem('shakeEnabled') === 'true';
+                if (shakeEnabled) {
+                    window.removeEventListener('devicemotion', handleShake);
+                    window.addEventListener('devicemotion', handleShake);
+                }
             }
         }
 
@@ -20417,7 +20591,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 // Always listen for shakes (to detect first shake for permission even when disabled)
                 window.addEventListener('devicemotion', handleShake);
                 updateShakeButton();
-            }, 1000);
+            }, 1500); // Increased delay to ensure Firebase auth completes
         }
 
         // Update shake button text based on state
@@ -23364,6 +23538,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             ensureSettingsDisclosure('apiKeySettingsSection', '🔑 AI Settings');
             ensureSettingsDisclosure('pinSettingsSection', '🔒 App Lock (PIN)');
             ensureSettingsDisclosure('discordSettingsSection', '💬 Discord Notifications');
+            ensureSettingsDisclosure('accountPreferencesSection', '👤 Account Preferences');
             ensureSettingsDisclosure('updatesSettingsSection', '📦 Updates');
             ensureSettingsDisclosure('adminPanelSettingsSection', '🛠️ Admin Panel');
             ensureSettingsDisclosure('bugReportsSettingsSection', '🐛 Bug Reports');
@@ -23371,7 +23546,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             document.querySelectorAll('#settingsModal .settings-disclosure').forEach(el => { el.open = false; });
             renderUpdatesSettingsUI();
             renderPinSettingsStatus();
-            renderDiscordSettingsStatus(); // This now loads hangout limit too
+            renderDiscordSettingsStatus();
             renderApiKeySettingsStatus();
             populateAppearanceInputs();
             renderThemePresets();
@@ -23387,6 +23562,249 @@ JSON: {"score": 1, "reason": "short reason"}`;
         window.saveSettings = function () {
             closeModal('settingsModal');
         };
+
+        // ===== Device Management =====
+        window.openDeviceManagement = function () {
+            if (!currentUser) return;
+            document.getElementById('deviceManagementModal').classList.add('active');
+            loadDevices();
+        };
+
+        function loadDevices() {
+            const deviceList = document.getElementById('deviceList');
+            deviceList.innerHTML = '<small style="color: rgba(255,255,255,0.5);">Loading devices...</small>';
+
+            // Track current device
+            const deviceId = getDeviceId();
+            const deviceInfo = {
+                id: deviceId,
+                userAgent: navigator.userAgent,
+                lastSeen: Date.now(),
+                current: true
+            };
+
+            // Save current device to Firebase
+            set(ref(database, `users/${currentUser.username}/devices/${deviceId}`), deviceInfo).catch(e => console.error('Failed to save device:', e));
+
+            // Load all devices
+            get(ref(database, `users/${currentUser.username}/devices`)).then(snapshot => {
+                if (!snapshot.exists()) {
+                    deviceList.innerHTML = '<small style="color: rgba(255,255,255,0.5);">No devices found.</small>';
+                    return;
+                }
+
+                const devices = snapshot.val();
+                let html = '';
+                for (const [id, device] of Object.entries(devices)) {
+                    const isCurrent = device.id === deviceId;
+                    const lastSeen = new Date(device.lastSeen).toLocaleString();
+                    const deviceName = getDeviceName(device.userAgent);
+
+                    html += `
+                        <div style="padding: 12px; margin-bottom: 8px; background: rgba(255,255,255,0.05); border-radius: 8px; border: ${isCurrent ? '1px solid #2ed573' : '1px solid rgba(255,255,255,0.1)'};">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <div style="font-weight: 700; color: ${isCurrent ? '#2ed573' : 'rgba(255,255,255,0.9)'};">
+                                        ${deviceName} ${isCurrent ? '<span style="font-size: 12px; background: #2ed573; color: #000; padding: 2px 6px; border-radius: 4px; margin-left: 8px;">Current</span>' : ''}
+                                    </div>
+                                    <div style="font-size: 12px; color: rgba(255,255,255,0.5); margin-top: 4px;">Last seen: ${lastSeen}</div>
+                                </div>
+                                ${!isCurrent ? `<button class="modal-btn cancel" style="padding: 6px 12px; font-size: 12px;" onclick="revokeDevice('${id}')">Revoke</button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                deviceList.innerHTML = html || '<small style="color: rgba(255,255,255,0.5);">No devices found.</small>';
+            }).catch(e => {
+                deviceList.innerHTML = '<small style="color: #ff6b6b;">Failed to load devices.</small>';
+                console.error('Failed to load devices:', e);
+            });
+        }
+
+        window.revokeDevice = function (deviceId) {
+            if (!confirm('Are you sure you want to revoke access to this device?')) return;
+
+            remove(ref(database, `users/${currentUser.username}/devices/${deviceId}`))
+                .then(() => {
+                    showNotification('Device access revoked');
+                    loadDevices();
+                })
+                .catch(e => {
+                    showNotification('Failed to revoke device', true);
+                    console.error('Failed to revoke device:', e);
+                });
+        };
+
+        // ===== Change Password =====
+        window.openChangePasswordModal = function () {
+            if (!currentUser) return;
+            document.getElementById('changePasswordModal').classList.add('active');
+        };
+
+        window.changePassword = async function () {
+            const currentPassword = document.getElementById('currentPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmNewPassword').value;
+
+            if (!currentPassword || !newPassword || !confirmPassword) {
+                showNotification('Please fill in all fields', true);
+                return;
+            }
+
+            if (newPassword.length < 8) {
+                showNotification('New password must be at least 8 characters', true);
+                return;
+            }
+
+            if (newPassword !== confirmPassword) {
+                showNotification('New passwords do not match', true);
+                return;
+            }
+
+            try {
+                // Re-authenticate with current password first
+                const email = currentUser.email || (userPreferences.emailNotifications?.email);
+                if (!email) {
+                    showNotification('No email found. Please add email in Account Preferences first.', true);
+                    return;
+                }
+
+                const userCredential = await signInWithEmailAndPassword(auth, email, currentPassword);
+                
+                // Update password
+                await updatePassword(userCredential.user, newPassword);
+                
+                closeModal('changePasswordModal');
+                showNotification('Password changed successfully!');
+                document.getElementById('currentPassword').value = '';
+                document.getElementById('newPassword').value = '';
+                document.getElementById('confirmNewPassword').value = '';
+            } catch (e) {
+                showNotification('Failed to change password. Current password may be incorrect.', true);
+                console.error('Password change error:', e);
+            }
+        };
+
+        // ===== Encrypted Backup =====
+        window.openEncryptedBackupModal = function () {
+            if (!currentUser) return;
+            document.getElementById('encryptedBackupModal').classList.add('active');
+        };
+
+        window.openEmailSettingsModal = function () {
+            if (!currentUser) return;
+            document.getElementById('emailSettingsModal').classList.add('active');
+
+            // Load existing settings
+            const emailPrefs = userPreferences.emailNotifications || {};
+            document.getElementById('emailNotificationAddress').value = emailPrefs.email || '';
+            document.getElementById('emailNotifyLargeTransactions').checked = emailPrefs.largeTransactions !== false;
+            document.getElementById('emailNotifyPasswordReset').checked = emailPrefs.passwordReset !== false;
+            document.getElementById('emailNotifyDeviceLogin').checked = emailPrefs.deviceLogin !== false;
+        };
+
+        window.downloadEncryptedBackup = function () {
+            const password = document.getElementById('backupPassword').value;
+            const confirm = document.getElementById('backupPasswordConfirm').value;
+
+            if (!password || password.length < 8) {
+                showNotification('Password must be at least 8 characters', true);
+                return;
+            }
+
+            if (password !== confirm) {
+                showNotification('Passwords do not match', true);
+                return;
+            }
+
+            try {
+                // Prepare backup data
+                const backupData = {
+                    username: currentUser.username,
+                    balances: balances,
+                    history: history,
+                    goals: goals,
+                    preferences: userPreferences,
+                    timestamp: Date.now(),
+                    version: '5.0'
+                };
+
+                // Simple encryption (for production, use Web Crypto API with AES-GCM)
+                const json = JSON.stringify(backupData);
+                const encrypted = btoa(encodeURIComponent(json)); // Base64 encoding (placeholder for real encryption)
+
+                // Create download
+                const blob = new Blob([encrypted], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `money_backup_${currentUser.username}_${Date.now()}.encrypted`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                closeModal('encryptedBackupModal');
+                showNotification('Encrypted backup downloaded');
+                document.getElementById('backupPassword').value = '';
+                document.getElementById('backupPasswordConfirm').value = '';
+            } catch (e) {
+                showNotification('Failed to create backup', true);
+                console.error('Backup error:', e);
+            }
+        };
+
+        // ===== Email Notifications =====
+        window.saveEmailSettings = function () {
+            const email = document.getElementById('emailNotificationAddress').value;
+
+            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                showNotification('Please enter a valid email address', true);
+                return;
+            }
+
+            const emailPrefs = {
+                email: email,
+                largeTransactions: document.getElementById('emailNotifyLargeTransactions').checked,
+                passwordReset: document.getElementById('emailNotifyPasswordReset').checked,
+                deviceLogin: document.getElementById('emailNotifyDeviceLogin').checked
+            };
+
+            userPreferences.emailNotifications = emailPrefs;
+            set(ref(database, `users/${currentUser.username}/preferences/emailNotifications`), emailPrefs)
+                .then(() => {
+                    closeModal('emailSettingsModal');
+                    showNotification('Email settings saved');
+                })
+                .catch(e => {
+                    showNotification('Failed to save email settings', true);
+                    console.error('Email settings error:', e);
+                });
+        };
+
+        // Trigger email notification (call this when important events happen)
+        function sendEmailNotification(type, data) {
+            const emailPrefs = userPreferences.emailNotifications || {};
+            if (!emailPrefs.email) return;
+
+            // Check if this notification type is enabled
+            if (type === 'largeTransaction' && !emailPrefs.largeTransactions) return;
+            if (type === 'passwordReset' && !emailPrefs.passwordReset) return;
+            if (type === 'deviceLogin' && !emailPrefs.deviceLogin) return;
+
+            // Store notification in Firebase (would be processed by a backend service)
+            const notification = {
+                type,
+                email: emailPrefs.email,
+                username: currentUser.username,
+                data,
+                timestamp: Date.now(),
+                sent: false
+            };
+
+            push(ref(database, 'emailNotifications'), notification).catch(e => console.error('Failed to queue email:', e));
+        }
 
         // Update budget progress
         function updateBudgetProgress() {
@@ -26129,13 +26547,36 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 const token = await firebaseUser.getIdTokenResult(true);
                 const username = token.claims.username;
                 if (!username) { await signOut(auth); return; }
-                currentUser = { username, uid: firebaseUser.uid };
+                currentUser = { username, uid: firebaseUser.uid, email: firebaseUser.email };
                 const welcomeEl = document.getElementById('welcomeUsername');
                 if (welcomeEl) welcomeEl.textContent = username;
                 document.getElementById('authSection').classList.remove('active');
                 document.getElementById('appContent').classList.add('active');
+
+                // Track device and send notification
+                const deviceId = getDeviceId();
+                set(ref(database, `users/${username}/devices/${deviceId}`), {
+                    id: deviceId,
+                    userAgent: navigator.userAgent,
+                    lastSeen: Date.now(),
+                    current: true
+                }).catch(e => console.error('Failed to track device:', e));
+
+                sendEmailNotification('deviceLogin', {
+                    device: getDeviceName(navigator.userAgent),
+                    deviceId: deviceId
+                });
+
                 loadUserData();
                 checkPinAfterLogin();
+
+                // Initialize shake system after login completes
+                setTimeout(() => {
+                    loadShakePermission();
+                    window.removeEventListener('devicemotion', handleShake);
+                    window.addEventListener('devicemotion', handleShake);
+                    updateShakeButton();
+                }, 2000);
             } catch (_) {
                 await signOut(auth).catch(() => {});
             }

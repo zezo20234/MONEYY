@@ -9,6 +9,7 @@
 !**/package.json
 !firebase.json
 !**/firebase.json
+!database.rules.json
 node_modules/
 **/node_modules/
 service-account*.json
@@ -24,3 +25,5 @@ credentials/
 *.log
 firebase-debug.log
 firebase-debug.*.log
+
+.vercel

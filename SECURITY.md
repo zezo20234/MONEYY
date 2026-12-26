@@ -17,6 +17,10 @@ The browser needs Firebase web configuration at runtime. Supply it through the s
 
 Protect data with Realtime Database Security Rules that deny access by default and grant only authenticated, per-user access. Do not store plaintext passwords in Realtime Database. Use Firebase Authentication and validate authorization in rules or trusted server code. Enable App Check, monitor audit logs, and keep least-privilege Admin SDK credentials only in server-side environment settings.
 
+`database.rules.json` is the deployed Realtime Database rules source. Each account receives its `username` custom claim from the local migration script; users can access only their matching `users/<username>` record, and Zezo has the admin access used by the app. Other database paths remain denied unless they have an explicit authenticated rule. Deploy rule changes with `firebase deploy --only database --project money-e560a`.
+
+The Vercel reminder worker uses the server-only `FIREBASE_ADMIN_SERVICE_ACCOUNT_B64` environment variable and requires `Authorization: Bearer <CRON_SECRET>`. Never add that credential to browser code or repository files. `/api/reminders` and `/api/remiders` are health checks for UptimeRobot; they do not run the worker. Vercel Cron runs the protected worker at the schedule in `vercel.json`.
+
 ## If a secret was exposed
 
 Assume it is compromised. Revoke or rotate the credential with its provider, review access logs, and remove it from the current source. Deleting a file from the latest commit does not remove earlier copies from Git history, forks, or caches. Coordinate a history rewrite for all collaborators, then force-push and ask collaborators to re-clone. Review GitHub secret scanning alerts.

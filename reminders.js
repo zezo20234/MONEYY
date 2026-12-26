@@ -14,24 +14,44 @@
 //   CRON_SECRET             (optional) any long random text; needed only for the manual test (?force=1&key=...)
 //   FIREBASE_DATABASE_URL   (optional) defaults to your money-e560a database below
 //
-// Talks to Firebase over its REST API, so your Realtime Database rules must allow read/write
-// on users/<n>/... without login (the app already works that way).
+// The worker uses Firebase Admin through a server-only Vercel environment variable.
+// It must only run behind the Vercel CRON_SECRET authorization header.
+
+import { cert, getApps, initializeApp } from 'firebase-admin/app';
 
 const DB = (process.env.FIREBASE_DATABASE_URL || 'https://money-e560a-default-rtdb.firebaseio.com').replace(/\/$/, '');
 const OFFSET_MS = 3 * 60 * 60 * 1000; // Riyadh, UTC+3 (no DST)
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+let adminApp = null;
+async function firebaseAdminFetch(url, options = {}) {
+    if (!adminApp) {
+        const encoded = process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT_B64;
+        if (!encoded) throw new Error('Firebase Admin credentials are not configured on the server.');
+        const serviceAccount = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+        if (serviceAccount.project_id !== 'money-e560a') throw new Error('Firebase Admin credential project mismatch.');
+        adminApp = getApps().find((app) => app.name === 'money-reminders') || initializeApp({
+            credential: cert(serviceAccount), databaseURL: DB
+        }, 'money-reminders');
+    }
+    const token = await adminApp.options.credential.getAccessToken();
+    return fetch(url, {
+        ...options,
+        headers: { ...(options.headers || {}), Authorization: `Bearer ${token.access_token}` }
+    });
+}
+
 const dayStr = (shifted) => shifted.toISOString().slice(0, 10);
 const get = async (path, query = '') => {
-    const res = await fetch(`${DB}/${path}.json${query}`);
+    const res = await firebaseAdminFetch(`${DB}/${path}.json${query}`);
     const text = await res.text();
     try { return JSON.parse(text); } catch {
         throw new Error(`Firebase sent a web page instead of data for "${path}" (status ${res.status}). Check FIREBASE_DATABASE_URL and your database rules.`);
     }
 };
-const patch = (path, body) => fetch(`${DB}/${path}.json`, { method: 'PATCH', body: JSON.stringify(body) });
-const del = (path) => fetch(`${DB}/${path}.json`, { method: 'DELETE' });
-const put = (path, body) => fetch(`${DB}/${path}.json`, { method: 'PUT', body: JSON.stringify(body) });
+const patch = (path, body) => firebaseAdminFetch(`${DB}/${path}.json`, { method: 'PATCH', body: JSON.stringify(body) });
+const del = (path) => firebaseAdminFetch(`${DB}/${path}.json`, { method: 'DELETE' });
+const put = (path, body) => firebaseAdminFetch(`${DB}/${path}.json`, { method: 'PUT', body: JSON.stringify(body) });
 const DEFAULT_KEEP_DAYS = 7; // webhook messages are deleted after this many days (Admin Panel can change it: reminderSettings/keepDays)
 
 // Posts to a user's webhook and remembers the message id so it can be deleted later.
@@ -274,9 +294,13 @@ async function run(force) {
 
 export default async function handler(req, res) {
     try {
+        const secret = process.env.CRON_SECRET;
+        const authorization = req.headers && (req.headers.authorization || req.headers.Authorization);
         const wantsForce = req.query && req.query.force === '1';
-        if (wantsForce && !(process.env.CRON_SECRET && req.query.key === process.env.CRON_SECRET)) {
-            return res.status(401).json({ error: 'force needs ?key=YOUR_CRON_SECRET' });
+        const cronAuthorized = !!secret && authorization === `Bearer ${secret}`;
+        const forceAuthorized = !!secret && wantsForce && req.query.key === secret;
+        if (!cronAuthorized && !forceAuthorized) {
+            return res.status(401).json({ error: 'Unauthorized' });
         }
         return res.status(200).json(await run(wantsForce));
     } catch (e) {

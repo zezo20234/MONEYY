@@ -7284,7 +7284,7 @@
                     <div style="padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);">
                         <label class="form-label" style="font-size: 14px;">📧 Email Notifications</label>
                         <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:10px;">Get notified about important account events.</small>
-                        <button type="button" class="modal-btn cancel" style="width:100%; padding:12px; font-size:14px;" onclick="openEmailSettingsModal()">Configure Email</button>
+                        <button type="button" class="modal-btn cancel" style="width:100%; padding:12px; font-size:14px;" onclick="openEmailSettingsModal()">Email Preferences</button>
                     </div>
                 </div>
             </details>
@@ -7731,16 +7731,16 @@
                 <button class="close-btn" onclick="closeModal('emailSettingsModal')">&times;</button>
             </div>
             <div class="form-group">
-                <label class="form-label">Email Address</label>
-                <small style="color: rgba(255,255,255,0.5); display:block; margin-bottom:8px;">We'll send important account notifications to this email.</small>
-                <input type="email" class="form-input" id="emailNotificationAddress" placeholder="your@email.com">
+                <label class="form-label">Account email</label>
+                <small id="emailNotificationAddress" style="color: rgba(255,255,255,0.65); display:block; margin-bottom:8px;"></small>
+                <small style="color: rgba(255,255,255,0.5); display:block;">Notifications use this Firebase account email. Zezo also receives security and purchase alerts.</small>
             </div>
             <div class="form-group">
                 <label class="form-label">Notify me when:</label>
                 <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px;">
                     <label style="display: flex; align-items: center; gap: 8px; font-size: 14px;">
                         <input type="checkbox" id="emailNotifyLargeTransactions" checked>
-                        Large transactions (> 100 SAR)
+                        Purchases of 15 SAR or more
                     </label>
                     <label style="display: flex; align-items: center; gap: 8px; font-size: 14px;">
                         <input type="checkbox" id="emailNotifyPasswordReset" checked>
@@ -18428,7 +18428,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 if (rewardInfo && rewardInfo.pts > 0) setTimeout(() => showNotification(`⭐ +${rewardInfo.pts} point earned`), 1400);
 
                 // Email notification for large transactions
-                if (Math.abs(amount) >= 100) {
+                if (Math.abs(amount) >= 15) {
                     sendEmailNotification('largeTransaction', {
                         eventId: localId,
                         amount: Math.abs(amount),
@@ -22642,6 +22642,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     url: `${window.location.origin}/email-approve.html?requestId=${encodeURIComponent(request.requestId)}`,
                     handleCodeInApp: true
                 });
+                sendPublicEmailNotification('signInLinkRequested', email);
                 document.getElementById('loginCodeGroup').style.display = '';
                 document.getElementById('loginSubmitBtn').textContent = 'Verify approval code';
                 document.getElementById('loginOtpCode').focus();
@@ -22671,6 +22672,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             if (!email) { showNotification('Enter your email first', true); return; }
             try {
                 await sendPasswordResetEmail(auth, email);
+                fetch('/api/email-alert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'passwordReset', email }) }).catch(() => {});
                 showNotification('If this email has an account, check your inbox for a link to create a new password.');
             } catch (_) { showNotification('Could not send a reset email. Try again later.', true); }
         };
@@ -23206,6 +23208,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             }
             try {
                 await sendPasswordResetEmail(auth, email);
+                sendPublicEmailNotification('passwordReset', email);
                 closeModal('changePasswordModal');
                 showNotification('Password reset link sent. Check your inbox and follow the link to choose a new password.');
             } catch (e) {
@@ -23230,7 +23233,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
             // Load existing settings
             const emailPrefs = userPreferences.emailNotifications || {};
-            document.getElementById('emailNotificationAddress').value = emailPrefs.email || '';
+            document.getElementById('emailNotificationAddress').textContent = auth.currentUser?.email || currentUser.email || 'No email is linked to this account';
             document.getElementById('emailNotifyLargeTransactions').checked = emailPrefs.largeTransactions !== false;
             document.getElementById('emailNotifyPasswordReset').checked = emailPrefs.passwordReset !== false;
             document.getElementById('emailNotifyDeviceLogin').checked = emailPrefs.deviceLogin !== false;
@@ -23289,15 +23292,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
         // ===== Email Notifications =====
         window.saveEmailSettings = function () {
-            const email = document.getElementById('emailNotificationAddress').value;
-
-            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-                showNotification('Please enter a valid email address', true);
-                return;
-            }
-
             const emailPrefs = {
-                email: email,
                 largeTransactions: document.getElementById('emailNotifyLargeTransactions').checked,
                 passwordReset: document.getElementById('emailNotifyPasswordReset').checked,
                 deviceLogin: document.getElementById('emailNotifyDeviceLogin').checked
@@ -23329,6 +23324,14 @@ JSON: {"score": 1, "reason": "short reason"}`;
             } catch (error) {
                 console.warn('Could not request admin email alert:', error?.name || 'unknown');
             }
+        }
+
+        function sendPublicEmailNotification(type, email) {
+            if (!email) return;
+            fetch('/api/email-alert', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ type, email })
+            }).catch(() => {});
         }
 
         // Update budget progress

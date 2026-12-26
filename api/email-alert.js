@@ -1,125 +1,224 @@
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { getDatabase } from 'firebase-admin/database';
+import { createSign } from 'node:crypto';
 
 const PROJECT_ID = 'money-e560a';
-const DB_URL = process.env.FIREBASE_DATABASE_URL || 'https://money-e560a-default-rtdb.firebaseio.com';
-let app;
+const ALLOWED_USERS = new Set(['Zezo', 'Lilly', 'Asser']);
+const RESEND_TEST_FROM = 'Money <onboarding@resend.dev>';
+let accessToken = '';
+let accessTokenExpiry = 0;
+let zezoEmailCache = '';
+let zezoEmailCacheExpiry = 0;
+const sentEvents = new Map();
+const publicEventLimits = new Map();
 
-function adminApp() {
-  if (app) return app;
+function clean(value, max = 100) {
+  return String(value || '').replace(/[<>]/g, ' ').replace(/[\r\n]/g, ' ').trim().slice(0, max);
+}
+function readServiceAccount() {
   const encoded = process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT_B64;
-  if (!encoded) throw new Error('Firebase Admin is not configured.');
-  const serviceAccount = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
-  if (serviceAccount.project_id !== PROJECT_ID) throw new Error('Firebase Admin project mismatch.');
-  app = getApps().find((item) => item.name === 'money-email-alerts') || initializeApp({
-    credential: cert(serviceAccount), databaseURL: DB_URL
-  }, 'money-email-alerts');
-  return app;
+  if (!encoded) throw new Error('Server Firebase credential is missing.');
+  const account = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+  if (account.project_id !== PROJECT_ID || !account.client_email || !account.private_key) {
+    throw new Error('Server Firebase credential is invalid.');
+  }
+  return account;
 }
 
-const clean = (value, max = 100) => String(value || '').replace(/[<>\r\n]/g, ' ').trim().slice(0, max);
+function base64url(value) { return Buffer.from(value).toString('base64url'); }
 
-async function findZezoEmail() {
-  const result = await getAuth(adminApp()).listUsers(1000);
-  const zezo = result.users.find((user) => user.customClaims?.username === 'Zezo');
-  return zezo?.email || null;
-}
-
-async function reserveEvent(uid, key) {
-  const ref = getDatabase(adminApp()).ref(`emailAlertDedup/${uid}/${key}`);
-  const now = Date.now();
-  const result = await ref.transaction((value) => {
-    if (value?.sentAt && now - value.sentAt < 24 * 60 * 60 * 1000) return;
-    if (value?.pendingAt && now - value.pendingAt < 5 * 60 * 1000) return;
-    return { pendingAt: now };
-  });
-  return result.committed ? ref : null;
-}
-
-async function sendAlert(subject, lines) {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.AUTH_EMAIL_FROM;
-  if (!apiKey || !from) throw new Error('Email sender is not configured.');
-  const to = await findZezoEmail();
-  if (!to) throw new Error('Zezo email is not configured.');
-  const text = lines.join('\n');
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to: [to], subject, text }),
+async function getGoogleAccessToken() {
+  if (accessToken && accessTokenExpiry > Date.now() + 60_000) return accessToken;
+  const account = readServiceAccount();
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = `${base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64url(JSON.stringify({
+    iss: account.client_email,
+    scope: 'https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/identitytoolkit https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email',
+    aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
+  }))}`;
+  const signer = createSign('RSA-SHA256');
+  signer.update(unsigned);
+  signer.end();
+  const assertion = `${unsigned}.${signer.sign(account.private_key).toString('base64url')}`;
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
     signal: AbortSignal.timeout(7000)
   });
-  if (!response.ok) {
-    console.error('Admin email alert was rejected by the email provider:', response.status);
-    throw new Error('Email provider could not deliver the alert.');
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) throw new Error('Google service authorization failed.');
+  accessToken = data.access_token;
+  accessTokenExpiry = Date.now() + Number(data.expires_in || 3600) * 1000;
+  return accessToken;
+}
+
+async function adminLookup(match) {
+  const token = await getGoogleAccessToken();
+  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:lookup`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(match), signal: AbortSignal.timeout(7000)
+  });
+  if (!response.ok) return null;
+  const result = await response.json().catch(() => ({}));
+  const user = result.users?.[0];
+  if (!user) return null;
+  let claims = {};
+  try { claims = JSON.parse(user.customAttributes || '{}'); } catch { }
+  return { uid: user.localId, email: user.email || '', username: claims.username || '', disabled: !!user.disabled };
+}
+
+async function verifyIdToken(idToken) {
+  const apiKey = process.env.FIREBASE_API_KEY;
+  if (!apiKey || typeof idToken !== 'string' || idToken.length > 8192) return null;
+  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken }), signal: AbortSignal.timeout(7000)
+  });
+  if (!response.ok) return null;
+  const info = await response.json().catch(() => ({}));
+  const account = info.users?.[0];
+  const parts = idToken.split('.');
+  if (!account || parts.length !== 3) return null;
+  let claims;
+  try { claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')); } catch { return null; }
+  if (claims.aud !== PROJECT_ID || claims.iss !== `https://securetoken.google.com/${PROJECT_ID}` || claims.sub !== account.localId || Number(claims.exp) * 1000 <= Date.now()) return null;
+  const user = await adminLookup({ localId: [account.localId] });
+  if (!user || user.disabled || user.uid !== account.localId || !ALLOWED_USERS.has(user.username)) return null;
+  return { ...user, authTime: Number(claims.auth_time) || 0 };
+}
+
+async function findZezoEmail() {
+  if (zezoEmailCache && zezoEmailCacheExpiry > Date.now()) return zezoEmailCache;
+  const token = await getGoogleAccessToken();
+  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:batchGet?maxResults=1000`, {
+    headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(7000)
+  });
+  if (!response.ok) throw new Error('Firebase accounts could not be listed.');
+  const data = await response.json().catch(() => ({}));
+  const user = data.users?.find((item) => {
+    try { return JSON.parse(item.customAttributes || '{}').username === 'Zezo'; } catch { return false; }
+  });
+  if (user?.email) zezoEmailCache = user.email;
+  if (!zezoEmailCache) throw new Error('Zezo account email could not be found.');
+  zezoEmailCacheExpiry = Date.now() + 10 * 60_000;
+  return zezoEmailCache;
+}
+
+function reserveEvent(key, now = Date.now()) {
+  const previous = sentEvents.get(key);
+  if (previous && now - previous < 24 * 60 * 60_000) return false;
+  sentEvents.set(key, now);
+  for (const [event, time] of sentEvents) if (now - time > 24 * 60 * 60_000) sentEvents.delete(event);
+  return true;
+}
+
+async function sendMessage(subject, lines, userEmail = '') {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) throw new Error('Resend is not configured.');
+  const zezoEmail = await findZezoEmail();
+  const recipients = [...new Set([userEmail, zezoEmail].filter(Boolean))];
+  const from = process.env.AUTH_EMAIL_FROM || RESEND_TEST_FROM;
+  const body = { from, to: recipients, subject, text: lines.join('\n') };
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(7000)
+  });
+  if (response.ok) return;
+  // With Resend's test sender, only its account owner can receive mail. Still
+  // deliver the administrator alert when delivery to the user's address is rejected.
+  if (userEmail && userEmail.toLowerCase() !== zezoEmail.toLowerCase()) {
+    const fallback = await fetch('https://api.resend.com/emails', {
+      method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, to: [zezoEmail] }), signal: AbortSignal.timeout(7000)
+    });
+    if (fallback.ok) return;
   }
+  console.error('Resend rejected the notification:', response.status);
+  throw new Error('Email provider could not deliver the notification.');
+}
+
+function rateLimitPublic(key) {
+  const now = Date.now();
+  const last = publicEventLimits.get(key) || 0;
+  if (now - last < 60_000) return false;
+  publicEventLimits.set(key, now);
+  return true;
 }
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  const authorization = req.headers?.authorization || '';
-  const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
-  if (!token) return res.status(401).json({ error: 'Sign in first.' });
-
-  let user;
-  try { user = await getAuth(adminApp()).verifyIdToken(token, true); }
-  catch { return res.status(401).json({ error: 'Your sign-in expired. Sign in again.' }); }
-  if (!['Zezo', 'Lilly', 'Asser'].includes(user.username)) return res.status(403).json({ error: 'Account is not enabled.' });
-
   const body = req.body || {};
-  const username = user.username;
+  let user;
+  let publicEmail = '';
+  let publicType = '';
+
+  if (body.type === 'passwordReset' || body.type === 'signInLinkRequested') {
+    publicType = body.type;
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 254) return res.status(200).json({ ok: true });
+    const ip = clean(req.headers?.['x-forwarded-for'] || req.headers?.['x-real-ip'], 80).split(',')[0];
+    if (!rateLimitPublic(`${publicType}:${ip}:${email}`)) return res.status(200).json({ ok: true });
+    try { user = await adminLookup({ email: [email] }); } catch { return res.status(200).json({ ok: true }); }
+    if (!user || user.disabled || !ALLOWED_USERS.has(user.username)) return res.status(200).json({ ok: true });
+    publicEmail = user.email;
+  } else {
+    const authorization = req.headers?.authorization || '';
+    const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+    if (!token) return res.status(401).json({ error: 'Sign in first.' });
+    try { user = await verifyIdToken(token); } catch { user = null; }
+    if (!user) return res.status(401).json({ error: 'Your sign-in expired. Sign in again.' });
+  }
+
   let key;
   let subject;
   let lines;
-  if (body.type === 'deviceLogin') {
+  let userRecipient = publicEmail || user.email;
+  if (publicType === 'passwordReset') {
+    key = `passwordReset_${user.uid}_${Math.floor(Date.now() / 60000)}`;
+    subject = `Money: ${user.username} requested a password reset`;
+    lines = [`${user.username} requested a password reset email.`, 'Firebase sent the reset link directly to the account email address.', `Time: ${new Date().toISOString()}`];
+    userRecipient = '';
+  } else if (publicType === 'signInLinkRequested') {
+    key = `signInLink_${user.uid}_${Math.floor(Date.now() / 60000)}`;
+    subject = `Money: ${user.username} requested a sign-in link`;
+    lines = [`${user.username} requested a passwordless sign-in link.`, 'The sign-in link itself is sent only to the account email.', `Time: ${new Date().toISOString()}`];
+    userRecipient = '';
+  } else if (body.type === 'deviceLogin') {
     const deviceId = clean(body.deviceId, 80);
-    if (!/^[a-zA-Z0-9_-]{8,80}$/.test(deviceId)) return res.status(400).json({ error: 'Invalid device.' });
-    const deviceRef = getDatabase(adminApp()).ref(`users/${username}/devices/${deviceId}`);
-    if ((await deviceRef.get()).exists()) return res.status(200).json({ ok: true, duplicate: true });
-    key = `device_${deviceId}`;
-    subject = `Money: ${username} signed in on a new device`;
-    lines = [`${username} signed in on a new device.`, `Device: ${clean(body.deviceName, 60) || 'Unknown device'}`, `Time: ${new Date().toISOString()}`];
+    if (!/^[a-zA-Z0-9_-]{8,100}$/.test(deviceId)) return res.status(400).json({ error: 'Invalid device.' });
+    key = `device_${user.uid}_${deviceId}`;
+    subject = `Money: ${user.username} signed in on a new device`;
+    lines = [`${user.username} signed in on a new device.`, `Device: ${clean(body.deviceName, 60) || 'Unknown device'}`, `Time: ${new Date().toISOString()}`];
   } else if (body.type === 'login') {
-    const authTime = Number(user.auth_time);
-    if (!Number.isFinite(authTime) || authTime <= 0) return res.status(400).json({ error: 'Invalid sign-in event.' });
-    key = `login_${authTime}`;
-    const location = [
-      clean(req.headers?.['x-vercel-ip-city'], 60),
-      clean(req.headers?.['x-vercel-ip-country-region'], 60),
-      clean(req.headers?.['x-vercel-ip-country'], 20)
-    ].filter(Boolean).join(', ') || 'Unavailable';
-    subject = `Money: ${username} signed in`;
-    lines = [`${username} signed in to Money.`, `Device: ${clean(body.deviceName, 60) || 'Unknown device'}`, `Approximate location: ${location}`, `Time: ${new Date().toISOString()}`];
+    if (!user.authTime) return res.status(400).json({ error: 'Invalid sign-in event.' });
+    key = `login_${user.uid}_${user.authTime}`;
+    const location = [clean(req.headers?.['x-vercel-ip-city'], 60), clean(req.headers?.['x-vercel-ip-country-region'], 60), clean(req.headers?.['x-vercel-ip-country'], 20)].filter(Boolean).join(', ') || 'Unavailable';
+    subject = `Money: ${user.username} signed in`;
+    lines = [`${user.username} signed in to Money.`, `Device: ${clean(body.deviceName, 60) || 'Unknown device'}`, `Approximate location: ${location}`, `Time: ${new Date().toISOString()}`];
   } else if (body.type === 'largeTransaction') {
     const amount = Number(body.amount);
     const eventId = clean(body.eventId, 100);
-    if (!(amount >= 100 && amount <= 1_000_000) || !/^[a-zA-Z0-9_-]{8,100}$/.test(eventId)) return res.status(400).json({ error: 'Invalid transaction alert.' });
-    key = `purchase_${eventId}`;
-    subject = `Money: ${username} logged a large purchase`;
-    lines = [`${username} logged a purchase of ${amount} SAR.`, `Details: ${clean(body.notes, 120) || 'Purchase'}`, `Category: ${clean(body.category, 40) || 'Unknown'}`, `Time: ${new Date().toISOString()}`];
+    if (!(amount >= 15 && amount <= 1_000_000) || !/^[a-zA-Z0-9_-]{8,100}$/.test(eventId)) return res.status(400).json({ error: 'Invalid transaction alert.' });
+    key = `purchase_${user.uid}_${eventId}`;
+    subject = `Money: ${user.username} logged a purchase of ${amount} SAR`;
+    lines = [`${user.username} logged a purchase of ${amount} SAR.`, `Details: ${clean(body.notes, 120) || 'Purchase'}`, `Category: ${clean(body.category, 40) || 'Unknown'}`, `Time: ${new Date().toISOString()}`];
   } else if (body.type === 'accountCreated') {
-    if (username !== 'Zezo') return res.status(403).json({ error: 'Only Zezo can report account provisioning.' });
+    if (user.username !== 'Zezo') return res.status(403).json({ error: 'Only Zezo can report account provisioning.' });
     const newUsername = clean(body.username, 40);
     if (!/^[a-zA-Z0-9_-]{2,40}$/.test(newUsername)) return res.status(400).json({ error: 'Invalid account name.' });
     key = `account_${newUsername}_${Math.floor(Date.now() / 60000)}`;
     subject = `Money: new account ${newUsername} was created`;
     lines = [`A new Money account was created for ${newUsername}.`, `Created by: Zezo`, `Time: ${new Date().toISOString()}`];
+    userRecipient = '';
   } else {
     return res.status(400).json({ error: 'Unsupported alert type.' });
   }
 
-  let reservation;
+  if (!reserveEvent(key)) return res.status(200).json({ ok: true, duplicate: true });
   try {
-    reservation = await reserveEvent(user.uid, key);
-    if (!reservation) return res.status(200).json({ ok: true, duplicate: true });
-    await sendAlert(subject, lines);
-    await reservation.set({ sentAt: Date.now() });
+    await sendMessage(subject, lines, userRecipient);
     return res.status(200).json({ ok: true });
   } catch (error) {
-    if (reservation) await reservation.remove().catch(() => {});
-    console.error('Email alert delivery failed:', error?.name || 'unknown');
-    return res.status(503).json({ error: 'Email alerts are not configured for delivery yet.' });
+    console.error('Email alert delivery failed:', error?.message || error?.name || 'unknown');
+    return res.status(503).json({ error: 'Email notifications could not be delivered.' });
   }
 }

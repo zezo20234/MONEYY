@@ -1,10 +1,12 @@
-const CACHE_NAME = 'money-manager-v18';
+const CACHE_NAME = 'money-manager-v19';
 const urlsToCache = [
     './',
     './index.html',
     './manifest.json',
     './command-catalog.js',
     './RIYAL.png',
+    './money-mark.png',
+    './apple-touch-icon.png',
     './icon-192.png',
     './icon-512.png'
 ];

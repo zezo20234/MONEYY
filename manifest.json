@@ -1,11 +1,11 @@
 {
-  "name": "Money Manager",
+  "name": "Money",
   "short_name": "Money",
   "description": "Personal money manager for allowance and budget tracking",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#1a1a2e",
-  "theme_color": "#1a1a2e",
+  "background_color": "#0B0F14",
+  "theme_color": "#0B0F14",
   "orientation": "portrait",
   "scope": "./",
   "icons": [

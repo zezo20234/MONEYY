@@ -5421,12 +5421,12 @@
         .allowance-calendar-day.outside { opacity: .34; }
         .allowance-calendar-day.selected { border-color: var(--accent-1, #2ed573); background: rgba(46,213,115,.12); }
         .allowance-calendar-day.today::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent-1, #2ed573); transform: translateX(-50%); }
-        .allowance-calendar-day.has-event { box-shadow: inset 0 -2px 0 var(--accent-3, #1dd1a1); }
+        .allowance-calendar-day.allowance-window { background: rgba(244,201,93,.12); border-color: rgba(244,201,93,.32); }
+        .allowance-calendar-day.has-event { box-shadow: inset 0 -3px 0 var(--accent-3, #1dd1a1); }
         .allowance-calendar-event { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,.045); margin-top:8px; }
-        .allowance-calendar-event.planned { border-left:3px solid #f4c95d; }
+        .allowance-calendar-event.possible { border-left:3px solid #f4c95d; }
         .allowance-calendar-event.received { border-left:3px solid var(--accent-1, #2ed573); }
         .allowance-calendar-event span { min-width:0; overflow-wrap:anywhere; }
-        .allowance-plan-remove { border:0; border-radius:8px; padding:6px 9px; color:inherit; background:rgba(255,255,255,.08); cursor:pointer; flex:0 0 auto; }
         .allowance-calendar-empty { margin:8px 0 0; color:rgba(255,255,255,.58); font-size:13px; }
         @media (max-width: 380px) { .allowance-calendar-grid { gap: 4px; } .allowance-calendar-day { min-height: 38px; font-size: 13px; } }
 
@@ -5774,13 +5774,10 @@
                     </div>
                 </div>
 
-                <!-- Allowance calendar: each planned date is set independently. -->
+                <!-- Allowance calendar: highlights the monthly 23rd-to-end window. -->
                 <div class="balance-card" id="allowanceCalendarCard" style="margin-bottom:20px;">
-                    <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                        <div class="card-title">Allowance calendar</div>
-                        <button type="button" class="modal-btn confirm" onclick="openAllowancePlanModal()" style="padding:9px 12px;font-size:13px;">+ Plan date</button>
-                    </div>
-                    <div style="font-size:12px;color:rgba(255,255,255,.58);margin:-4px 0 12px;">Each allowance can land on a different date.</div>
+                    <div class="card-header"><div class="card-title">Allowance calendar</div></div>
+                    <div style="font-size:12px;color:rgba(255,255,255,.68);margin:-4px 0 12px;">Expected window: 23rd through the last day of each month. The exact date may vary.</div>
                     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                         <button type="button" class="modal-btn cancel" onclick="shiftAllowanceCalendar(-1)" aria-label="Previous month" style="padding:7px 12px;">‹</button>
                         <strong id="allowanceCalendarMonth" aria-live="polite"></strong>
@@ -7065,31 +7062,6 @@
             </div>
         </div>
     </div>
-
-        <div class="modal" id="allowancePlanModal" onclick="if(event.target===this)closeModal('allowancePlanModal')">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <div class="modal-title">Plan an allowance</div>
-                    <button class="close-btn" onclick="closeModal('allowancePlanModal')" aria-label="Close">&times;</button>
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="allowancePlanDate">Expected date</label>
-                    <input type="date" class="form-input" id="allowancePlanDate">
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="allowancePlanAmount">Expected amount (optional)</label>
-                    <input type="number" class="form-input" id="allowancePlanAmount" inputmode="decimal" min="0" step="0.01" placeholder="SAR">
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="allowancePlanNote">Note (optional)</label>
-                    <input type="text" class="form-input" id="allowancePlanNote" maxlength="80" placeholder="Allowance note">
-                </div>
-                <div class="modal-actions">
-                    <button type="button" class="modal-btn cancel" onclick="closeModal('allowancePlanModal')">Cancel</button>
-                    <button type="button" class="modal-btn confirm" onclick="saveAllowancePlan()">Save date</button>
-                </div>
-            </div>
-        </div>
 
     <!-- "I Got Allowance" chooser: Usual (one tap) or Different (this time only) -->
     <div class="modal" id="allowanceChoiceModal">
@@ -12969,7 +12941,6 @@ Rules:
             budgetAlertThreshold: 80, // Alert when budget % reached
             budgetHangoutPercent: 50, // Budget allocation for hangout
             budgetSavingsPercent: 30, // Budget allocation for savings
-            allowanceCalendarPlans: [], // One-off dates; allowances do not follow a fixed monthly day
 
         };
         let balances = {
@@ -14107,17 +14078,6 @@ Rules:
             renderAllowanceCalendar();
         };
 
-        window.openAllowancePlanModal = function () {
-            if (!currentUser) return;
-            const dateInput = document.getElementById('allowancePlanDate');
-            const amountInput = document.getElementById('allowancePlanAmount');
-            const noteInput = document.getElementById('allowancePlanNote');
-            if (dateInput) dateInput.value = allowanceCalendarSelectedDate || riyadhDayString(riyadhNow());
-            if (amountInput) amountInput.value = '';
-            if (noteInput) noteInput.value = '';
-            document.getElementById('allowancePlanModal')?.classList.add('active');
-        };
-
         function renderAllowanceCalendar() {
             const grid = document.getElementById('allowanceCalendarGrid');
             const monthLabel = document.getElementById('allowanceCalendarMonth');
@@ -14131,12 +14091,8 @@ Rules:
             const dayCount = new Date(year, month + 1, 0).getDate();
             const cellCount = Math.ceil((firstWeekday + dayCount) / 7) * 7;
             const todayKey = riyadhDayString(riyadhNow());
-            const planned = Array.isArray(userPreferences?.allowanceCalendarPlans) ? userPreferences.allowanceCalendarPlans : [];
             const actual = history.filter(item => item?.type === 'Allowance');
-            const eventDates = new Set([
-                ...planned.map(item => allowanceCalendarDateKey(item?.date)).filter(Boolean),
-                ...actual.map(item => allowanceCalendarDateKey(item?.date || item?.timestamp)).filter(Boolean)
-            ]);
+            const eventDates = new Set(actual.map(item => allowanceCalendarDateKey(item?.date || item?.timestamp)).filter(Boolean));
             const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
             grid.innerHTML = weekdayNames.map(day => `<div class="allowance-calendar-weekday">${day}</div>`).join('');
             for (let index = 0; index < cellCount; index++) {
@@ -14147,58 +14103,20 @@ Rules:
                 if (date.getMonth() !== month) classes.push('outside');
                 if (key === allowanceCalendarSelectedDate) classes.push('selected');
                 if (key === todayKey) classes.push('today');
+                if (date.getDate() >= 23) classes.push('allowance-window');
                 if (eventDates.has(key)) classes.push('has-event');
-                grid.insertAdjacentHTML('beforeend', `<button type="button" class="${classes.join(' ')}" aria-label="${allowanceCalendarDateLabel(key)}" aria-pressed="${key === allowanceCalendarSelectedDate}" onclick="selectAllowanceCalendarDay('${key}')">${date.getDate()}</button>`);
+                const windowLabel = date.getDate() >= 23 ? ', possible allowance window' : '';
+                grid.insertAdjacentHTML('beforeend', `<button type="button" class="${classes.join(' ')}" aria-label="${allowanceCalendarDateLabel(key)}${windowLabel}" aria-pressed="${key === allowanceCalendarSelectedDate}" onclick="selectAllowanceCalendarDay('${key}')">${date.getDate()}</button>`);
             }
 
             const selectedActual = actual.filter(item => allowanceCalendarDateKey(item?.date || item?.timestamp) === allowanceCalendarSelectedDate);
-            const selectedPlans = planned.filter(item => allowanceCalendarDateKey(item?.date) === allowanceCalendarSelectedDate);
             const dateHeading = allowanceCalendarDateLabel(allowanceCalendarSelectedDate);
             const rows = [
+                ...(Number(allowanceCalendarSelectedDate.slice(-2)) >= 23 ? ['<div class="allowance-calendar-event possible"><span>Possible allowance window</span><strong>23–end</strong></div>'] : []),
                 ...selectedActual.map(item => `<div class="allowance-calendar-event received"><span>Received${item.notes ? ` · ${escapeHtml(item.notes)}` : ''}</span><strong>${r2(Math.abs(Number(item.amount) || 0))} ⃁</strong></div>`),
-                ...selectedPlans.map(item => `<div class="allowance-calendar-event planned"><span>Planned${item.note ? ` · ${escapeHtml(item.note)}` : ''}${item.amount != null && item.amount !== '' ? ` · ${r2(Number(item.amount) || 0)} ⃁` : ''}</span><button type="button" class="allowance-plan-remove" onclick="removeAllowancePlan('${String(item.id || '').replace(/[^a-zA-Z0-9_-]/g, '')}')" aria-label="Remove planned allowance">Remove</button></div>`)
             ];
-            eventsEl.innerHTML = `<h4>${escapeHtml(dateHeading)}</h4>${rows.length ? rows.join('') : '<p class="allowance-calendar-empty">No allowance planned or received on this date.</p>'}`;
+            eventsEl.innerHTML = `<h4>${escapeHtml(dateHeading)}</h4>${rows.length ? rows.join('') : '<p class="allowance-calendar-empty">No allowance recorded on this date.</p>'}`;
         }
-
-        window.saveAllowancePlan = async function () {
-            if (!currentUser) return;
-            const date = document.getElementById('allowancePlanDate')?.value;
-            const rawAmount = document.getElementById('allowancePlanAmount')?.value.trim() || '';
-            const note = document.getElementById('allowancePlanNote')?.value.trim() || '';
-            if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { showNotification('Choose an allowance date', true); return; }
-            const amount = rawAmount === '' ? null : Number(rawAmount);
-            if (amount !== null && (!Number.isFinite(amount) || amount < 0)) { showNotification('Enter a valid expected amount', true); return; }
-            const previous = Array.isArray(userPreferences.allowanceCalendarPlans) ? [...userPreferences.allowanceCalendarPlans] : [];
-            const plans = [...previous, { id: `plan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, date, amount, note, createdAt: new Date().toISOString() }];
-            userPreferences.allowanceCalendarPlans = plans;
-            allowanceCalendarSelectedDate = date;
-            renderAllowanceCalendar();
-            try {
-                await set(ref(database, `users/${currentUser.username}/preferences/allowanceCalendarPlans`), plans);
-                closeModal('allowancePlanModal');
-                showNotification('Allowance date saved');
-            } catch (error) {
-                userPreferences.allowanceCalendarPlans = previous;
-                renderAllowanceCalendar();
-                showNotification('Could not save the allowance date. Check your connection and try again.', true);
-            }
-        };
-
-        window.removeAllowancePlan = async function (id) {
-            if (!currentUser || !id) return;
-            const previous = Array.isArray(userPreferences.allowanceCalendarPlans) ? [...userPreferences.allowanceCalendarPlans] : [];
-            const plans = previous.filter(item => item?.id !== id);
-            userPreferences.allowanceCalendarPlans = plans;
-            renderAllowanceCalendar();
-            try {
-                await set(ref(database, `users/${currentUser.username}/preferences/allowanceCalendarPlans`), plans);
-            } catch (error) {
-                userPreferences.allowanceCalendarPlans = previous;
-                renderAllowanceCalendar();
-                showNotification('Could not remove the planned date. Check your connection and try again.', true);
-            }
-        };
 
         // Update UI
         function updateUI() {
@@ -22971,7 +22889,6 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 minimumSavings: 0,
                 allowanceSchedule: null,
                 rankFirstThreshold: 40,
-                allowanceCalendarPlans: []
             };
             balances = {
                 hangout: 0,

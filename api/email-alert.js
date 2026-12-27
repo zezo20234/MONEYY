@@ -1,13 +1,11 @@
 import { createSign } from 'node:crypto';
+import { sendDiscordNotice } from './lib/discord.js';
 
 const PROJECT_ID = 'money-e560a';
 const DB_URL = (process.env.FIREBASE_DATABASE_URL || 'https://money-e560a-default-rtdb.firebaseio.com').replace(/\/$/, '');
 const ALLOWED_USERS = new Set(['Zezo', 'Lilly', 'Asser']);
-const RESEND_TEST_FROM = 'Money <onboarding@resend.dev>';
 let accessToken = '';
 let accessTokenExpiry = 0;
-let zezoEmailCache = '';
-let zezoEmailCacheExpiry = 0;
 const sentEvents = new Map();
 const publicEventLimits = new Map();
 
@@ -66,6 +64,33 @@ async function adminLookup(match) {
   return { uid: user.localId, email: user.email || '', username: claims.username || '', disabled: !!user.disabled };
 }
 
+async function getLoginRequestDetails(requestId, uid) {
+  if (!/^[A-Za-z0-9_-]{32}$/.test(requestId || '')) return null;
+  try {
+    const token = await getGoogleAccessToken();
+    const url = new URL(`${DB_URL}/authEmailLinkRequests/${requestId}.json`);
+    url.searchParams.set('access_token', token);
+    const response = await fetch(url, { signal: AbortSignal.timeout(7000) });
+    if (!response.ok) return null;
+    const request = await response.json().catch(() => null);
+    if (!request || request.uid !== uid || request.status !== 'used') return null;
+    return { deviceName: request.deviceName || '', location: request.location || '' };
+  } catch { return null; }
+}
+
+async function scrubLoginRequest(requestId) {
+  if (!/^[A-Za-z0-9_-]{32}$/.test(requestId || '')) return;
+  try {
+    const token = await getGoogleAccessToken();
+    const url = new URL(`${DB_URL}/authEmailLinkRequests/${requestId}.json`);
+    url.searchParams.set('access_token', token);
+    await fetch(url, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceName: null, location: null }), signal: AbortSignal.timeout(7000)
+    });
+  } catch { /* private location is short-lived; the request itself expires */ }
+}
+
 async function verifyIdToken(idToken) {
   const apiKey = process.env.FIREBASE_API_KEY;
   if (!apiKey || typeof idToken !== 'string' || idToken.length > 8192) return null;
@@ -86,35 +111,6 @@ async function verifyIdToken(idToken) {
   return { ...user, authTime: Number(claims.auth_time) || 0 };
 }
 
-async function findZezoEmail() {
-  if (zezoEmailCache && zezoEmailCacheExpiry > Date.now()) return zezoEmailCache;
-  const token = await getGoogleAccessToken();
-  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:batchGet?maxResults=1000`, {
-    headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(7000)
-  });
-  if (!response.ok) throw new Error('Firebase accounts could not be listed.');
-  const data = await response.json().catch(() => ({}));
-  const user = data.users?.find((item) => {
-    try { return JSON.parse(item.customAttributes || '{}').username === 'Zezo'; } catch { return false; }
-  });
-  if (user?.email) zezoEmailCache = user.email;
-  if (!zezoEmailCache) throw new Error('Zezo account email could not be found.');
-  zezoEmailCacheExpiry = Date.now() + 10 * 60_000;
-  return zezoEmailCache;
-}
-
-async function findUserDiscordWebhook(username) {
-  if (!ALLOWED_USERS.has(username)) return '';
-  const token = await getGoogleAccessToken();
-  const url = new URL(`${DB_URL}/users/${encodeURIComponent(username)}/discordWebhook.json`);
-  url.searchParams.set('access_token', token);
-  const response = await fetch(url, { signal: AbortSignal.timeout(7000) });
-  if (!response.ok) return '';
-  const webhook = await response.json().catch(() => '');
-  return typeof webhook === 'string' && /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(webhook.trim())
-    ? webhook.trim() : '';
-}
-
 function reserveEvent(key, now = Date.now()) {
   const previous = sentEvents.get(key);
   if (previous && now - previous < 24 * 60 * 60_000) return false;
@@ -123,73 +119,10 @@ function reserveEvent(key, now = Date.now()) {
   return true;
 }
 
-async function sendMessage(subject, lines, userEmail = '', username = '', sendToDiscord = false) {
-  const discordSucceeded = sendToDiscord ? await sendDiscordMessage(subject, lines, username) : false;
-  let emailSucceeded = false;
-  const apiKey = process.env.RESEND_API_KEY;
-  if (apiKey) {
-    try {
-      const zezoEmail = await findZezoEmail();
-      const recipients = [...new Set([userEmail, zezoEmail].filter(Boolean))];
-      const from = process.env.AUTH_EMAIL_FROM || RESEND_TEST_FROM;
-      const body = { from, to: recipients, subject, text: lines.join('\n') };
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body), signal: AbortSignal.timeout(7000)
-      });
-      if (response.ok) emailSucceeded = true;
-      // Resend's test sender can reject sibling inboxes; still attempt Zezo's copy.
-      else if (userEmail && userEmail.toLowerCase() !== zezoEmail.toLowerCase()) {
-        const fallback = await fetch('https://api.resend.com/emails', {
-          method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...body, to: [zezoEmail] }), signal: AbortSignal.timeout(7000)
-        });
-        emailSucceeded = fallback.ok;
-      }
-    } catch (error) {
-      console.error('Email alert delivery failed:', error?.name || 'unknown');
-    }
+async function sendMessage(subject, lines, username, adminOnly = false) {
+  if (!await sendDiscordNotice(username, subject, lines, adminOnly)) {
+    throw new Error('Discord notification could not be delivered to every target channel.');
   }
-  if (!emailSucceeded && !discordSucceeded) throw new Error('Neither email nor Discord could deliver the notification.');
-}
-
-async function sendDiscordMessage(subject, lines, username) {
-  const sharedWebhook = process.env.UPDATE_DISCORD_WEBHOOK;
-  const recipients = [...new Set([username, 'Zezo'].filter((name) => ALLOWED_USERS.has(name)))];
-  const content = `**Money account alert**\n${clean(subject, 150)}\nAssigned account: ${clean(username, 40)}\n${lines.map((line) => clean(line, 250)).join('\n')}`.slice(0, 1900);
-  const delivered = new Set();
-  const sentWebhooks = new Set();
-  for (const name of recipients) {
-    try {
-      const personalWebhook = await findUserDiscordWebhook(name);
-      if (!personalWebhook) continue;
-      if (sentWebhooks.has(personalWebhook)) { delivered.add(name); continue; }
-      const response = await fetch(personalWebhook, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
-        signal: AbortSignal.timeout(7000)
-      });
-      if (response.ok) { delivered.add(name); sentWebhooks.add(personalWebhook); }
-      else console.error(`Discord delivery failed for ${name}:`, response.status);
-    } catch (error) {
-      console.error(`Discord delivery failed for ${name}:`, error?.name || 'unknown');
-    }
-  }
-  const missing = recipients.filter((name) => !delivered.has(name));
-  if (missing.length && sharedWebhook) {
-    try {
-      const response = await fetch(sharedWebhook, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
-        signal: AbortSignal.timeout(7000)
-      });
-      if (response.ok) for (const name of missing) delivered.add(name);
-      else console.error('Shared Discord alert delivery failed:', response.status);
-    } catch (error) {
-      console.error('Shared Discord alert delivery failed:', error?.name || 'unknown');
-    }
-  }
-  return recipients.length > 0 && recipients.every((name) => delivered.has(name));
 }
 
 function rateLimitPublic(key) {
@@ -204,6 +137,8 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const body = req.body || {};
+  // Password reset links are sent by Firebase Authentication directly to the account email.
+  if (body.type === 'passwordReset') return res.status(200).json({ ok: true, delivery: 'firebase-email' });
   let user;
   let publicEmail = '';
   let publicType = '';
@@ -246,9 +181,12 @@ export default async function handler(req, res) {
   } else if (body.type === 'login') {
     if (!user.authTime) return res.status(400).json({ error: 'Invalid sign-in event.' });
     key = `login_${user.uid}_${user.authTime}`;
-    const location = [clean(req.headers?.['x-vercel-ip-city'], 60), clean(req.headers?.['x-vercel-ip-country-region'], 60), clean(req.headers?.['x-vercel-ip-country'], 20)].filter(Boolean).join(', ') || 'Unavailable';
+    const requestId = clean(body.requestId, 64);
+    const requestDetails = await getLoginRequestDetails(requestId, user.uid);
+    const location = requestDetails?.location || [clean(req.headers?.['x-vercel-ip-city'], 60), clean(req.headers?.['x-vercel-ip-country-region'], 60), clean(req.headers?.['x-vercel-ip-country'], 20)].filter(Boolean).join(', ') || 'Approximate location unavailable';
+    const deviceName = requestDetails?.deviceName || clean(body.deviceName, 180) || 'Unknown device';
     subject = `Money: ${user.username} signed in`;
-    lines = [`${user.username} signed in to Money.`, `Device: ${clean(body.deviceName, 60) || 'Unknown device'}`, `Approximate location: ${location}`, `Time: ${new Date().toISOString()}`];
+    lines = [`${user.username} signed in to Money.`, `Device: ${deviceName}`, `Location: ${location}`, `Time: ${new Date().toISOString()}`];
   } else if (body.type === 'largeTransaction') {
     const amount = Number(body.amount);
     const eventId = clean(body.eventId, 100);
@@ -270,8 +208,9 @@ export default async function handler(req, res) {
 
   if (!reserveEvent(key)) return res.status(200).json({ ok: true, duplicate: true });
   try {
-    const discordAlert = ['passwordReset', 'signInLinkRequested', 'deviceLogin', 'login', 'largeTransaction', 'accountCreated'].includes(publicType || body.type);
-    await sendMessage(subject, lines, userRecipient, user.username, discordAlert);
+    const adminOnly = publicType === 'signInLinkRequested' || ['deviceLogin', 'login', 'accountCreated'].includes(body.type);
+    await sendMessage(subject, lines, user.username, adminOnly);
+    if (body.type === 'login') await scrubLoginRequest(clean(body.requestId, 64));
     return res.status(200).json({ ok: true });
   } catch (error) {
     sentEvents.delete(key);

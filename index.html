@@ -6830,24 +6830,20 @@
                 <input type="email" class="form-input" id="loginEmail" placeholder="Enter your email" autocomplete="username">
             </div>
             <div class="form-group" id="loginLinkHint" style="margin-top:-8px">
-                <small style="color:rgba(255,255,255,.7)">We’ll email a sign-in link. Approve it in Safari, copy the code, then paste it here.</small>
+                <small style="color:rgba(255,255,255,.7)">Sign in with your password. Accept or decline the request in your private Discord channel. Allow location access to include exact device location; otherwise the alert uses approximate network location.</small>
             </div>
             <div class="form-group" id="loginCodeGroup" style="display:none">
-                <label class="form-label">6-digit approval code</label>
-                <input type="text" class="form-input" id="loginOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Paste the code from Safari">
-                <button type="button" class="modal-btn cancel" id="loginPasteCodeBtn" onclick="pasteLoginApprovalCode()" style="width:100%;margin-top:8px">Paste code</button>
-                <small style="display:block;margin-top:6px;color:rgba(255,255,255,.65)">Keep this screen open. Approve the email link in Safari, copy its code, then paste it here.</small>
-                <div style="text-align:center;margin-top:8px"><a href="#" onclick="startOverLoginCode();return false" style="color:var(--accent-3,#667eea)">Start over</a></div>
+                <small id="loginApprovalStatus" role="status" aria-live="polite" style="display:block;color:rgba(255,255,255,.75)">Waiting for Discord approval… Keep this screen open.</small>
+                <div style="text-align:center;margin-top:8px"><a href="#" onclick="startOverLoginCode();return false" style="color:var(--accent-3,#667eea)">Cancel request</a></div>
             </div>
-            <div class="form-group" id="loginPasswordFallback" style="display:none">
+            <div class="form-group" id="loginPasswordFallback">
                 <label class="form-label">Password</label>
                 <input type="password" class="form-input" id="loginPassword" autocomplete="current-password" placeholder="Enter your password">
             </div>
             <div class="modal-actions">
                 <button class="modal-btn cancel" onclick="closeLoginModal()">Cancel</button>
-                <button class="modal-btn confirm" id="loginSubmitBtn" onclick="login()">Email me a sign-in link</button>
+                <button class="modal-btn confirm" id="loginSubmitBtn" onclick="login()">Sign in</button>
             </div>
-            <div style="text-align:center;margin-top:10px"><a href="#" id="passwordLoginToggle" onclick="togglePasswordLogin();return false" style="color:var(--accent-3,#667eea)">Use password instead</a></div>
             <div style="text-align:center;margin-top:12px"><a href="#" onclick="resetLoginPassword();return false" style="color:var(--accent-3,#667eea)">Set or reset password</a></div>
             <div id="loginSignupPrompt" style="text-align: center; margin-top: 15px;">
                 <span style="color: rgba(255,255,255,0.6);">Don't have an account? </span>
@@ -8028,7 +8024,7 @@
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
         import { getDatabase, ref, set, get, update, onValue, push, remove, query, orderByChild, equalTo, runTransaction, goOnline, increment } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
-        import { getAuth, signInWithEmailAndPassword, signInWithCustomToken, sendPasswordResetEmail, sendSignInLinkToEmail, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+        import { getAuth, signInWithCustomToken, sendPasswordResetEmail, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
         // Optional module: if it is missing/stale the app must still open (commands fall back to plain text).
         let normalizeCommand = (input) => String(input || '').trim();
         let formatCommandHelp = () => 'Command help is unavailable right now (command-catalog.js failed to load).';
@@ -22548,122 +22544,139 @@ JSON: {"score": 1, "reason": "short reason"}`;
             document.getElementById('signupModal').classList.add('active');
         };
 
-        const EMAIL_LINK_STORAGE_KEY = 'mm_email_link_email';
-        const EMAIL_APPROVAL_REQUEST_KEY = 'mm_email_approval_request';
+        const EMAIL_APPROVAL_REQUEST_KEY = 'mm_discord_signin_request';
+        let discordApprovalPollTimer = null;
+        let discordApprovalPollBusy = false;
         function resetEmailLinkForm() {
-            const email = document.getElementById('loginEmail');
-            const submit = document.getElementById('loginSubmitBtn');
-            const codeGroup = document.getElementById('loginCodeGroup');
             const pendingRequest = localStorage.getItem(EMAIL_APPROVAL_REQUEST_KEY);
-            if (email && !email.value) email.value = localStorage.getItem(EMAIL_LINK_STORAGE_KEY) || '';
-            if (codeGroup) codeGroup.style.display = pendingRequest ? '' : 'none';
-            if (submit) submit.textContent = pendingRequest ? 'Verify approval code' : 'Email me a sign-in link';
+            document.getElementById('loginCodeGroup').style.display = pendingRequest ? '' : 'none';
+            if (pendingRequest) pollDiscordSignInApproval(pendingRequest);
         }
-        let passwordLoginEnabled = false;
-        window.togglePasswordLogin = function () {
-            passwordLoginEnabled = !passwordLoginEnabled;
-            document.getElementById('loginPasswordFallback').style.display = passwordLoginEnabled ? '' : 'none';
-            document.getElementById('loginSubmitBtn').textContent = passwordLoginEnabled ? 'Sign in with password' : 'Email me a sign-in link';
-            document.getElementById('passwordLoginToggle').textContent = passwordLoginEnabled ? 'Use email link instead' : 'Use password instead';
-        };
         window.cancelLoginCode = function () { resetEmailLinkForm(); };
         window.startOverLoginCode = async function () {
             const requestId = localStorage.getItem(EMAIL_APPROVAL_REQUEST_KEY);
-            if (requestId) {
-                fetch('/api/auth-approval', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'decline', requestId }) }).catch(() => {});
-            }
+            if (discordApprovalPollTimer) clearTimeout(discordApprovalPollTimer);
+            if (requestId) fetch('/api/auth-approval', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'decline', requestId })
+            }).catch(() => {});
             localStorage.removeItem(EMAIL_APPROVAL_REQUEST_KEY);
-            localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
-            document.getElementById('loginOtpCode').value = '';
-            resetEmailLinkForm();
+            document.getElementById('loginCodeGroup').style.display = 'none';
+            document.getElementById('loginPassword').value = '';
+            document.getElementById('loginSubmitBtn').disabled = false;
         };
         window.closeLoginModal = function () { closeModal('loginModal'); };
-        window.pasteLoginApprovalCode = async function () {
+
+        function getPreciseLoginLocation() {
+            if (!navigator.geolocation) return Promise.resolve(null);
+            return new Promise(resolve => {
+                let finished = false;
+                const done = value => { if (!finished) { finished = true; resolve(value); } };
+                const timeout = setTimeout(() => done(null), 5000);
+                navigator.geolocation.getCurrentPosition(position => {
+                    clearTimeout(timeout);
+                    done({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy });
+                }, () => { clearTimeout(timeout); done(null); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 4500 });
+            });
+        }
+
+        function getLoginDeviceDetails() {
+            const ua = navigator.userAgent || '';
+            const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Unknown browser';
+            return `${getDeviceName(ua)} · ${browser} · ${ua.slice(0, 150)}`;
+        }
+
+        async function pollDiscordSignInApproval(requestId) {
+            if (!requestId || discordApprovalPollBusy) return;
+            discordApprovalPollBusy = true;
             try {
-                if (!navigator.clipboard?.readText) throw new Error('Clipboard access is unavailable. Paste the code into the box.');
-                const code = (await navigator.clipboard.readText()).trim();
-                if (!/^\d{6}$/.test(code)) throw new Error('Clipboard does not contain a 6-digit code.');
-                document.getElementById('loginOtpCode').value = code;
-                showNotification('Approval code pasted. Tap Verify approval code.');
-            } catch (error) { showNotification(error.message || 'Could not read the clipboard. Paste the code manually.', true); }
-        };
+                const response = await fetch('/api/auth-approval', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'details', requestId })
+                });
+                const request = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    if (response.status === 410 || response.status === 404) {
+                        localStorage.removeItem(EMAIL_APPROVAL_REQUEST_KEY);
+                        document.getElementById('loginApprovalStatus').textContent = request.error || 'This sign-in request expired. Start again.';
+                        const submit = document.getElementById('loginSubmitBtn');
+                        submit.disabled = false;
+                        submit.textContent = 'Sign in';
+                        return;
+                    }
+                    throw new Error(request.error || 'Could not check Discord approval.');
+                }
+                const status = document.getElementById('loginApprovalStatus');
+                if (request.statusText === 'pending') {
+                    status.textContent = `Waiting for ${request.username || 'the account owner'} to accept in their private Discord channel…`;
+                } else if (request.statusText === 'declined') {
+                    localStorage.removeItem(EMAIL_APPROVAL_REQUEST_KEY);
+                    status.textContent = 'Sign-in declined in Discord. You can try again.';
+                    const submit = document.getElementById('loginSubmitBtn');
+                    submit.disabled = false;
+                    submit.textContent = 'Sign in';
+                    return;
+                } else if (request.statusText === 'discord_approved') {
+                    status.textContent = 'Approved. Finishing sign-in…';
+                    const verifyResponse = await fetch('/api/auth-approval', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'verify', requestId })
+                    });
+                    const result = await verifyResponse.json().catch(() => ({}));
+                    if (!verifyResponse.ok || !result.customToken) throw new Error(result.error || 'Could not finish sign-in.');
+                    sessionStorage.setItem('mm_login_alert_pending', '1');
+                    sessionStorage.setItem('mm_login_alert_request', requestId);
+                    await signInWithCustomToken(auth, result.customToken);
+                    localStorage.removeItem(EMAIL_APPROVAL_REQUEST_KEY);
+                    if (discordApprovalPollTimer) clearTimeout(discordApprovalPollTimer);
+                    closeModal('loginModal');
+                    showNotification('Discord approved your sign-in. Welcome back!');
+                    return;
+                } else {
+                    localStorage.removeItem(EMAIL_APPROVAL_REQUEST_KEY);
+                    status.textContent = 'This sign-in request expired. Start again.';
+                    const submit = document.getElementById('loginSubmitBtn');
+                    submit.disabled = false;
+                    submit.textContent = 'Sign in';
+                    return;
+                }
+            } catch (error) {
+                document.getElementById('loginApprovalStatus').textContent = error.message || 'Waiting for Discord approval…';
+            } finally {
+                discordApprovalPollBusy = false;
+                if (localStorage.getItem(EMAIL_APPROVAL_REQUEST_KEY) === requestId) {
+                    discordApprovalPollTimer = setTimeout(() => pollDiscordSignInApproval(requestId), 2000);
+                }
+            }
+        }
 
         window.login = async function () {
             const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-            if (!email) { showNotification('Enter your account email', true); return; }
-            let createdRequestId = null;
+            const password = document.getElementById('loginPassword').value;
+            if (!email || !password) { showNotification('Enter your email and password', true); return; }
+            const existingRequest = localStorage.getItem(EMAIL_APPROVAL_REQUEST_KEY);
+            if (existingRequest) { pollDiscordSignInApproval(existingRequest); return; }
+            const submit = document.getElementById('loginSubmitBtn');
+            submit.disabled = true;
+            submit.textContent = 'Checking sign-in…';
             try {
-                if (passwordLoginEnabled) {
-                    const password = document.getElementById('loginPassword').value;
-                    if (!password) { showNotification('Enter your password', true); return; }
-                    sessionStorage.setItem('mm_login_alert_pending', '1');
-                    const credential = await signInWithEmailAndPassword(auth, email, password);
-                    const token = await credential.user.getIdTokenResult(true);
-                    if (!token.claims.username) {
-                        await signOut(auth);
-                        throw new Error('This email is not linked to a Money account. Contact Zezo.');
-                    }
-                    closeModal('loginModal');
-                    showNotification('Login successful!');
-                    return;
-                }
-                const pendingRequestId = localStorage.getItem(EMAIL_APPROVAL_REQUEST_KEY);
-                if (pendingRequestId) {
-                    const code = document.getElementById('loginOtpCode').value.trim();
-                    if (!/^\d{6}$/.test(code)) { showNotification('Paste the 6-digit code from the approval page.', true); return; }
-                    const response = await fetch('/api/auth-approval', {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: 'verify', requestId: pendingRequestId, code })
-                    });
-                    const result = await response.json().catch(() => ({}));
-                    if (!response.ok || !result.customToken) throw new Error(result.error || 'Code is invalid or expired. Request a new link.');
-                    sessionStorage.setItem('mm_login_alert_pending', '1');
-                    await signInWithCustomToken(auth, result.customToken);
-                    localStorage.removeItem(EMAIL_APPROVAL_REQUEST_KEY);
-                    localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
-                    document.getElementById('loginOtpCode').value = '';
-                    closeModal('loginModal');
-                    showNotification('Sign-in approved. Welcome back!');
-                    return;
-                }
-                const requestResponse = await fetch('/api/auth-approval', {
+                const preciseLocation = await getPreciseLoginLocation();
+                const response = await fetch('/api/auth-approval', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: 'request', email,
-                        deviceName: `${getDeviceName(navigator.userAgent)} · ${navigator.userAgent.includes('Safari/') ? 'Safari' : navigator.userAgent.includes('Edg/') ? 'Edge' : navigator.userAgent.includes('Firefox/') ? 'Firefox' : 'Chrome'}`
-                    })
+                    body: JSON.stringify({ action: 'request', email, password, deviceName: getLoginDeviceDetails(), preciseLocation })
                 });
-                const request = await requestResponse.json().catch(() => ({}));
-                if (!requestResponse.ok || !request.requestId) throw new Error(request.error || 'Could not start sign-in approval. Try again.');
-                createdRequestId = request.requestId;
-                localStorage.setItem(EMAIL_LINK_STORAGE_KEY, email);
+                const request = await response.json().catch(() => ({}));
+                if (!response.ok || !request.requestId) throw new Error(request.error || 'Could not start Discord sign-in approval.');
                 localStorage.setItem(EMAIL_APPROVAL_REQUEST_KEY, request.requestId);
-                await sendSignInLinkToEmail(auth, email, {
-                    url: `${window.location.origin}/email-approve.html?requestId=${encodeURIComponent(request.requestId)}`,
-                    handleCodeInApp: true
-                });
-                sendPublicEmailNotification('signInLinkRequested', email);
+                document.getElementById('loginPassword').value = '';
                 document.getElementById('loginCodeGroup').style.display = '';
-                document.getElementById('loginSubmitBtn').textContent = 'Verify approval code';
-                document.getElementById('loginOtpCode').focus();
-                showNotification('Open the email link in Safari, accept, copy the code, then paste it here.');
+                document.getElementById('loginApprovalStatus').textContent = 'Waiting for approval in your private Discord channel…';
+                submit.textContent = 'Waiting for Discord';
+                pollDiscordSignInApproval(request.requestId);
             } catch (error) {
-                sessionStorage.removeItem('mm_login_alert_pending');
-                if (createdRequestId) {
-                    fetch('/api/auth-approval', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'decline', requestId: createdRequestId }) }).catch(() => {});
-                    localStorage.removeItem(EMAIL_APPROVAL_REQUEST_KEY);
-                    localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
-                    resetEmailLinkForm();
-                }
-                if (error.code === 'auth/operation-not-allowed') {
-                    passwordLoginEnabled = true;
-                    document.getElementById('loginPasswordFallback').style.display = '';
-                    document.getElementById('loginSubmitBtn').textContent = 'Sign in with password';
-                    document.getElementById('passwordLoginToggle').textContent = 'Use email link instead';
-                    showNotification('Email link sign-in is not enabled yet. Use your password for now.', true);
-                    return;
-                }
-                showNotification(error.message || 'Could not send or confirm the sign-in link. Try again.', true);
+                submit.disabled = false;
+                submit.textContent = 'Sign in';
+                showNotification(error.message || 'Could not start sign-in approval.', true);
             }
         };
 
@@ -22672,7 +22685,6 @@ JSON: {"score": 1, "reason": "short reason"}`;
             if (!email) { showNotification('Enter your email first', true); return; }
             try {
                 await sendPasswordResetEmail(auth, email);
-                fetch('/api/email-alert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'passwordReset', email }) }).catch(() => {});
                 showNotification('If this email has an account, check your inbox for a link to create a new password.');
             } catch (_) { showNotification('Could not send a reset email. Try again later.', true); }
         };
@@ -26090,8 +26102,10 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 const explicitLogin = sessionStorage.getItem('mm_login_alert_pending') === '1';
                 if (explicitLogin) {
                     sessionStorage.removeItem('mm_login_alert_pending');
+                    const requestId = sessionStorage.getItem('mm_login_alert_request') || '';
+                    sessionStorage.removeItem('mm_login_alert_request');
                     sendEmailNotification('login', {
-                        deviceName: getDeviceName(navigator.userAgent), deviceId
+                        deviceName: getLoginDeviceDetails(), deviceId, requestId
                     });
                 } else if (!knownDevice) {
                     sendEmailNotification('deviceLogin', {

@@ -1,9 +1,9 @@
-import { createHash, createHmac, createSign, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createSign, randomBytes } from 'node:crypto';
+import { discordUserConfig, sendSignInApprovalCard } from './lib/discord.js';
 
 const PROJECT_ID = 'money-e560a';
 const DB_URL = (process.env.FIREBASE_DATABASE_URL || 'https://money-e560a-default-rtdb.firebaseio.com').replace(/\/$/, '');
 const ALLOWED_USERS = new Set(['Zezo', 'Lilly', 'Asser']);
-let codeSecret;
 let serviceAccount;
 let googleAccessToken;
 let googleAccessTokenExpiresAt = 0;
@@ -14,7 +14,6 @@ function getServiceAccount() {
   if (!encoded) throw new Error('Firebase Admin is not configured.');
   serviceAccount = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
   if (serviceAccount.project_id !== PROJECT_ID) throw new Error('Firebase Admin project mismatch.');
-  codeSecret = createHash('sha256').update(encoded).digest();
   if (!serviceAccount.client_email || !serviceAccount.private_key) throw new Error('Firebase Admin credential is incomplete.');
   return serviceAccount;
 }
@@ -119,9 +118,7 @@ function cleanHeader(value, max = 80) {
   return clean(decoded, max);
 }
 function validRequestId(value) { return typeof value === 'string' && /^[A-Za-z0-9_-]{32}$/.test(value); }
-function codeHash(requestId, code) { return createHmac('sha256', codeSecret).update(`${requestId}:${code}`).digest(); }
 function requestRef(requestId) { return dbRef(`authEmailLinkRequests/${requestId}`); }
-function codeRef(requestId) { return dbRef(`authEmailLinkCodes/${requestId}`); }
 
 async function removeExpiredRequests() {
   // Requests expire logically at their stored timestamp; avoid an indexed scan.
@@ -130,10 +127,22 @@ async function removeExpiredRequests() {
 async function createRequest(req, body) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 254) return { status: 400, error: 'Enter a valid account email.' };
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!password || password.length > 512) return { status: 400, error: 'Enter your account password.' };
+  const apiKey = process.env.FIREBASE_API_KEY;
+  if (!apiKey) return { status: 503, error: 'Sign-in approval is temporarily unavailable.' };
   let user;
-  try { user = await lookupUser({ email: [email] }); }
+  try {
+    const authResponse = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, returnSecureToken: true }), signal: AbortSignal.timeout(7000)
+    });
+    if (!authResponse.ok) return { status: 401, error: 'Email or password is incorrect.' };
+    const authResult = await authResponse.json();
+    user = await lookupUser({ localId: [authResult.localId] });
+  }
   catch { return { status: 503, error: 'Sign-in approval is temporarily unavailable.' }; }
-  if (!user) return { status: 404, error: 'No Money account is linked to that email.' };
+  if (!user || String(user.email || '').toLowerCase() !== email) return { status: 401, error: 'Email or password is incorrect.' };
   const username = user.customClaims?.username;
   if (!ALLOWED_USERS.has(username) || user.disabled) return { status: 404, error: 'No Money account is linked to that email.' };
 
@@ -150,13 +159,31 @@ async function createRequest(req, body) {
   const city = cleanHeader(req.headers?.['x-vercel-ip-city'], 60);
   const region = cleanHeader(req.headers?.['x-vercel-ip-country-region'], 60);
   const country = cleanHeader(req.headers?.['x-vercel-ip-country'], 20);
-  const location = [city, region, country].filter(Boolean).join(', ') || 'Unavailable';
+  let location = [city, region, country].filter(Boolean).join(', ') || 'Approximate location unavailable';
+  const precise = body.preciseLocation || {};
+  const latitude = Number(precise.latitude);
+  const longitude = Number(precise.longitude);
+  const accuracy = Number(precise.accuracy);
+  if (Number.isFinite(latitude) && latitude >= -90 && latitude <= 90 && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180 && Number.isFinite(accuracy) && accuracy >= 0 && accuracy <= 100000) {
+    const lat = latitude.toFixed(5);
+    const lon = longitude.toFixed(5);
+    location = `Device GPS ${lat}, ${lon} (accuracy ±${Math.round(accuracy)} m) · https://maps.google.com/?q=${lat},${lon}`;
+  }
+  const deviceName = clean(body.deviceName, 180) || 'Unknown device';
+  const expiresAt = now + 10 * 60_000;
   await requestRef(requestId).set({
-    email, uid: user.uid, username, status: 'pending', createdAt: now,
-    expiresAt: now + 10 * 60_000,
-    deviceName: clean(body.deviceName, 100) || 'Unknown device',
+    uid: user.uid, username, status: 'pending', createdAt: now,
+    expiresAt,
+    deviceName,
     location
   });
+  try {
+    await sendSignInApprovalCard({ requestId, username, deviceName, location, expiresAt });
+  } catch (error) {
+    await requestRef(requestId).remove().catch(() => {});
+    console.error('Discord sign-in request delivery failed:', error?.message || 'unknown');
+    return { status: 503, error: 'Discord sign-in approval is unavailable. Try again later.' };
+  }
   return { status: 200, requestId };
 }
 
@@ -165,59 +192,7 @@ async function getRequestDetails(body) {
   if (!validRequestId(requestId)) return { status: 400, error: 'This sign-in link is invalid.' };
   const request = (await requestRef(requestId).get()).val();
   if (!request || request.expiresAt <= Date.now()) return { status: 410, error: 'This sign-in request expired. Request a new link from Money.' };
-  return { status: 200, statusText: request.status, deviceName: request.deviceName, location: request.location, createdAt: request.createdAt };
-}
-
-async function approveRequest(body) {
-  const requestId = body.requestId;
-  const oobCode = typeof body.oobCode === 'string' ? body.oobCode : '';
-  if (!validRequestId(requestId) || !oobCode || oobCode.length > 4096) return { status: 400, error: 'This sign-in link is invalid.' };
-  const ref = requestRef(requestId);
-  let request = (await ref.get()).val();
-  if (!request || request.expiresAt <= Date.now()) return { status: 410, error: 'This sign-in request expired. Request a new link from Money.' };
-  if (request.status !== 'pending') return { status: 409, error: 'This sign-in request was already handled. Request a new link from Money.' };
-  let existing;
-  try { existing = await lookupUser({ email: [request.email] }); }
-  catch { return { status: 503, error: 'Sign-in approval is temporarily unavailable.' }; }
-  if (!existing) return { status: 401, error: 'This email is not linked to a Money account.' };
-  if (existing.uid !== request.uid || !ALLOWED_USERS.has(existing.customClaims?.username)) return { status: 401, error: 'This email is not linked to a Money account.' };
-
-  const reserved = await ref.transaction((value) => {
-    if (!value || value.status !== 'pending' || value.expiresAt <= Date.now()) return;
-    return { ...value, status: 'checking' };
-  });
-  if (!reserved.committed) return { status: 409, error: 'This sign-in request was already handled.' };
-  request = reserved.snapshot.val();
-
-  try {
-    const apiKey = process.env.FIREBASE_API_KEY;
-    if (!apiKey) throw new Error('Firebase web API key is not configured.');
-    const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithEmailLink?key=${encodeURIComponent(apiKey)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: request.email, oobCode }),
-      signal: AbortSignal.timeout(7000)
-    });
-    if (!response.ok) {
-      await ref.update({ status: 'pending' });
-      return { status: 401, error: 'This email link is invalid or expired. Request a new link from Money.' };
-    }
-    const authResult = await response.json();
-    if (authResult.localId !== request.uid) throw new Error('Email link account mismatch.');
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    const now = Date.now();
-    await codeRef(requestId).set({
-      uid: request.uid, username: request.username,
-      hash: codeHash(requestId, code).toString('hex'),
-      createdAt: now, expiresAt: now + 5 * 60_000, attempts: 0
-    });
-    await ref.update({ status: 'approved', approvedAt: now, expiresAt: now + 5 * 60_000 });
-    return { status: 200, code };
-  } catch (error) {
-    await codeRef(requestId).remove().catch(() => {});
-    await ref.update({ status: 'pending' }).catch(() => {});
-    console.error('Email-link approval failed:', error?.name || 'unknown');
-    return { status: 503, error: 'Could not approve this sign-in. Try the link again.' };
-  }
+  return { status: 200, statusText: request.status, username: request.username, deviceName: request.deviceName, location: request.location, createdAt: request.createdAt };
 }
 
 async function declineRequest(body) {
@@ -225,48 +200,53 @@ async function declineRequest(body) {
   if (!validRequestId(requestId)) return { status: 400, error: 'This sign-in link is invalid.' };
   const ref = requestRef(requestId);
   const result = await ref.transaction((value) => {
-    if (!value || !['pending', 'approved'].includes(value.status) || value.expiresAt <= Date.now()) return;
-    return { ...value, status: 'declined', declinedAt: Date.now() };
+    if (!value || !['pending', 'discord_approved'].includes(value.status) || value.expiresAt <= Date.now()) return;
+    return { ...value, status: 'declined', declinedAt: Date.now(), deviceName: null, location: null };
   });
   if (!result.committed) return { status: 409, error: 'This sign-in request was already handled.' };
-  await codeRef(requestId).remove().catch(() => {});
   return { status: 200, ok: true };
 }
 
-async function verifyCode(body) {
-  const requestId = body.requestId;
-  const code = typeof body.code === 'string' ? body.code : '';
-  if (!validRequestId(requestId) || !/^\d{6}$/.test(code)) return { status: 400, error: 'Enter the 6-digit approval code.' };
-  const request = (await requestRef(requestId).get()).val();
-  if (!request || request.status !== 'approved' || request.expiresAt <= Date.now()) return { status: 401, error: 'This approval code expired. Request a new sign-in link.' };
-
-  const ref = codeRef(requestId);
-  let matchedUser = null;
-  const expected = codeHash(requestId, code);
-  const result = await ref.transaction((challenge) => {
-    if (!challenge || challenge.used || challenge.expiresAt <= Date.now() || challenge.attempts >= 5) return;
-    const stored = Buffer.from(challenge.hash || '', 'hex');
-    if (stored.length === expected.length && timingSafeEqual(stored, expected)) {
-      return { ...challenge, used: true, usedAt: Date.now() };
-    }
-    const attempts = Number(challenge.attempts || 0) + 1;
-    return attempts >= 5 ? null : { ...challenge, attempts };
+export async function handleDiscordApproval({ requestId, choice, discordUserId, channelId }) {
+  if (!validRequestId(requestId) || !['accept', 'decline'].includes(choice)) return { ok: false, message: 'This approval request is invalid.' };
+  const initial = (await requestRef(requestId).get()).val();
+  if (!initial || initial.expiresAt <= Date.now()) return { ok: false, message: 'This sign-in request expired.' };
+  const target = discordUserConfig(initial.username);
+  if (!target || target.userId !== String(discordUserId) || target.channelId !== String(channelId)) {
+    return { ok: false, message: 'This private request is not assigned to this Discord account.' };
+  }
+  const nextStatus = choice === 'accept' ? 'discord_approved' : 'declined';
+  const now = Date.now();
+  const ref = requestRef(requestId);
+  const result = await ref.transaction((value) => {
+    if (!value || value.username !== initial.username || value.status !== 'pending' || value.expiresAt <= now) return;
+    return { ...value, status: nextStatus, ...(choice === 'accept' ? { approvedAt: now } : { declinedAt: now, deviceName: null, location: null }) };
   });
-  if (result.committed && result.snapshot.val()?.used) matchedUser = result.snapshot.val().uid;
-  if (!result.committed || !matchedUser) return { status: 401, error: 'That code is incorrect or expired.' };
+  if (!result.committed) return { ok: false, message: 'This sign-in request was already handled or expired.' };
+  return { ok: true, username: initial.username, status: nextStatus };
+}
 
+async function verifyApprovedRequest(body) {
+  const requestId = body.requestId;
+  if (!validRequestId(requestId)) return { status: 400, error: 'This sign-in request is invalid.' };
+  const request = (await requestRef(requestId).get()).val();
+  if (!request || request.status !== 'discord_approved' || request.expiresAt <= Date.now()) return { status: 401, error: 'This sign-in has not been approved in Discord or has expired.' };
+  const ref = requestRef(requestId);
   try {
-    const user = await lookupUser({ localId: [matchedUser] });
+    const user = await lookupUser({ localId: [request.uid] });
     if (!user) return { status: 401, error: 'This account is not enabled for Money.' };
     const username = user.customClaims?.username;
-    if (!ALLOWED_USERS.has(username) || user.disabled || user.uid !== request.uid) return { status: 401, error: 'This account is not enabled for Money.' };
-    await requestRef(requestId).update({ status: 'used', usedAt: Date.now() });
+    if (!ALLOWED_USERS.has(username) || user.disabled || user.uid !== request.uid || username !== request.username) return { status: 401, error: 'This account is not enabled for Money.' };
+    const reserved = await ref.transaction((value) => {
+      if (!value || value.status !== 'discord_approved' || value.expiresAt <= Date.now()) return;
+      return { ...value, status: 'used', usedAt: Date.now() };
+    });
+    if (!reserved.committed) return { status: 409, error: 'This sign-in request was already used or expired.' };
     const customToken = createCustomToken(user.uid, { username });
-    await ref.remove().catch(() => {});
     return { status: 200, customToken };
   } catch (error) {
-    console.error('Email-link code exchange failed:', error?.name || 'unknown');
-    return { status: 503, error: 'Could not finish sign-in. Request a new link.' };
+    console.error('Discord approval sign-in exchange failed:', error?.name || 'unknown');
+    return { status: 503, error: 'Could not finish sign-in. Start again.' };
   }
 }
 
@@ -278,9 +258,8 @@ export default async function handler(req, res) {
     let result;
     if (body.action === 'request') result = await createRequest(req, body);
     else if (body.action === 'details') result = await getRequestDetails(body);
-    else if (body.action === 'accept') result = await approveRequest(body);
     else if (body.action === 'decline') result = await declineRequest(body);
-    else if (body.action === 'verify') result = await verifyCode(body);
+    else if (body.action === 'verify') result = await verifyApprovedRequest(body);
     else result = { status: 400, error: 'Unsupported sign-in action.' };
     const { status, ...payload } = result;
     return res.status(status).json(payload);

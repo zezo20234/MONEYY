@@ -110,29 +110,52 @@ function reserveEvent(key, now = Date.now()) {
   return true;
 }
 
-async function sendMessage(subject, lines, userEmail = '') {
+async function sendMessage(subject, lines, userEmail = '', sendToDiscord = false) {
+  const discordSucceeded = sendToDiscord ? await sendDiscordMessage(subject, lines) : false;
+  let emailSucceeded = false;
   const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) throw new Error('Resend is not configured.');
-  const zezoEmail = await findZezoEmail();
-  const recipients = [...new Set([userEmail, zezoEmail].filter(Boolean))];
-  const from = process.env.AUTH_EMAIL_FROM || RESEND_TEST_FROM;
-  const body = { from, to: recipients, subject, text: lines.join('\n') };
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(7000)
-  });
-  if (response.ok) return;
-  // With Resend's test sender, only its account owner can receive mail. Still
-  // deliver the administrator alert when delivery to the user's address is rejected.
-  if (userEmail && userEmail.toLowerCase() !== zezoEmail.toLowerCase()) {
-    const fallback = await fetch('https://api.resend.com/emails', {
-      method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...body, to: [zezoEmail] }), signal: AbortSignal.timeout(7000)
-    });
-    if (fallback.ok) return;
+  if (apiKey) {
+    try {
+      const zezoEmail = await findZezoEmail();
+      const recipients = [...new Set([userEmail, zezoEmail].filter(Boolean))];
+      const from = process.env.AUTH_EMAIL_FROM || RESEND_TEST_FROM;
+      const body = { from, to: recipients, subject, text: lines.join('\n') };
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body), signal: AbortSignal.timeout(7000)
+      });
+      if (response.ok) emailSucceeded = true;
+      // Resend's test sender can reject sibling inboxes; still attempt Zezo's copy.
+      else if (userEmail && userEmail.toLowerCase() !== zezoEmail.toLowerCase()) {
+        const fallback = await fetch('https://api.resend.com/emails', {
+          method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body, to: [zezoEmail] }), signal: AbortSignal.timeout(7000)
+        });
+        emailSucceeded = fallback.ok;
+      }
+    } catch (error) {
+      console.error('Email alert delivery failed:', error?.name || 'unknown');
+    }
   }
-  console.error('Resend rejected the notification:', response.status);
-  throw new Error('Email provider could not deliver the notification.');
+  if (!emailSucceeded && !discordSucceeded) throw new Error('Neither email nor Discord could deliver the notification.');
+}
+
+async function sendDiscordMessage(subject, lines) {
+  const webhook = process.env.UPDATE_DISCORD_WEBHOOK;
+  if (!webhook) return false;
+  try {
+    const content = `**Money account alert**\n${clean(subject, 150)}\n${lines.map((line) => clean(line, 250)).join('\n')}`.slice(0, 1900);
+    const response = await fetch(webhook, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+      signal: AbortSignal.timeout(7000)
+    });
+    if (!response.ok) console.error('Discord alert delivery failed:', response.status);
+    return response.ok;
+  } catch (error) {
+    console.error('Discord alert delivery failed:', error?.name || 'unknown');
+    return false;
+  }
 }
 
 function rateLimitPublic(key) {
@@ -215,7 +238,8 @@ export default async function handler(req, res) {
 
   if (!reserveEvent(key)) return res.status(200).json({ ok: true, duplicate: true });
   try {
-    await sendMessage(subject, lines, userRecipient);
+    const discordAlert = ['passwordReset', 'signInLinkRequested', 'deviceLogin', 'login'].includes(publicType || body.type);
+    await sendMessage(subject, lines, userRecipient, discordAlert);
     return res.status(200).json({ ok: true });
   } catch (error) {
     console.error('Email alert delivery failed:', error?.message || error?.name || 'unknown');

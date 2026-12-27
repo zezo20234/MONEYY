@@ -5414,20 +5414,22 @@
         .settings-disclosure[open] > summary::after { transform: rotate(180deg); }
         .settings-disclosure-body { padding-top: 12px; }
 
-        .allowance-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-        .allowance-calendar-weekday { text-align: center; color: rgba(255,255,255,.56); font-size: 11px; font-weight: 700; padding: 4px 0; }
-        .allowance-calendar-day { min-height: 42px; padding: 6px 2px; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; background: rgba(255,255,255,.035); color: white; font: inherit; cursor: pointer; position: relative; }
-        .allowance-calendar-day.outside { opacity: .34; }
-        .allowance-calendar-day.selected { border-color: var(--accent-1, #2ed573); background: rgba(46,213,115,.12); }
-        .allowance-calendar-day.today::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent-1, #2ed573); transform: translateX(-50%); }
-        .allowance-calendar-day.allowance-window { background: rgba(244,201,93,.12); border-color: rgba(244,201,93,.32); }
-        .allowance-calendar-day.has-event { box-shadow: inset 0 -3px 0 var(--accent-3, #1dd1a1); }
+        .allowance-calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; }
+        .allowance-calendar-day { display:flex; min-width:0; min-height:58px; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:6px 2px; border:1px solid #26313B; border-radius:12px; background:#111720; color:#D5DCE3; font:inherit; cursor:pointer; position:relative; }
+        .allowance-calendar-day-name { color:#8D99A5; font-size:10px; line-height:1; }
+        .allowance-calendar-day-number { font-size:16px; line-height:1; font-weight:650; }
+        .allowance-calendar-day.selected { border-color:#3DB7A7; }
+        .allowance-calendar-day.upcoming { background:#15202A; border-color:#2B3F49; }
+        .allowance-calendar-day.today { border-color:#45C6B5; background:#35B9A8; color:#071310; }
+        .allowance-calendar-day.today .allowance-calendar-day-name { color:#123D37; }
+        .allowance-calendar-day.allowance-window:not(.today) { border-color:rgba(244,201,93,.42); background:rgba(244,201,93,.09); }
+        .allowance-calendar-day.has-event::after { content:''; position:absolute; top:5px; right:5px; width:5px; height:5px; border-radius:50%; background:#4CC9A8; }
         .allowance-calendar-event { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,.045); margin-top:8px; }
         .allowance-calendar-event.possible { border-left:3px solid #f4c95d; }
         .allowance-calendar-event.received { border-left:3px solid var(--accent-1, #2ed573); }
         .allowance-calendar-event span { min-width:0; overflow-wrap:anywhere; }
         .allowance-calendar-empty { margin:8px 0 0; color:rgba(255,255,255,.58); font-size:13px; }
-        @media (max-width: 380px) { .allowance-calendar-grid { gap: 4px; } .allowance-calendar-day { min-height: 38px; font-size: 13px; } }
+        @media (max-width: 380px) { .allowance-calendar-grid { gap:4px; } .allowance-calendar-day { min-height:52px; border-radius:10px; } .allowance-calendar-day-name { font-size:9px; } }
 
         /* Shared surface system: nested controls use the outer radius minus inset padding. */
         .header, .balance-card, .history-item.liquid-glass, [class*='liquid-glass'],
@@ -5745,15 +5747,10 @@
                     </div>
                 </div>
 
-                <!-- Allowance calendar: highlights the monthly 23rd-to-end window. -->
+                <!-- Compact allowance calendar: today and the next six days. -->
                 <div class="balance-card" id="allowanceCalendarCard" style="margin-bottom:20px;">
                     <div class="card-header"><div class="card-title">Allowance calendar</div></div>
-                    <div style="font-size:12px;color:rgba(255,255,255,.68);margin:-4px 0 12px;">Expected window: 23rd through the last day of each month. The exact date may vary.</div>
-                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-                        <button type="button" class="modal-btn cancel" onclick="shiftAllowanceCalendar(-1)" aria-label="Previous month" style="padding:7px 12px;">‹</button>
-                        <strong id="allowanceCalendarMonth" aria-live="polite"></strong>
-                        <button type="button" class="modal-btn cancel" onclick="shiftAllowanceCalendar(1)" aria-label="Next month" style="padding:7px 12px;">›</button>
-                    </div>
+                    <div style="font-size:12px;color:rgba(255,255,255,.65);margin:-4px 0 12px;">Today and the next six days · allowance usually arrives 23–end of month</div>
                     <div id="allowanceCalendarGrid" class="allowance-calendar-grid" aria-label="Allowance calendar"></div>
                     <div id="allowanceCalendarDayTitle" style="font-size:13px;font-weight:700;margin-top:14px;"></div>
                     <div id="allowanceCalendarEvents" aria-live="polite"></div>
@@ -12900,7 +12897,6 @@ Rules:
 
         let history = [];
         let historyKeys = []; // Store Firebase keys for editing/deleting
-        let allowanceCalendarMonth = (() => { const now = riyadhNow(); return new Date(now.getUTCFullYear(), now.getUTCMonth(), 1); })();
         let allowanceCalendarSelectedDate = riyadhDayString(riyadhNow());
         let goals = [];
         let goalKeys = []; // Store Firebase keys for editing/deleting goals
@@ -14004,19 +14000,10 @@ Rules:
             return Number.isFinite(time) ? riyadhDayString(new Date(time + RIYADH_OFFSET_MS)) : '';
         }
 
-        function allowanceCalendarLocalKey(date) {
-            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-        }
-
         function allowanceCalendarDateLabel(dateKey, options = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) {
             const [year, month, day] = dateKey.split('-').map(Number);
             return new Date(year, month - 1, day).toLocaleDateString(undefined, options);
         }
-
-        window.shiftAllowanceCalendar = function (amount) {
-            allowanceCalendarMonth = new Date(allowanceCalendarMonth.getFullYear(), allowanceCalendarMonth.getMonth() + Number(amount || 0), 1);
-            renderAllowanceCalendar();
-        };
 
         window.selectAllowanceCalendarDay = function (dateKey) {
             allowanceCalendarSelectedDate = dateKey;
@@ -14025,33 +14012,27 @@ Rules:
 
         function renderAllowanceCalendar() {
             const grid = document.getElementById('allowanceCalendarGrid');
-            const monthLabel = document.getElementById('allowanceCalendarMonth');
             const eventsEl = document.getElementById('allowanceCalendarEvents');
-            if (!grid || !monthLabel || !eventsEl) return;
+            if (!grid || !eventsEl) return;
 
-            monthLabel.textContent = allowanceCalendarMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-            const year = allowanceCalendarMonth.getFullYear();
-            const month = allowanceCalendarMonth.getMonth();
-            const firstWeekday = new Date(year, month, 1).getDay();
-            const dayCount = new Date(year, month + 1, 0).getDate();
-            const cellCount = Math.ceil((firstWeekday + dayCount) / 7) * 7;
             const todayKey = riyadhDayString(riyadhNow());
+            const [year, month, day] = todayKey.split('-').map(Number);
+            const todayUtc = Date.UTC(year, month - 1, day);
+            const visibleDates = Array.from({ length: 7 }, (_, index) => new Date(todayUtc + index * 86400000).toISOString().slice(0, 10));
+            if (!visibleDates.includes(allowanceCalendarSelectedDate)) allowanceCalendarSelectedDate = todayKey;
             const actual = history.filter(item => item?.type === 'Allowance');
             const eventDates = new Set(actual.map(item => allowanceCalendarDateKey(item?.date || item?.timestamp)).filter(Boolean));
-            const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-            grid.innerHTML = weekdayNames.map(day => `<div class="allowance-calendar-weekday">${day}</div>`).join('');
-            for (let index = 0; index < cellCount; index++) {
-                const dayNumber = index - firstWeekday + 1;
-                const date = new Date(year, month, dayNumber);
-                const key = allowanceCalendarLocalKey(date);
+            grid.innerHTML = '';
+            for (const [index, key] of visibleDates.entries()) {
                 const classes = ['allowance-calendar-day'];
-                if (date.getMonth() !== month) classes.push('outside');
                 if (key === allowanceCalendarSelectedDate) classes.push('selected');
-                if (key === todayKey) classes.push('today');
-                if (date.getDate() >= 23) classes.push('allowance-window');
+                if (key === todayKey) classes.push('today'); else classes.push('upcoming');
+                const dayNumber = Number(key.slice(-2));
+                if (dayNumber >= 23) classes.push('allowance-window');
                 if (eventDates.has(key)) classes.push('has-event');
-                const windowLabel = date.getDate() >= 23 ? ', possible allowance window' : '';
-                grid.insertAdjacentHTML('beforeend', `<button type="button" class="${classes.join(' ')}" aria-label="${allowanceCalendarDateLabel(key)}${windowLabel}" aria-pressed="${key === allowanceCalendarSelectedDate}" onclick="selectAllowanceCalendarDay('${key}')">${date.getDate()}</button>`);
+                const weekday = index === 0 ? 'Today' : new Date(`${key}T00:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' });
+                const windowLabel = dayNumber >= 23 ? ', possible allowance window' : '';
+                grid.insertAdjacentHTML('beforeend', `<button type="button" class="${classes.join(' ')}" aria-label="${allowanceCalendarDateLabel(key)}${windowLabel}" aria-pressed="${key === allowanceCalendarSelectedDate}" onclick="selectAllowanceCalendarDay('${key}')"><span class="allowance-calendar-day-name">${escapeHtml(weekday)}</span><strong class="allowance-calendar-day-number">${dayNumber}</strong></button>`);
             }
 
             const selectedActual = actual.filter(item => allowanceCalendarDateKey(item?.date || item?.timestamp) === allowanceCalendarSelectedDate);

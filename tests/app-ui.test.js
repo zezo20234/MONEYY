@@ -25,7 +25,8 @@ test('Overview shows the newest three transactions first', () => {
         history: sampleHistory,
         window: {},
         document: { getElementById: () => element },
-        r2: value => Number(value || 0)
+        r2: value => Number(value || 0),
+        transactionPriceRatingHtml: () => ''
     };
     vm.runInNewContext(sourceBetween(
         'window.updateRecentTransactions = function ()',
@@ -48,6 +49,7 @@ test('Actions rows pass each transaction key to edit and swipe controls', () => 
         window: {},
         document: { getElementById: () => element },
         r2: value => Number(value || 0),
+        transactionPriceRatingHtml: () => '',
         initSwipeHandlers() {}
     };
     vm.runInNewContext(sourceBetween(
@@ -76,6 +78,7 @@ test('Actions month and bucket filters show only matching transactions', () => {
         document: { getElementById: id => id === 'actionsTransactionsList' ? element : id === 'actionsFilterButton' ? filterButton : null },
         r2: value => Number(value || 0),
         closeModal() {},
+        transactionPriceRatingHtml: () => '',
         initSwipeHandlers() {}
     };
     vm.runInNewContext(sourceBetween(
@@ -225,8 +228,8 @@ test('Phone navigation covers the screen bottom and delete triggers at halfway',
     assert.match(html, /\.bottom-nav\s*\{[^}]*bottom:\s*0;[^}]*background:\s*#141419;/s);
     assert.match(html, /diff\s*>=\s*container\.clientWidth\s*\*\s*0\.5/);
     assert.match(html, /\.swipe-content\s*\{[^}]*transition:\s*transform\s+420ms\s+cubic-bezier\(0\.22,\s*1\.25,\s*0\.36,\s*1\)/s);
-    assert.match(html, /background-color:\s*rgba\(255,\s*71,\s*87,\s*var\(--swipe-red-alpha,\s*0\)\)/);
-    assert.match(html, /setProperty\('--swipe-red-alpha'/);
+    assert.match(html, /background-color:\s*rgba\(255,\s*71,\s*87,\s*var\(--swipe-reveal-alpha,\s*0\)\)/);
+    assert.match(html, /setProperty\('--swipe-reveal-alpha'/);
     assert.match(html, /id="actionsFilterButton" onclick="openActionsFilterModal\(\)"/);
     assert.ok(!html.includes('swipe-delete-btn'));
 });

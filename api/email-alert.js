@@ -1,6 +1,7 @@
 import { createSign } from 'node:crypto';
 
 const PROJECT_ID = 'money-e560a';
+const DB_URL = (process.env.FIREBASE_DATABASE_URL || 'https://money-e560a-default-rtdb.firebaseio.com').replace(/\/$/, '');
 const ALLOWED_USERS = new Set(['Zezo', 'Lilly', 'Asser']);
 const RESEND_TEST_FROM = 'Money <onboarding@resend.dev>';
 let accessToken = '';
@@ -102,6 +103,18 @@ async function findZezoEmail() {
   return zezoEmailCache;
 }
 
+async function findUserDiscordWebhook(username) {
+  if (!ALLOWED_USERS.has(username)) return '';
+  const token = await getGoogleAccessToken();
+  const url = new URL(`${DB_URL}/users/${encodeURIComponent(username)}/discordWebhook.json`);
+  url.searchParams.set('access_token', token);
+  const response = await fetch(url, { signal: AbortSignal.timeout(7000) });
+  if (!response.ok) return '';
+  const webhook = await response.json().catch(() => '');
+  return typeof webhook === 'string' && /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(webhook.trim())
+    ? webhook.trim() : '';
+}
+
 function reserveEvent(key, now = Date.now()) {
   const previous = sentEvents.get(key);
   if (previous && now - previous < 24 * 60 * 60_000) return false;
@@ -110,8 +123,8 @@ function reserveEvent(key, now = Date.now()) {
   return true;
 }
 
-async function sendMessage(subject, lines, userEmail = '', sendToDiscord = false) {
-  const discordSucceeded = sendToDiscord ? await sendDiscordMessage(subject, lines) : false;
+async function sendMessage(subject, lines, userEmail = '', username = '', sendToDiscord = false) {
+  const discordSucceeded = sendToDiscord ? await sendDiscordMessage(subject, lines, username) : false;
   let emailSucceeded = false;
   const apiKey = process.env.RESEND_API_KEY;
   if (apiKey) {
@@ -140,22 +153,43 @@ async function sendMessage(subject, lines, userEmail = '', sendToDiscord = false
   if (!emailSucceeded && !discordSucceeded) throw new Error('Neither email nor Discord could deliver the notification.');
 }
 
-async function sendDiscordMessage(subject, lines) {
-  const webhook = process.env.UPDATE_DISCORD_WEBHOOK;
-  if (!webhook) return false;
-  try {
-    const content = `**Money account alert**\n${clean(subject, 150)}\n${lines.map((line) => clean(line, 250)).join('\n')}`.slice(0, 1900);
-    const response = await fetch(webhook, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
-      signal: AbortSignal.timeout(7000)
-    });
-    if (!response.ok) console.error('Discord alert delivery failed:', response.status);
-    return response.ok;
-  } catch (error) {
-    console.error('Discord alert delivery failed:', error?.name || 'unknown');
-    return false;
+async function sendDiscordMessage(subject, lines, username) {
+  const sharedWebhook = process.env.UPDATE_DISCORD_WEBHOOK;
+  const recipients = [...new Set([username, 'Zezo'].filter((name) => ALLOWED_USERS.has(name)))];
+  const content = `**Money account alert**\n${clean(subject, 150)}\nAssigned account: ${clean(username, 40)}\n${lines.map((line) => clean(line, 250)).join('\n')}`.slice(0, 1900);
+  const delivered = new Set();
+  const sentWebhooks = new Set();
+  for (const name of recipients) {
+    try {
+      const personalWebhook = await findUserDiscordWebhook(name);
+      if (!personalWebhook) continue;
+      if (sentWebhooks.has(personalWebhook)) { delivered.add(name); continue; }
+      const response = await fetch(personalWebhook, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+        signal: AbortSignal.timeout(7000)
+      });
+      if (response.ok) { delivered.add(name); sentWebhooks.add(personalWebhook); }
+      else console.error(`Discord delivery failed for ${name}:`, response.status);
+    } catch (error) {
+      console.error(`Discord delivery failed for ${name}:`, error?.name || 'unknown');
+    }
   }
+  const missing = recipients.filter((name) => !delivered.has(name));
+  if (missing.length && sharedWebhook) {
+    try {
+      const response = await fetch(sharedWebhook, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+        signal: AbortSignal.timeout(7000)
+      });
+      if (response.ok) for (const name of missing) delivered.add(name);
+      else console.error('Shared Discord alert delivery failed:', response.status);
+    } catch (error) {
+      console.error('Shared Discord alert delivery failed:', error?.name || 'unknown');
+    }
+  }
+  return recipients.length > 0 && recipients.every((name) => delivered.has(name));
 }
 
 function rateLimitPublic(key) {
@@ -199,12 +233,10 @@ export default async function handler(req, res) {
     key = `passwordReset_${user.uid}_${Math.floor(Date.now() / 60000)}`;
     subject = `Money: ${user.username} requested a password reset`;
     lines = [`${user.username} requested a password reset email.`, 'Firebase sent the reset link directly to the account email address.', `Time: ${new Date().toISOString()}`];
-    userRecipient = '';
   } else if (publicType === 'signInLinkRequested') {
     key = `signInLink_${user.uid}_${Math.floor(Date.now() / 60000)}`;
     subject = `Money: ${user.username} requested a sign-in link`;
     lines = [`${user.username} requested a passwordless sign-in link.`, 'The sign-in link itself is sent only to the account email.', `Time: ${new Date().toISOString()}`];
-    userRecipient = '';
   } else if (body.type === 'deviceLogin') {
     const deviceId = clean(body.deviceId, 80);
     if (!/^[a-zA-Z0-9_-]{8,100}$/.test(deviceId)) return res.status(400).json({ error: 'Invalid device.' });
@@ -238,10 +270,11 @@ export default async function handler(req, res) {
 
   if (!reserveEvent(key)) return res.status(200).json({ ok: true, duplicate: true });
   try {
-    const discordAlert = ['passwordReset', 'signInLinkRequested', 'deviceLogin', 'login'].includes(publicType || body.type);
-    await sendMessage(subject, lines, userRecipient, discordAlert);
+    const discordAlert = ['passwordReset', 'signInLinkRequested', 'deviceLogin', 'login', 'largeTransaction', 'accountCreated'].includes(publicType || body.type);
+    await sendMessage(subject, lines, userRecipient, user.username, discordAlert);
     return res.status(200).json({ ok: true });
   } catch (error) {
+    sentEvents.delete(key);
     console.error('Email alert delivery failed:', error?.message || error?.name || 'unknown');
     return res.status(503).json({ error: 'Email notifications could not be delivered.' });
   }

@@ -1,5 +1,3 @@
-import runReminderWorker from '../reminders.js';
-
 // Keep UptimeRobot's unauthenticated health probe green, while scheduled
 // Vercel Cron requests with CRON_SECRET run the protected reminder worker.
 export default async function handler(req, res) {
@@ -8,5 +6,7 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({ ok: true, service: 'reminders' });
   }
+  // Load the heavier Admin SDK worker only for authenticated scheduled runs.
+  const { default: runReminderWorker } = await import('../reminders.js');
   return runReminderWorker(req, res);
 }

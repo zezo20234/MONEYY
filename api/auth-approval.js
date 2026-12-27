@@ -181,8 +181,9 @@ async function createRequest(req, body) {
     await sendSignInApprovalCard({ requestId, username, deviceName, location, expiresAt });
   } catch (error) {
     await requestRef(requestId).remove().catch(() => {});
-    console.error('Discord sign-in request delivery failed:', error?.message || 'unknown');
-    return { status: 503, error: 'Discord sign-in approval is unavailable. Try again later.' };
+    const reason = clean(error?.message || 'Discord delivery failed.', 160);
+    console.error('Discord sign-in request delivery failed:', reason);
+    return { status: 503, error: 'Discord sign-in approval is unavailable. Try again later.', reason };
   }
   return { status: 200, requestId };
 }

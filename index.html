@@ -22666,7 +22666,10 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     body: JSON.stringify({ action: 'request', email, password, deviceName: getLoginDeviceDetails(), preciseLocation })
                 });
                 const request = await response.json().catch(() => ({}));
-                if (!response.ok || !request.requestId) throw new Error(request.error || 'Could not start Discord sign-in approval.');
+                if (!response.ok || !request.requestId) {
+                    const explanation = [request.error, request.reason].filter((value, index, all) => value && all.indexOf(value) === index).join(' ');
+                    throw new Error(explanation || `Sign-in service returned HTTP ${response.status}. Check your connection and try again.`);
+                }
                 localStorage.setItem(EMAIL_APPROVAL_REQUEST_KEY, request.requestId);
                 document.getElementById('loginPassword').value = '';
                 document.getElementById('loginCodeGroup').style.display = '';
@@ -22676,7 +22679,9 @@ JSON: {"score": 1, "reason": "short reason"}`;
             } catch (error) {
                 submit.disabled = false;
                 submit.textContent = 'Sign in';
-                showNotification(error.message || 'Could not start sign-in approval.', true);
+                showNotification(error instanceof TypeError
+                    ? 'Could not reach the sign-in service. Check your connection and try again.'
+                    : (error.message || 'Could not start sign-in approval.'), true);
             }
         };
 

@@ -14,10 +14,10 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#16261a">
-    <meta name="apple-mobile-web-app-title" content="Zezo UI">
+    <meta name="apple-mobile-web-app-title" content="Money">
     <meta name="format-detection" content="telephone=no">
     <meta name="apple-touch-fullscreen" content="yes">
-    <title id="appTitle">Zezo UI 1.0</title>
+    <title id="appTitle">Money</title>
     <link rel="manifest" href="./manifest.json">
     <link rel="apple-touch-icon" href="./MONEY2.png">
     <link rel="icon" type="image/png" href="./MONEY2.png">
@@ -77,6 +77,10 @@
             --accent-3: #1dd1a1;
             --accent-4: #10ac84;
             --glass-blur: 1px;
+            --surface-radius: 24px;
+            --surface-inset: 12px;
+            --surface-inner-radius: calc(var(--surface-radius) - var(--surface-inset));
+            --surface-shadow: 0 16px 36px rgba(0, 0, 0, 0.28), 0 4px 12px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.045);
         }
 
         body {
@@ -85,6 +89,7 @@
             color: white;
             overflow-x: hidden;
             position: relative;
+            font-variant-numeric: slashed-zero tabular-nums;
         }
 
         /* Prevent excessive height on desktop */
@@ -791,7 +796,7 @@
 
         .modal-content {
             background: rgba(10, 10, 10, 0.98);
-            border-radius: 12px;
+            border-radius: var(--surface-radius);
             padding: 20px;
             width: 100%;
             max-width: 420px;
@@ -801,7 +806,7 @@
             overscroll-behavior: contain;
             -webkit-overflow-scrolling: touch;
             touch-action: pan-y;
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+            box-shadow: var(--surface-shadow);
         }
 
         /* The transaction editor is a dedicated workspace, not a popup card. */
@@ -946,7 +951,7 @@
             padding: 18px;
             background: rgba(255, 255, 255, 0.08););
             border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 8px;
+            border-radius: var(--surface-inner-radius);
             color: white;
             font-size: 16px;
             transition: all 0.3s ease;
@@ -3086,8 +3091,24 @@
         }
 
         .auth-section.active {
-            display: block;
+            display: flex;
+            min-height: 100vh;
+            min-height: 100svh;
+            max-width: 480px;
+            margin: 0 auto;
+            padding: clamp(28px, 8vh, 72px) 24px;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 28px;
         }
+
+        .auth-section .header { margin: 0; }
+        .auth-section .header h1 { font-size: clamp(36px, 9vw, 52px); letter-spacing: -0.045em; }
+        .auth-section .total-label { margin-top: 8px; font-size: 15px; color: rgba(255,255,255,.68); }
+        .auth-section > div[style*="text-align: center"] { display: none; }
+        .auth-buttons { width: 100%; max-width: 320px; margin: 0; }
+        .auth-btn.signup { display: none !important; }
 
         .app-content {
             display: none;
@@ -5394,6 +5415,22 @@
         .settings-disclosure[open] > summary::after { transform: rotate(180deg); }
         .settings-disclosure-body { padding-top: 12px; }
 
+        /* Shared surface system: nested controls use the outer radius minus inset padding. */
+        .header, .balance-card, .history-item.liquid-glass, [class*='liquid-glass'],
+        .modal-content, .ai-weekly-card, .transaction-feedback, .section, .card,
+        .rw-balance, .rw-card, .rw-item, .sw-choice, .settings-disclosure {
+            border-radius: var(--surface-radius) !important;
+            box-shadow: var(--surface-shadow) !important;
+        }
+        .modal-content .form-input, .modal-content .modal-btn,
+        .settings-disclosure > summary {
+            border-radius: var(--surface-inner-radius) !important;
+        }
+        #editTransactionModal .modal-content {
+            border-radius: 0 !important;
+            box-shadow: none !important;
+        }
+
         .actions-search-container { margin: 0 0 14px; }
         .transaction-rating { display:block; margin-top:4px; font-size:12px; line-height:1.35; }
         .transaction-rating-score { font-weight:800; white-space:nowrap; }
@@ -5632,8 +5669,8 @@
         <div class="auth-section" id="authSection">
             <div class="header">
                 <div class="header-logo">💰</div>
-                <h1 id="loginHeader1">Zezo UI 1.0</h1>
-                <div class="total-label">Welcome to your personal finance tracker</div>
+                <h1 id="loginHeader1">Money</h1>
+                <div class="total-label">Personal finance tracker</div>
             </div>
             <div style="text-align: center; margin: 30px 0;">
                 <p style="color: rgba(255,255,255,0.7); font-size: 16px; max-width: 300px; margin: 0 auto;">
@@ -5641,8 +5678,7 @@
                 </p>
             </div>
             <div class="auth-buttons">
-                <button class="auth-btn login" onclick="openLoginModal()">Login</button>
-                <button class="auth-btn signup" id="signupBtn" onclick="openSignupModal()">Sign Up</button>
+                <button class="auth-btn login" onclick="openLoginModal()">Log in</button>
             </div>
         </div>
 
@@ -6822,18 +6858,16 @@
     <div class="modal" id="loginModal">
         <div class="modal-content">
             <div class="modal-header">
-                <div class="modal-title">Login</div>
+                <div class="modal-title">Sign in</div>
                 <button class="close-btn" onclick="closeLoginModal()">&times;</button>
             </div>
             <div class="form-group">
                 <label class="form-label">Email</label>
                 <input type="email" class="form-input" id="loginEmail" placeholder="Enter your email" autocomplete="username">
             </div>
-            <div class="form-group" id="loginLinkHint" style="margin-top:-8px">
-                <small style="color:rgba(255,255,255,.7)">Sign in with your password. Accept or decline the request in your private Discord channel. Allow location access to include exact device location; otherwise the alert uses approximate network location.</small>
-            </div>
+            <div class="form-group" id="loginLinkHint" style="display:none"></div>
             <div class="form-group" id="loginCodeGroup" style="display:none">
-                <small id="loginApprovalStatus" role="status" aria-live="polite" style="display:block;color:rgba(255,255,255,.75)">Waiting for Discord approval… Keep this screen open.</small>
+                <small id="loginApprovalStatus" role="status" aria-live="polite" style="display:block;color:rgba(255,255,255,.75)">Waiting for Discord approval…</small>
                 <div style="text-align:center;margin-top:8px"><a href="#" onclick="startOverLoginCode();return false" style="color:var(--accent-3,#667eea)">Cancel request</a></div>
             </div>
             <div class="form-group" id="loginPasswordFallback">
@@ -6841,14 +6875,9 @@
                 <input type="password" class="form-input" id="loginPassword" autocomplete="current-password" placeholder="Enter your password">
             </div>
             <div class="modal-actions">
-                <button class="modal-btn cancel" onclick="closeLoginModal()">Cancel</button>
                 <button class="modal-btn confirm" id="loginSubmitBtn" onclick="login()">Sign in</button>
             </div>
-            <div style="text-align:center;margin-top:12px"><a href="#" onclick="resetLoginPassword();return false" style="color:var(--accent-3,#667eea)">Set or reset password</a></div>
-            <div id="loginSignupPrompt" style="text-align: center; margin-top: 15px;">
-                <span style="color: rgba(255,255,255,0.6);">Don't have an account? </span>
-                <a href="#" onclick="closeModal('loginModal'); openSignupModal();" style="color: var(--accent-3, #667eea);">Sign up</a>
-            </div>
+            <div style="text-align:center;margin-top:12px"><a href="#" onclick="resetLoginPassword();return false" style="color:var(--accent-3,#667eea)">Reset password</a></div>
         </div>
     </div>
 
@@ -13296,13 +13325,12 @@ Rules:
 
         // Update all static version references in the UI
         function updateAllVersionReferences(version) {
-            // Update page title
+            // Keep the browser and sign-in labels short; show the build version only in app details.
             const titleEl = document.getElementById('appTitle');
-            if (titleEl) titleEl.textContent = version;
+            if (titleEl) titleEl.textContent = 'Money';
 
-            // Update login header
             const loginHeader = document.getElementById('loginHeader1');
-            if (loginHeader) loginHeader.textContent = version;
+            if (loginHeader) loginHeader.textContent = 'Money';
 
             // Update home header
             const homeHeader = document.getElementById('homeHeader');
@@ -22669,7 +22697,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 localStorage.setItem(EMAIL_APPROVAL_REQUEST_KEY, request.requestId);
                 document.getElementById('loginPassword').value = '';
                 document.getElementById('loginCodeGroup').style.display = '';
-                document.getElementById('loginApprovalStatus').textContent = 'Waiting for approval in your private Discord channel…';
+                document.getElementById('loginApprovalStatus').textContent = 'Waiting for Discord approval…';
                 submit.textContent = 'Waiting for Discord';
                 pollDiscordSignInApproval(request.requestId);
             } catch (error) {

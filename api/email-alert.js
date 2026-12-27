@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto';
-import { sendDiscordNotice } from './lib/discord.js';
+import { sendDiscordNotice, sendDiscordUserMessage } from './lib/discord.js';
 
 const PROJECT_ID = 'money-e560a';
 const DB_URL = (process.env.FIREBASE_DATABASE_URL || 'https://money-e560a-default-rtdb.firebaseio.com').replace(/\/$/, '');
@@ -158,6 +158,19 @@ export default async function handler(req, res) {
     if (!token) return res.status(401).json({ error: 'Sign in first.' });
     try { user = await verifyIdToken(token); } catch { user = null; }
     if (!user) return res.status(401).json({ error: 'Your sign-in expired. Sign in again.' });
+  }
+
+  if (body.type === 'discordMessage') {
+    const content = typeof body.content === 'string' ? body.content.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 1500) : '';
+    if (!content) return res.status(400).json({ error: 'Message is empty.' });
+    if (!rateLimitPublic(`discordMessage:${user.uid}`)) return res.status(429).json({ error: 'Wait a moment before sending another Discord message.' });
+    try {
+      await sendDiscordUserMessage(user.username, content);
+      return res.status(200).json({ ok: true });
+    } catch (error) {
+      console.error('Discord user message failed:', error?.message || 'unknown');
+      return res.status(503).json({ error: 'Discord notification could not be delivered.' });
+    }
   }
 
   let key;

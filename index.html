@@ -8411,20 +8411,19 @@
         // Use this anywhere in the app to message the user's Discord.
         // Resolves true if sent, false if no webhook is set or sending failed.
         window.sendDiscordMessage = function (content) {
-            const url = getDiscordWebhook();
-            if (!url) return Promise.resolve(false);
-            return postToDiscord(url, content).then(() => true).catch(() => false);
+            return window.sendDiscordMessageToUser(currentUser?.username, content);
         };
-        
-        // Send Discord message to a specific user (fetches their webhook from Firebase)
+        // User webhooks live in server-only Vercel environment variables.
         window.sendDiscordMessageToUser = async function (username, content) {
             try {
-                const snap = await get(ref(database, `users/${username}/discordWebhook`));
-                if (!snap.exists()) return false;
-                const webhook = snap.val();
-                if (!webhook) return false;
-                await postToDiscord(webhook, content);
-                return true;
+                if (!currentUser || currentUser.username !== username || !auth.currentUser) return false;
+                const idToken = await auth.currentUser.getIdToken();
+                const response = await fetch('/api/email-alert', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+                    body: JSON.stringify({ type: 'discordMessage', content: String(content || '').slice(0, 1500) })
+                });
+                return response.ok;
             } catch (e) {
                 return false;
             }
@@ -8781,7 +8780,7 @@
         }
         async function checkDiscordReminders() {
             if (!currentUser || discordReminderRunning) return;
-            if (!getDiscordWebhook()) return;
+            if (!auth.currentUser) return;
             const r = riyadhNow();
             const hour = r.getUTCHours();
             const today = riyadhDayString(r);
@@ -13378,13 +13377,10 @@ Rules:
             setupCommandPopupListener(username);
             if (isZezoUser()) checkPendingCoderCommandForZezo();
 
-            // Record this as activity, and restore the Discord webhook on new devices
+            // Record this as activity. Discord delivery is configured server-side.
             markUserActive(username);
             loadAllowanceDone();
-            syncDiscordWebhookFromServer().then(() => {
-                setTimeout(maybeShowDiscordPrompt, 800);
-                setTimeout(checkDiscordReminders, 5000); // give preferences a moment to load
-            });
+            setTimeout(checkDiscordReminders, 5000); // give preferences a moment to load
 
             // Show/hide the Missions tab and the allowance mode toggle — Zezo only
             applyZezoOnlyUI();
@@ -23091,7 +23087,6 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 console.log('Setup wizard data saved successfully');
                 closeModal('setupModal');
                 showNotification(`All set! Your budget is ${hangoutAmount} ⃁ hangout, ${savingsAmount} ⃁ savings.`);
-                maybeShowDiscordPrompt();
                 updateUIForPreferences();
                 updateUI();
                 updateOverviewTab();
@@ -23120,7 +23115,6 @@ JSON: {"score": 1, "reason": "short reason"}`;
         window.openSettingsModal = function () {
             ensureSettingsDisclosure('apiKeySettingsSection', '🔑 AI Settings');
             ensureSettingsDisclosure('pinSettingsSection', '🔒 App Lock (PIN)');
-            ensureSettingsDisclosure('discordSettingsSection', '💬 Discord Notifications');
             ensureSettingsDisclosure('accountPreferencesSection', '👤 Account Preferences');
             ensureSettingsDisclosure('updatesSettingsSection', '📦 Updates');
             ensureSettingsDisclosure('adminPanelSettingsSection', '🛠️ Admin Panel');
@@ -23129,7 +23123,8 @@ JSON: {"score": 1, "reason": "short reason"}`;
             document.querySelectorAll('#settingsModal .settings-disclosure').forEach(el => { el.open = false; });
             renderUpdatesSettingsUI();
             renderPinSettingsStatus();
-            renderDiscordSettingsStatus();
+            const discordSection = document.getElementById('discordSettingsSection');
+            if (discordSection) discordSection.remove();
             renderApiKeySettingsStatus();
             populateAppearanceInputs();
             renderThemePresets();

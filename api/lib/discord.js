@@ -40,6 +40,40 @@ export async function postDiscordChannel(channelId, payload) {
   return response.json().catch(() => ({}));
 }
 
+const WEBHOOK_ENV = Object.freeze({ Zezo: 'DISCORD_WEBHOOK_ZEZO', Lilly: 'DISCORD_WEBHOOK_LILLY', Asser: 'DISCORD_WEBHOOK_ASSER' });
+
+function userWebhook(username) {
+  const key = WEBHOOK_ENV[username];
+  const url = key ? String(process.env[key] || '').trim() : '';
+  if (!url) return '';
+  if (!/^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(url)) {
+    throw new Error(`The ${username} Discord webhook environment variable is invalid.`);
+  }
+  return url;
+}
+
+async function postUserWebhook(username, content) {
+  const url = userWebhook(username);
+  if (!url) throw new Error(`The ${username} Discord webhook is not configured.`);
+  const response = await fetch(`${url}?wait=true`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'Money', content: String(content || '').slice(0, 1900), allowed_mentions: { parse: [] } }),
+    signal: AbortSignal.timeout(7000)
+  });
+  if (!response.ok) {
+    console.error('Discord webhook delivery failed:', username, response.status);
+    throw new Error(`Discord webhook delivery failed for ${username}.`);
+  }
+  return response.json().catch(() => ({}));
+}
+
+export async function sendDiscordUserMessage(username, content) {
+  if (!USERNAMES.has(username)) throw new Error('Unknown Money user.');
+  if (!String(content || '').trim()) return false;
+  await postUserWebhook(username, content);
+  return true;
+}
+
 export async function sendSignInApprovalCard({ requestId, username, deviceName, location, expiresAt }) {
   const target = discordUserConfig(username);
   if (!target) throw new Error(`Discord channel is not configured for ${username}.`);
@@ -61,15 +95,14 @@ export async function sendSignInApprovalCard({ requestId, username, deviceName, 
 }
 
 export async function sendDiscordNotice(username, subject, lines, adminOnly = false) {
-  const admin = discordUserConfig('Zezo');
-  if (!admin) throw new Error('Zezo Discord alert channel is not configured.');
-  const assigned = !adminOnly && USERNAMES.has(username) ? discordUserConfig(username) : null;
-  const targets = new Map([[admin.channelId, 'Zezo']]);
-  if (assigned && assigned.channelId !== admin.channelId) targets.set(assigned.channelId, username);
   const content = [`**Money security alert**`, String(subject || '').slice(0, 180), `Account: ${username}`, ...lines.map((line) => String(line || '').replace(/[<>]/g, '').slice(0, 240))].join('\n').slice(0, 1900);
-  const results = await Promise.allSettled([...targets.keys()].map((channelId) => postDiscordChannel(channelId, {
-    content, allowed_mentions: { parse: [] }
-  })));
+  const targets = [...new Set(['Zezo', ...(!adminOnly && USERNAMES.has(username) ? [username] : [])])];
+  const results = await Promise.allSettled(targets.map(async (target) => {
+    if (userWebhook(target)) return postUserWebhook(target, content);
+    const fallback = discordUserConfig(target);
+    if (!fallback) throw new Error(`No Discord destination is configured for ${target}.`);
+    return postDiscordChannel(fallback.channelId, { content, allowed_mentions: { parse: [] } });
+  }));
   return results.every((result) => result.status === 'fulfilled');
 }
 

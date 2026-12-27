@@ -22725,20 +22725,30 @@ JSON: {"score": 1, "reason": "short reason"}`;
         };
         // Logout function
         window.logout = async function () {
-            // Detach any active user listeners
-            detachSelectedUserListeners();
+            // Start Firebase sign-out immediately, but switch the visible app
+            // back to login without waiting for listener teardown or network work.
+            const signOutPromise = signOut(auth).catch((error) => {
+                console.warn('Firebase sign-out reported an error:', error);
+                return null;
+            });
+            currentUser = null;
+
+            try { detachSelectedUserListeners(); } catch (error) {
+                console.warn('Could not detach all user listeners during logout:', error);
+            }
             if (commandPopupUnsub) {
-                try { commandPopupUnsub(); } catch (e) { }
+                try { commandPopupUnsub(); } catch (error) { console.warn('Command popup listener cleanup failed:', error); }
                 commandPopupUnsub = null;
             }
             commandPopupData = {};
-            hideCommandPopup();
-            if (redeemUnsub) { redeemUnsub(); redeemUnsub = null; }
-            document.getElementById('redeemModal').classList.remove('active');
+            try { hideCommandPopup(); } catch (_) { }
+            if (redeemUnsub) {
+                try { redeemUnsub(); } catch (error) { console.warn('Redeem listener cleanup failed:', error); }
+                redeemUnsub = null;
+            }
+            document.getElementById('redeemModal')?.classList.remove('active');
 
-            localStorage.removeItem('moneyManagerUsername');
-            await signOut(auth).catch(() => {});
-            currentUser = null;
+            try { localStorage.removeItem('moneyManagerUsername'); } catch (_) { }
             userPreferences = {
                 hangoutLimit: 140,
                 enablePlaystation: false,
@@ -22783,11 +22793,15 @@ JSON: {"score": 1, "reason": "short reason"}`;
             document.getElementById('hangoutBalance').textContent = '0 ⃁';
             document.getElementById('savingsBalance').textContent = '0 ⃁';
 
-            document.getElementById('allowanceCountdown').style.display = 'none';
+            const allowanceCountdown = document.getElementById('allowanceCountdown');
+            if (allowanceCountdown) allowanceCountdown.style.display = 'none';
 
-            document.getElementById('authSection').classList.add('active');
-            document.getElementById('appContent').classList.remove('active');
+            document.getElementById('authSection')?.classList.add('active');
+            document.getElementById('appContent')?.classList.remove('active');
+            document.querySelectorAll('.modal.active').forEach((modal) => modal.classList.remove('active'));
+            resetLoginCodeForm();
             showNotification('Logged out successfully');
+            await signOutPromise;
         };
 
         // ===== Setup wizard =====

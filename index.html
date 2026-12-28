@@ -5883,8 +5883,9 @@
 
                 <!-- Spending Breakdown -->
                 <div class="balance-card">
-                    <div class="card-header">
+                    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
                         <div class="card-title">Spending Breakdown</div>
+                        <button type="button" class="modal-btn cancel" style="padding:8px 12px;" onclick="showMonthlyReport()">Monthly report</button>
                     </div>
                     <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
                         <div style="width: 200px; height: 200px; position: relative;">
@@ -5973,6 +5974,7 @@
                     <input type="search" class="form-input" id="actionsTransactionSearchInput"
                         aria-label="Search transactions" placeholder="Search transactions..." oninput="updateActionsTab()">
                 </div>
+                <div id="actionsResultsSummary" style="font-size:12px;color:var(--text-secondary,#aab4bf);margin:8px 2px 12px;"></div>
                 <div id="actionsTransactionsList">
                     <div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">No transactions yet</div>
                 </div>
@@ -5989,12 +5991,26 @@
                         <select class="form-select" id="actionsFilterMonth"><option value="all">All months</option></select>
                     </div>
                     <div class="form-group">
-                        <label class="form-label" for="actionsFilterCategory">Category</label>
+                        <label class="form-label" for="actionsFilterCategory">Account</label>
                         <select class="form-select" id="actionsFilterCategory">
-                            <option value="all">All categories</option>
+                            <option value="all">All accounts</option>
                             <option value="hangout">Hangout</option>
                             <option value="savings">Savings</option>
                         </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="actionsFilterType">Transaction type</label>
+                        <select class="form-select" id="actionsFilterType"><option value="all">All types</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="actionsFilterTag">Spending category</label>
+                        <select class="form-select" id="actionsFilterTag"><option value="all">All categories</option></select>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
+                        <div class="form-group"><label class="form-label" for="actionsFilterFrom">From</label><input class="form-input" type="date" id="actionsFilterFrom"></div>
+                        <div class="form-group"><label class="form-label" for="actionsFilterTo">To</label><input class="form-input" type="date" id="actionsFilterTo"></div>
+                        <div class="form-group"><label class="form-label" for="actionsFilterMinAmount">Min SAR</label><input class="form-input" type="number" min="0" step="0.01" inputmode="decimal" id="actionsFilterMinAmount" placeholder="Any"></div>
+                        <div class="form-group"><label class="form-label" for="actionsFilterMaxAmount">Max SAR</label><input class="form-input" type="number" min="0" step="0.01" inputmode="decimal" id="actionsFilterMaxAmount" placeholder="Any"></div>
                     </div>
                     <div style="display:flex; gap:10px; margin-top:16px;">
                         <button type="button" class="modal-btn cancel" style="flex:1;" onclick="resetActionsFilters()">Clear</button>
@@ -21273,12 +21289,23 @@ JSON: {"score": 1, "reason": "short reason"}`;
             if (recentEl) recentEl.innerHTML = html;
         };
 
-        window.actionsFilterState = window.actionsFilterState || { month: 'all', category: 'all' };
+        window.actionsFilterState = {
+            month: 'all', category: 'all', type: 'all', tag: 'all', from: '', to: '', minAmount: '', maxAmount: '',
+            ...(window.actionsFilterState || {})
+        };
 
         function getActionsTransactionMonth(transaction) {
             const date = new Date(transaction?.date || transaction?.timestamp || NaN);
             if (Number.isNaN(date.getTime())) return '';
-            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+            const parts = riyadhDateParts(date);
+            return `${parts.year}-${String(parts.month).padStart(2, '0')}`;
+        }
+
+        function getActionsTransactionDate(transaction) {
+            const date = new Date(transaction?.date || transaction?.timestamp || NaN);
+            if (Number.isNaN(date.getTime())) return '';
+            const parts = riyadhDateParts(date);
+            return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
         }
 
         window.openActionsFilterModal = function () {
@@ -21290,27 +21317,53 @@ JSON: {"score": 1, "reason": "short reason"}`;
             const months = [...new Set((history || []).map(getActionsTransactionMonth).filter(Boolean))].sort().reverse();
             monthSelect.innerHTML = '<option value="all">All months</option>' + months.map(month => {
                 const [year, monthNumber] = month.split('-').map(Number);
-                const label = new Date(year, monthNumber - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-                return `<option value="${month}">${label}</option>`;
+                const label = new Date(Date.UTC(year, monthNumber - 1, 15)).toLocaleDateString('en-US', { timeZone: 'Asia/Riyadh', month: 'long', year: 'numeric' });
+                return `<option value="${month}">${escapeHtml(label)}</option>`;
             }).join('');
+            const typeSelect = document.getElementById('actionsFilterType');
+            const tagSelect = document.getElementById('actionsFilterTag');
+            const types = [...new Set((history || []).map(item => String(item?.type || '').trim()).filter(Boolean))].sort();
+            const tags = [...new Set((history || []).map(item => String(item?.tag || item?.tags?.tag || '').trim()).filter(Boolean))].sort();
+            if (typeSelect) typeSelect.innerHTML = '<option value="all">All types</option>' + types.map(type => `<option value="${escapeHtml(type)}">${escapeHtml(type)}</option>`).join('');
+            if (tagSelect) tagSelect.innerHTML = '<option value="all">All categories</option>' + tags.map(tag => `<option value="${escapeHtml(tag)}">${escapeHtml(tag)}</option>`).join('');
             monthSelect.value = months.includes(window.actionsFilterState.month) ? window.actionsFilterState.month : 'all';
             categorySelect.value = ['hangout', 'savings'].includes(window.actionsFilterState.category) ? window.actionsFilterState.category : 'all';
+            if (typeSelect) typeSelect.value = types.includes(window.actionsFilterState.type) ? window.actionsFilterState.type : 'all';
+            if (tagSelect) tagSelect.value = tags.includes(window.actionsFilterState.tag) ? window.actionsFilterState.tag : 'all';
+            document.getElementById('actionsFilterFrom').value = window.actionsFilterState.from || '';
+            document.getElementById('actionsFilterTo').value = window.actionsFilterState.to || '';
+            document.getElementById('actionsFilterMinAmount').value = window.actionsFilterState.minAmount ?? '';
+            document.getElementById('actionsFilterMaxAmount').value = window.actionsFilterState.maxAmount ?? '';
             modal.classList.add('active');
         };
 
         window.applyActionsFilters = function () {
             const monthSelect = document.getElementById('actionsFilterMonth');
             const categorySelect = document.getElementById('actionsFilterCategory');
+            const from = document.getElementById('actionsFilterFrom')?.value || '';
+            const to = document.getElementById('actionsFilterTo')?.value || '';
+            const minInput = document.getElementById('actionsFilterMinAmount')?.value || '';
+            const maxInput = document.getElementById('actionsFilterMaxAmount')?.value || '';
+            const minAmount = minInput === '' ? '' : Number(minInput);
+            const maxAmount = maxInput === '' ? '' : Number(maxInput);
+            if (from && to && from > to) return showNotification('The start date must be before the end date.', true);
+            if ((minInput !== '' && (!Number.isFinite(minAmount) || minAmount < 0)) || (maxInput !== '' && (!Number.isFinite(maxAmount) || maxAmount < 0))) return showNotification('Enter valid non-negative amount limits.', true);
+            if (minInput !== '' && maxInput !== '' && minAmount > maxAmount) return showNotification('Minimum amount cannot be greater than maximum.', true);
             window.actionsFilterState = {
                 month: monthSelect?.value || 'all',
-                category: categorySelect?.value || 'all'
+                category: categorySelect?.value || 'all',
+                type: document.getElementById('actionsFilterType')?.value || 'all',
+                tag: document.getElementById('actionsFilterTag')?.value || 'all',
+                from, to, minAmount: minInput, maxAmount: maxInput
             };
             closeModal('actionsFilterModal');
             window.updateActionsTab();
         };
 
         window.resetActionsFilters = function () {
-            window.actionsFilterState = { month: 'all', category: 'all' };
+            window.actionsFilterState = { month: 'all', category: 'all', type: 'all', tag: 'all', from: '', to: '', minAmount: '', maxAmount: '' };
+            const searchInput = document.getElementById('actionsTransactionSearchInput');
+            if (searchInput) searchInput.value = '';
             closeModal('actionsFilterModal');
             window.updateActionsTab();
         };
@@ -21321,18 +21374,25 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
             if (!history || history.length === 0) {
                 listEl.innerHTML = '<div style="text-align: center; color: rgba(255,255,255,0.5); padding: 20px;">No transactions yet</div>';
+                const summaryEl = document.getElementById('actionsResultsSummary');
+                if (summaryEl) summaryEl.textContent = '0 transactions';
                 return;
             }
 
-            const filters = window.actionsFilterState || { month: 'all', category: 'all' };
+            const filters = window.actionsFilterState || { month: 'all', category: 'all', type: 'all', tag: 'all', from: '', to: '', minAmount: '', maxAmount: '' };
             const searchInput = document.getElementById('actionsTransactionSearchInput');
             const query = (searchInput?.value || '').trim().toLowerCase();
             const filterButton = document.getElementById('actionsFilterButton');
             if (filterButton) {
-                const monthLabel = filters.month === 'all' ? '' : filters.month;
-                const categoryLabel = filters.category === 'all' ? '' : (filters.category === 'hangout' ? 'Hangout' : 'Savings');
-                const activeFilters = [monthLabel, categoryLabel].filter(Boolean);
-                filterButton.textContent = activeFilters.length ? `⚙ ${activeFilters.join(' · ')}` : '⚙ Filter';
+                const activeFilters = [
+                    filters.month !== 'all' ? filters.month : '',
+                    filters.category !== 'all' ? (filters.category === 'hangout' ? 'Hangout' : 'Savings') : '',
+                    filters.type !== 'all' ? filters.type : '',
+                    filters.tag !== 'all' ? filters.tag : '',
+                    filters.from || filters.to ? 'Dates' : '',
+                    filters.minAmount !== '' || filters.maxAmount !== '' ? 'Amount' : ''
+                ].filter(Boolean);
+                filterButton.textContent = activeFilters.length ? `⚙ Filter · ${activeFilters.length}` : '⚙ Filter';
             }
 
             // Group by date
@@ -21341,6 +21401,14 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 .filter(({ transaction }) => {
                     if (filters.month !== 'all' && getActionsTransactionMonth(transaction) !== filters.month) return false;
                     if (filters.category !== 'all' && transaction.category !== filters.category) return false;
+                    if (filters.type && filters.type !== 'all' && transaction.type !== filters.type) return false;
+                    if (filters.tag && filters.tag !== 'all' && String(transaction.tag || transaction.tags?.tag || '') !== filters.tag) return false;
+                    const dateOnly = getActionsTransactionDate(transaction);
+                    if (filters.from && (!dateOnly || dateOnly < filters.from)) return false;
+                    if (filters.to && (!dateOnly || dateOnly > filters.to)) return false;
+                    const amount = Math.abs(Number(transaction.amount) || 0);
+                    if (filters.minAmount !== '' && amount < Number(filters.minAmount)) return false;
+                    if (filters.maxAmount !== '' && amount > Number(filters.maxAmount)) return false;
                     if (query) {
                         const date = new Date(transaction.date || transaction.timestamp || 0);
                         const searchable = [transaction.type, transaction.notes, transaction.title, transaction.category,
@@ -21352,6 +21420,12 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     return true;
                 })
                 .reverse();
+            const summaryEl = document.getElementById('actionsResultsSummary');
+            if (summaryEl) {
+                const spent = sorted.reduce((sum, row) => sum + (row.transaction.type === 'Purchase' ? Math.abs(Number(row.transaction.amount) || 0) : 0), 0);
+                const added = sorted.reduce((sum, row) => sum + (Number(row.transaction.amount) > 0 && row.transaction.type !== 'Transfer' ? Number(row.transaction.amount) : 0), 0);
+                summaryEl.textContent = `${sorted.length} transaction${sorted.length === 1 ? '' : 's'} · ${r2(spent)} SAR spent · ${r2(added)} SAR added`;
+            }
             if (sorted.length === 0) {
                 listEl.innerHTML = `<div style="text-align:center; color:rgba(255,255,255,0.5); padding:20px;">${query ? 'No transactions match your search' : 'No transactions match these filters'}</div>`;
                 return;
@@ -26056,17 +26130,22 @@ JSON: {"score": 1, "reason": "short reason"}`;
             // Calculate this report's month spending
             let currentMonthSpending = 0;
             let currentMonthByCategory = { hangout: 0, savings: 0 };
+            const currentMonthByTag = {};
+            let currentMonthIncome = 0;
             let currentMonthTransactions = [];
 
             history.forEach(item => {
-                if (item.type === 'Purchase') {
-                    const itemDate = new Date(item.date);
-                    if (itemDate >= firstDayOfMonth && (!lastDayOfMonth || itemDate < lastDayOfMonth)) {
+                const itemDate = new Date(item.date || item.timestamp || NaN);
+                if (itemDate >= firstDayOfMonth && (!lastDayOfMonth || itemDate < lastDayOfMonth)) {
+                    if (['Allowance', 'Add Money'].includes(item.type) && Number(item.amount) > 0) currentMonthIncome += Number(item.amount);
+                    if (item.type === 'Purchase') {
                         const amount = Math.abs(item.amount);
                         currentMonthSpending += amount;
                         if (currentMonthByCategory[item.category] !== undefined) {
                             currentMonthByCategory[item.category] += amount;
                         }
+                        const tag = String(item.tag || 'Other').trim() || 'Other';
+                        currentMonthByTag[tag] = (currentMonthByTag[tag] || 0) + amount;
                         currentMonthTransactions.push(item);
                     }
                 }
@@ -26091,8 +26170,21 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 });
             }
 
+            let comparisonSpending = lastMonthSpending;
+            let comparisonLabel = prevCycle?.label || '';
+            if (isCurrentMonth && prevCycle) {
+                const elapsedDays = getCycleDayInfo().daysPassed;
+                const comparisonEnd = new Date(Math.min(lastDayOfLastMonth?.getTime() || Infinity, firstDayOfLastMonth.getTime() + elapsedDays * 86400000));
+                comparisonSpending = history.reduce((sum, item) => {
+                    const itemDate = new Date(item.date || item.timestamp || NaN);
+                    return item.type === 'Purchase' && itemDate >= firstDayOfLastMonth && itemDate < comparisonEnd
+                        ? sum + Math.abs(Number(item.amount) || 0) : sum;
+                }, 0);
+                comparisonLabel = `${prevCycle.label} same days`;
+            }
+
             // Calculate month-over-month change
-            const momChange = lastMonthSpending > 0 ? ((currentMonthSpending - lastMonthSpending) / lastMonthSpending) * 100 : 0;
+            const momChange = comparisonSpending > 0 ? ((currentMonthSpending - comparisonSpending) / comparisonSpending) * 100 : 0;
             const momText = momChange >= 0 ? `+${momChange.toFixed(1)}%` : `${momChange.toFixed(1)}%`;
             const momIcon = momChange >= 0 ? '📈' : '📉';
 
@@ -26113,6 +26205,9 @@ JSON: {"score": 1, "reason": "short reason"}`;
             // Find top spending categories
             const sortedCategories = Object.entries(currentMonthByCategory)
                 .sort((a, b) => b[1] - a[1]);
+            const sortedTags = Object.entries(currentMonthByTag).sort((a, b) => b[1] - a[1]);
+            const reportDays = isCurrentMonth ? getCycleDayInfo().daysPassed : Math.max(1, Math.ceil((lastDayOfMonth - firstDayOfMonth) / 86400000));
+            const averagePerDay = currentMonthSpending / Math.max(1, reportDays);
 
             // Find top purchases
             const sortedPurchases = currentMonthTransactions
@@ -26139,14 +26234,20 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     </div>
                 </div>
 
+                <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:20px;">
+                    <div class="balance-card" style="padding:12px;margin:0;"><div style="font-size:12px;color:rgba(255,255,255,.6);">Income added</div><strong>${r2(currentMonthIncome)} SAR</strong></div>
+                    <div class="balance-card" style="padding:12px;margin:0;"><div style="font-size:12px;color:rgba(255,255,255,.6);">Purchases</div><strong>${currentMonthTransactions.length}</strong></div>
+                    <div class="balance-card" style="padding:12px;margin:0;"><div style="font-size:12px;color:rgba(255,255,255,.6);">Daily average</div><strong>${r2(averagePerDay)} SAR</strong></div>
+                </div>
+
                 <!-- Month-over-Month Comparison -->
                 ${prevCycle ? `
                 <div style="background: rgba(46, 213, 115, 0.1); border: 1px solid rgba(46, 213, 115, 0.3); border-radius: 12px; padding: 16px; margin-bottom: 20px;">
-                    <div style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 8px;">📈 vs ${prevCycle.label}</div>
+                    <div style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 8px;">📈 vs ${escapeHtml(comparisonLabel)}</div>
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <div>
                             <div style="font-size: 24px; font-weight: 700; color: #2ed573;">${momIcon} ${momText}</div>
-                            <div style="font-size: 13px; color: rgba(255,255,255,0.6); margin-top: 4px;">${prevCycle.label}: ${lastMonthSpending} ⃁</div>
+                            <div style="font-size: 13px; color: rgba(255,255,255,0.6); margin-top: 4px;">${escapeHtml(comparisonLabel)}: ${r2(comparisonSpending)} ⃁</div>
                         </div>
                         <div style="text-align: right;">
                             <div style="font-size: 16px; font-weight: 600; color: rgba(255,255,255,0.9);">${currentMonthSpending} ⃁</div>
@@ -26162,7 +26263,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
                 <!-- Spending by Category -->
                 <div style="margin-bottom: 20px;">
-                    <h4 style="font-size: 16px; font-weight: 700; margin-bottom: 12px; color: rgba(255,255,255,0.95);">Spending by Category</h4>
+                    <h4 style="font-size: 16px; font-weight: 700; margin-bottom: 12px; color: rgba(255,255,255,0.95);">Spending by Account</h4>
                     ${sortedCategories.map(([category, amount]) => {
                         const categoryNames = { hangout: 'Hangout', savings: 'Savings' };
                         const categoryColors = { hangout: 'var(--accent-3, #667eea)', savings: '#2ed573' };
@@ -26180,6 +26281,11 @@ JSON: {"score": 1, "reason": "short reason"}`;
                             </div>
                         `;
                     }).join('')}
+                </div>
+
+                <div style="margin-bottom:20px;">
+                    <h4 style="font-size:16px;font-weight:700;margin-bottom:12px;color:rgba(255,255,255,.95);">Where it went</h4>
+                    ${sortedTags.length ? sortedTags.map(([tag, amount]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.1);"><span>${escapeHtml(tag)}</span><strong>${r2(amount)} SAR <small style="opacity:.65;">${currentMonthSpending ? Math.round(amount / currentMonthSpending * 100) : 0}%</small></strong></div>`).join('') : '<div style="color:rgba(255,255,255,.55);">No spending categories yet.</div>'}
                 </div>
 
                 <!-- Top Purchases -->
@@ -26488,7 +26594,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 }
             });
             const top5 = purchases.sort((a, b) => b.amount - a.amount).slice(0, 5);
-            return { income, spent, count, biggest, top5, hasData: any, tags: Object.entries(tagTotals).sort((a, b) => b[1] - a[1]) };
+            return { income, spent, count, biggest, top5, hasData: any, tagTotals, tags: Object.entries(tagTotals).sort((a, b) => b[1] - a[1]) };
         }
 
         let recapTaggingBusy = false;
@@ -26530,6 +26636,18 @@ JSON: {"score": 1, "reason": "short reason"}`;
             }
             const top = st.tags; // every tag, biggest first
             const topMax = top.length ? top[0][1] : 1;
+            const categoryChanges = cmp ? [...new Set([...Object.keys(st.tagTotals || {}), ...Object.keys(cmp.tagTotals || {})])]
+                .map(tag => ({ tag, difference: (st.tagTotals?.[tag] || 0) - (cmp.tagTotals?.[tag] || 0) }))
+                .filter(item => Math.abs(item.difference) >= 0.01)
+                .sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference)).slice(0, 2) : [];
+            const spendChange = cmp ? r2(st.spent - cmp.spent) : 0;
+            const spendChangeText = spendChange === 0 ? `Spending was unchanged from ${admEsc(compareCycle?.label || 'the previous month')}.`
+                : spendChange < 0 ? `You spent ${r2(Math.abs(spendChange))} SAR less than ${admEsc(compareCycle?.label || 'the previous month')}.`
+                    : `You spent ${r2(spendChange)} SAR more than ${admEsc(compareCycle?.label || 'the previous month')}.`;
+            const changesHtml = cmp ? `<div class="recap-block"><h4>What changed</h4>
+                <div>${spendChangeText}</div>
+                ${categoryChanges.map(item => `<div style="margin-top:7px;opacity:.82;">${admEsc(item.tag)} spending ${item.difference <= 0 ? 'fell' : 'rose'} by ${r2(Math.abs(item.difference))} SAR.</div>`).join('')}
+                </div>` : '<div class="recap-block"><h4>What changed</h4>This is the first month available to compare.</div>';
             const tagsHtml = top.length ? `<div class="recap-block"><h4>Where it went</h4>${top.map(([t, v]) => `
                 <div class="recap-bar-row"><div class="top"><span>${PURCHASE_TAGS[t] || '🏷️'} ${admEsc(t)}</span><b>${v} ⃁ <span style="opacity:.6;font-weight:400">${st.spent ? Math.round(v / st.spent * 100) : 0}%</span></b></div>
                 <div class="recap-bar"><i style="width:${Math.max(4, Math.round(v / topMax * 100))}%"></i></div></div>`).join('')}</div>` : '';
@@ -26550,7 +26668,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     <div class="recap-stat"><b style="color:${net >= 0 ? '#4ade80' : '#ff6b6b'}">${net >= 0 ? '+' : ''}${net} ⃁</b><span>Net</span></div>
                     <div class="recap-stat"><b>${st.count}</b><span>Purchases</span></div>
                 </div>
-                ${tagsHtml}${bigHtml}${goalHtml}
+                ${changesHtml}${tagsHtml}${bigHtml}${goalHtml}
                 <div class="recap-note">${note}</div>
                 <button class="modal-btn confirm" style="width:100%" onclick="closeMonthlyRecap()">Nice! 🎉</button>`;
             document.getElementById('recapOverlay').classList.add('active');

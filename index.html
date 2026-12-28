@@ -8675,18 +8675,14 @@
             return { today, week, manual: !!manual, allowancePeriod: period, allowanceFriday: period };
         }
 
-        // When the current week started (ms). Manual: the moment Zezo picked it. Auto: Riyadh midnight of day 1/8/15/22.
-        // Never earlier than the start of the current financial month.
-        function getWeekStartMs() {
-            const cycleStart = getCurrentCycle().startDate.getTime();
-            if (false) {
-                const t = Date.parse(weekState.startedAt);
-                if (Number.isFinite(t)) return Math.max(t, cycleStart);
-            }
-            const today = riyadhDayString(riyadhNow());
-            const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), dom = Number(today.slice(8, 10));
-            const startDay = dom <= 7 ? 1 : dom <= 14 ? 8 : dom <= 21 ? 15 : 22;
-            return Math.max(Date.UTC(y, m - 1, startDay) - RIYADH_OFFSET_MS, cycleStart);
+        // The spending week matches the Friday review: Friday 00:00 Riyadh
+        // through the next Friday 00:00 Riyadh.
+        function getWeekStartMs(dateLike = Date.now()) {
+            const shifted = new Date(new Date(dateLike).getTime() + RIYADH_OFFSET_MS);
+            const y = shifted.getUTCFullYear(), m = shifted.getUTCMonth() + 1, dom = shifted.getUTCDate();
+            const weekday = new Date(Date.UTC(y, m - 1, dom)).getUTCDay();
+            const daysSinceFriday = (weekday - 5 + 7) % 7;
+            return Date.UTC(y, m - 1, dom - daysSinceFriday) - RIYADH_OFFSET_MS;
         }
 
         // ===== Weekly budget =====
@@ -8694,22 +8690,19 @@
         // of the month. Spend less and tomorrow's share grows; money from parents raises it straight away.
         function getWeekEndInfo() {
             const w = getWeekInfo();
-            const y = Number(w.today.slice(0, 4)), m = Number(w.today.slice(5, 7)), dom = Number(w.today.slice(8, 10));
+            const y = Number(w.today.slice(0, 4)), m = Number(w.today.slice(5, 7));
             const dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
-            let endDom = [7, 14, 21, dim][dateWeekOf(dom) - 1];
-            if (false) {
-                if (w.week === 4) endDom = dim;
-                else {
-                    const st = new Date(getWeekStartMs() + RIYADH_OFFSET_MS);
-                    const sameMonth = st.getUTCFullYear() === y && st.getUTCMonth() === m - 1;
-                    const e = Math.min(dim, (sameMonth ? st.getUTCDate() : 1) + 6);
-                    if (e >= dom) endDom = e; // a pinned week that already ran out falls back to the calendar week
-                }
-            }
-            const fmt = (d) => new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+            const weekStart = getWeekStartMs();
+            const weekEnd = weekStart + 7 * 86400000;
+            const shiftedEnd = new Date(weekEnd + RIYADH_OFFSET_MS);
+            const endLabel = new Date(Date.UTC(shiftedEnd.getUTCFullYear(), shiftedEnd.getUTCMonth(), shiftedEnd.getUTCDate()))
+                .toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+            const followingMonthStart = new Date(Date.UTC(y, m, 1) - RIYADH_OFFSET_MS);
+            const daysLeftWeek = Math.max(0, Math.ceil((weekEnd - Date.now()) / 86400000));
             return {
-                week: w.week, endDom, endLabel: fmt(endDom), monthEndLabel: fmt(dim),
-                daysLeftWeek: Math.max(1, endDom - dom + 1), daysLeftMonth: Math.max(1, dim - dom + 1)
+                week: w.week, endLabel, monthEndLabel: new Date(Date.UTC(y, m - 1, dim)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }),
+                daysLeftWeek, daysLeftMonth: Math.max(1, Math.ceil((followingMonthStart.getTime() - Date.now()) / 86400000)),
+                weekStart, weekEnd
             };
         }
 
@@ -21493,7 +21486,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             }
 
             // Calculate weekly remaining for hangout
-            const weekStart = getWeekStart(new Date);
+            const weekStart = getWeekStart(new Date());
             let weekHangoutSpent = 0;
             if (history && history.length > 0) {
                 history.forEach(t => {
@@ -21508,7 +21501,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             const weekHangoutRemaining = Math.max(0, weeklyHangoutBudget - weekHangoutSpent);
 
             // Calculate days until week ends
-            const daysUntilWeekEnd = 7 - Math.ceil((new Date() - weekStart) / (1000 * 60 * 60 * 24));
+            const daysUntilWeekEnd = getWeekEndInfo().daysLeftWeek;
 
             // Project planned savings from the allowance setup, even before
             // this month's allowance transaction has been recorded.
@@ -21599,12 +21592,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
         };
 
         function getWeekStart(date) {
-            const d = new Date(date);
-            const day = d.getDay();
-            const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-            const weekStart = new Date(d.setDate(diff));
-            weekStart.setHours(0, 0, 0, 0);
-            return weekStart;
+            return new Date(getWeekStartMs(date));
         }
 
         function getWeeksRemainingInMonth() {

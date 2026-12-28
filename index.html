@@ -10601,15 +10601,21 @@
         };
 
         function setupConnectivityMonitor() {
-            // Start assuming we don't yet know we're connected, so the very
-            // first genuine ".info/connected" ping — even if it's the first
-            // thing that happens after opening the app — is treated as "just
-            // came back online" and triggers a flush of anything left over
-            // from a previous offline session.
             let wasOnline = null;
+            let hasEstablishedFirebaseConnection = false;
             let offlineNoticeTimer = null;
 
             function handleChange(nowOnline, source) {
+                // Ignore browser startup events until Firebase has established
+                // the initial connection. They can fire while the page is
+                // opening and aren't proof that this session went offline.
+                if (source === 'browser' && !hasEstablishedFirebaseConnection) {
+                    if (!nowOnline) {
+                        connectionStatusText = 'Trying again';
+                        updateConnectivityUI();
+                    }
+                    return;
+                }
                 // Browser "online" only means the device has network access;
                 // wait for Firebase before showing Connected.
                 if (source === 'browser' && nowOnline) {
@@ -10618,7 +10624,9 @@
                     updateConnectivityUI();
                     return;
                 }
-                const cameBackOnline = nowOnline && wasOnline === false;
+                const initialFirebaseConnection = source === 'firebase' && nowOnline && !hasEstablishedFirebaseConnection;
+                if (source === 'firebase' && nowOnline) hasEstablishedFirebaseConnection = true;
+                const cameBackOnline = !initialFirebaseConnection && nowOnline && wasOnline === false;
                 isOnline = nowOnline;
                 wasOnline = nowOnline;
                 connectionStatusText = nowOnline ? 'Connected' : (navigator.onLine ? 'Trying again' : 'Offline');

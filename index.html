@@ -5581,10 +5581,8 @@
         .auth-brand-mark { display:block; width:96px; height:78px; object-fit:contain; margin:0 auto 14px; }
         .money-logo { width:52px !important; height:38px !important; border-radius:0 !important; object-fit:contain !important; background:transparent !important; box-shadow:none !important; }
         .auth-brand-name { color:#F7F9FB; font-size:36px; font-weight:720; letter-spacing:-.055em; line-height:1.05; }
-        .auth-brand-kicker { margin-top:9px; color:#8B96A3; font-size:11px; font-weight:650; letter-spacing:.18em; }
         .auth-form { width:100%; margin:auto 0; }
         .auth-welcome { margin:0 0 29px; text-align:center; }
-        .auth-welcome-kicker { margin-bottom:7px; color:#94A0AC; font-size:15px; }
         .auth-welcome-title { color:#F4F7FA; font-size:27px; font-weight:680; letter-spacing:-.04em; line-height:1.2; }
         .auth-field { margin:0 0 19px; }
         .auth-field-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px; }
@@ -5622,6 +5620,80 @@
             .auth-form { margin:auto 0; }
         }
         @media (prefers-reduced-motion: reduce) { .auth-input, .auth-submit { transition:none; } }
+
+        /* Quiet, solid visual system across all app screens. */
+        :root {
+            --bg-color:#0B0F14 !important;
+            --bg-color-2:#111720 !important;
+            --accent-1:#43B9A8 !important;
+            --accent-2:#58C9B8 !important;
+            --accent-3:#438F85 !important;
+            --accent-4:#34756E !important;
+            --surface-shadow:none !important;
+        }
+        *, *::before, *::after {
+            backdrop-filter:none !important;
+            -webkit-backdrop-filter:none !important;
+            box-shadow:none !important;
+            text-shadow:none !important;
+            background-image:none !important;
+        }
+        body, body::before, body::after { background-color:#0B0F14 !important; }
+        body::before, body::after { display:none !important; }
+        .rank-up-icon, .card-container, #settingsCardContainer, .update-slide-icon,
+        .update-slide-title, .update-welcome-title { filter:none !important; }
+        .header h1, .pin-prompt-title, .rank-up-title, .points-card .points-value,
+        .score-value, .update-slide-title, .welcome-version-line, .weekly-score-large, .daily-score-large {
+            -webkit-text-fill-color:#F4F7FA !important;
+            color:#F4F7FA !important;
+            background:none !important;
+        }
+        [style*="gradient"] { background-color:#17212A !important; }
+        .header, .balance-card, .modal-content, .bottom-nav, .section, .card,
+        .settings-disclosure, .transaction-feedback, .ai-weekly-card, .rw-card,
+        .rw-item, .rw-balance, .sw-choice, .notification, .user-info, [class*="liquid-glass"] {
+            background-color:#111720 !important;
+            border-color:#26313C !important;
+        }
+        .new-header { background-color:#0F151C !important; border-color:#26313C !important; }
+        .transaction-card { background-color:#18212A !important; border-color:#34414C !important; }
+        .modal-btn.confirm, .auth-btn.login, .rw-btn, .auth-submit {
+            background-color:#2F998B !important;
+            border-color:#43B9A8 !important;
+            color:#F5FAF9 !important;
+        }
+        .auth-submit { background-color:#35B9A8 !important; color:#071310 !important; }
+        button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+            outline:2px solid #53B9AA !important;
+            outline-offset:2px;
+        }
+        .balance-card, .card, .settings-disclosure { margin-bottom:24px !important; }
+        .balance-card { padding:22px; }
+        .card-header { gap:14px; margin-bottom:16px; }
+        .modal-content { padding:24px; }
+        .form-group { margin-bottom:20px; }
+        .modal-actions, .auth-buttons { gap:12px; }
+        .section-title { margin-bottom:20px; }
+        .card-title, .modal-title, .section-title, .form-label,
+        .balance-card p, .modal-content p, .history-item, .settings-disclosure,
+        .welcome-text, .user-info, .notification, .auth-signup-line {
+            min-width:0;
+            overflow-wrap:anywhere;
+            word-break:normal;
+            line-height:1.45;
+        }
+        .header-left, .header-right, .card-header, .modal-header,
+        .history-item, .user-info, .settings-disclosure > summary { min-width:0; }
+        .header-left, .card-header, .modal-header { flex-wrap:wrap; }
+        .modal-btn, .auth-btn, .rw-btn { min-height:44px; white-space:normal; }
+        .form-input, .modal-btn, .card-title, .modal-title, .section-title, .history-item,
+        .settings-disclosure, .welcome-text, .user-info, .notification {
+            overflow-wrap:anywhere;
+            word-break:normal;
+        }
+        .recap-eyebrow, .rank-up-eyebrow, .update-slide-eyebrow, .update-welcome-kicker { display:none !important; }
+        .auth-brand { margin-bottom:clamp(42px, 9vh, 76px); }
+        .auth-welcome { margin-bottom:34px; }
     </style>
 </head>
 
@@ -5633,10 +5705,8 @@
                 <header class="auth-brand">
                     <img class="auth-brand-mark" src="./money-mark.png" width="96" height="78" alt="Money mark">
                     <div class="auth-brand-name">Money</div>
-                    <div class="auth-brand-kicker">PERSONAL FINANCE TRACKER</div>
                 </header>
                 <div class="auth-welcome">
-                    <div class="auth-welcome-kicker">Welcome back to Money</div>
                     <h1 class="auth-welcome-title">Sign in to your account</h1>
                 </div>
                 <form onsubmit="event.preventDefault();login();" autocomplete="on">

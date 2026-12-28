@@ -5566,7 +5566,9 @@
         body.auth-restoring #authSection { display:none !important; }
         .auth-restore-loader { display:none; }
         body.auth-restoring .auth-restore-loader {
-            position:fixed; inset:0; z-index:10000; display:flex; min-height:100svh; min-height:100dvh;
+            /* Keep startup covered until the first account balance snapshot is painted.
+               The PIN overlay sits above this layer while the account is locked. */
+            position:fixed; inset:0; z-index:2500; display:flex; min-height:100svh; min-height:100dvh;
             flex-direction:column; align-items:center; justify-content:center; gap:18px;
             padding:calc(var(--sat) + 24px) max(24px,var(--sar)) calc(var(--sab) + 24px) max(24px,var(--sal));
             background:#0B0F14; color:#F4F7FA; text-align:center;
@@ -13696,6 +13698,10 @@ Rules:
                     // Initialize with default values
                     set(balancesRef, balances);
                 }
+                // Don't reveal the app's default zero values before Firebase has
+                // delivered this account's first balance snapshot. The PIN overlay
+                // remains above the loader and can still be used normally.
+                document.body.classList.remove('auth-restoring');
             });
 
             // Initialize points system
@@ -26299,7 +26305,6 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 if (!username) { await signOut(auth); resetEmailLinkForm(); document.body.classList.remove('auth-restoring'); return; }
                 currentUser = { username, uid: firebaseUser.uid, email: firebaseUser.email };
                 document.body.classList.remove('auth-visible');
-                document.body.classList.remove('auth-restoring');
                 const welcomeEl = document.getElementById('welcomeUsername');
                 if (welcomeEl) welcomeEl.textContent = username;
                 document.getElementById('authSection').classList.remove('active');

@@ -5896,6 +5896,19 @@
                     </div>
                 </div>
 
+                <div class="balance-card" id="spendingInsightsCard" aria-live="polite">
+                    <div class="card-header"><div class="card-title">Spending insights</div></div>
+                    <div id="spendingInsightsContent" style="display:grid;gap:10px;color:var(--text-secondary,#aab4bf);line-height:1.5;">Loading your spending insights…</div>
+                </div>
+
+                <div class="balance-card" id="weeklySpendingCard">
+                    <div class="card-header" style="display:flex;justify-content:space-between;gap:12px;align-items:center;">
+                        <div class="card-title">Weekly spending review</div>
+                        <button type="button" class="modal-btn cancel" style="padding:8px 12px;" onclick="openWeeklySpendingReport()">View report</button>
+                    </div>
+                    <div id="weeklySpendingSummary" style="color:var(--text-secondary,#aab4bf);line-height:1.5;">Loading this week’s summary…</div>
+                </div>
+
                 <!-- Budgets Overview -->
                 <div class="balance-card">
                     <div class="card-header">
@@ -7327,6 +7340,12 @@
                 </div>
                 <small style="color: rgba(255,255,255,0.5); display:block; margin-top:8px;">Require a 4-digit PIN every
                     time you open the app.</small>
+                <div style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);">
+                    <div class="form-label" style="font-size:14px;">Face ID / Touch ID</div>
+                    <div id="biometricStatus" style="font-size:13px;color:var(--text-secondary,#aab4bf);margin:0 0 10px;">Biometric unlock is off on this device.</div>
+                    <button type="button" class="modal-btn cancel" id="biometricToggleBtn" style="width:100%;padding:12px;" onclick="toggleBiometricUnlock()">Set up biometric unlock</button>
+                    <small style="color:rgba(255,255,255,.5);display:block;margin-top:8px;">Uses your device’s verified passkey prompt. Your PIN remains available as a fallback.</small>
+                </div>
                 
                 <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);">
                     <label class="form-label" style="font-size: 14px;">📱 Shake Gestures</label>
@@ -7716,6 +7735,8 @@
                 <div class="pin-dot"></div>
             </div>
             <div class="pin-error" id="pinError" role="alert" aria-live="polite"></div>
+            <button type="button" class="pin-lock-forgot" id="pinBiometricButton" onclick="unlockWithBiometrics()" style="display:none;margin:8px 0 12px;">Use Face ID / Touch ID</button>
+            <button type="button" class="pin-lock-forgot" id="pinCreateFallbackButton" onclick="setPinFromBiometric()" style="display:none;margin:0 0 12px;">Set a PIN on this device</button>
             <div class="pin-keypad">
                 <button type="button" class="pin-key" onclick="pinKeyPress('1')">1</button>
                 <button type="button" class="pin-key" onclick="pinKeyPress('2')">2</button>
@@ -7735,6 +7756,17 @@
             </div>
             <button type="button" class="pin-lock-forgot" id="pinLockForgot" onclick="forgotPin()"
                 style="display:none;">Forgot PIN?</button>
+        </div>
+    </div>
+
+    <div class="modal" id="weeklySpendingModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Weekly spending review</div>
+                <button class="close-btn" onclick="closeModal('weeklySpendingModal')" aria-label="Close">&times;</button>
+            </div>
+            <div id="weeklySpendingModalContent"></div>
+            <button type="button" class="modal-btn confirm" style="width:100%;margin-top:16px;" onclick="closeModal('weeklySpendingModal')">Done</button>
         </div>
     </div>
 
@@ -13138,6 +13170,12 @@ Rules:
         let pinEntryMode = 'unlock'; // 'unlock' | 'create' | 'confirm' | 'change-verify'
         let pinFirstEntry = '';
 
+        let initialBalanceSnapshotReady = false;
+        let initialLockDecisionReady = false;
+        function maybeFinishInitialAccountRestore() {
+            if (initialBalanceSnapshotReady && initialLockDecisionReady) document.body.classList.remove('auth-restoring');
+        }
+
         function pinStorageKey(username) {
             return `mm_pin_${username}`;
         }
@@ -13158,15 +13196,25 @@ Rules:
             localStorage.setItem(pinPromptStorageKey(username), '1');
         }
 
+        function biometricStorageKey(username) {
+            return `mm_biometric_${String(username || '').toLowerCase()}`;
+        }
+
+        function biometricCredentialStorageKey(username) {
+            return `mm_biometric_credential_${String(username || '').toLowerCase()}`;
+        }
+
         // Call this right after a user is logged in / restored from a saved session
-        function checkPinAfterLogin() {
-            if (!currentUser) return;
+        async function checkPinAfterLogin() {
+            if (!currentUser) { initialLockDecisionReady = true; maybeFinishInitialAccountRestore(); return; }
             const username = currentUser.username;
-            if (hasPinSet(username)) {
-                openPinOverlay('unlock');
-            } else if (!isPinPromptShown(username)) {
-                document.getElementById('pinPromptModal').classList.add('active');
-            }
+            const biometricOnThisDevice = localStorage.getItem(biometricStorageKey(username)) === 'true'
+                && !!localStorage.getItem(biometricCredentialStorageKey(username));
+            if (hasPinSet(username) || biometricOnThisDevice) openPinOverlay('unlock');
+            else if (!isPinPromptShown(username)) document.getElementById('pinPromptModal').classList.add('active');
+            initialLockDecisionReady = true;
+            maybeFinishInitialAccountRestore();
+            renderBiometricSettings();
         }
 
         window.skipPinPrompt = function () {
@@ -13206,7 +13254,160 @@ Rules:
             if (statusEl) statusEl.innerHTML = enabled ? '<span class="pin-status-pill on">● PIN lock is on</span>' : '<span class="pin-status-pill">○ PIN lock is off</span>';
             if (changeBtn) changeBtn.textContent = enabled ? 'Change PIN' : 'Set PIN';
             if (removeBtn) removeBtn.style.display = enabled ? 'inline-block' : 'none';
+            renderBiometricSettings();
         }
+
+        function renderBiometricSettings() {
+            if (!currentUser) return;
+            const enabled = localStorage.getItem(biometricStorageKey(currentUser.username)) === 'true';
+            const status = document.getElementById('biometricStatus');
+            const button = document.getElementById('biometricToggleBtn');
+            const apiSupported = !!window.PublicKeyCredential && !!navigator.credentials;
+            if (status) status.textContent = enabled
+                ? 'Biometric unlock is on for this device.'
+                : (apiSupported ? 'Biometric unlock is off on this device.' : 'This browser does not support device passkeys.');
+            if (button) {
+                button.textContent = enabled ? 'Turn off biometric unlock' : 'Set up biometric unlock';
+                button.disabled = !enabled && !apiSupported;
+            }
+            const biometricButton = pinEl('pinBiometricButton');
+            const keypad = document.querySelector('#pinLockOverlay .pin-keypad');
+            const fallbackButton = pinEl('pinCreateFallbackButton');
+            const pinAvailable = hasPinSet(currentUser.username);
+            if (biometricButton) biometricButton.style.display = enabled ? 'inline-flex' : 'none';
+            if (keypad && pinEntryMode === 'unlock' && enabled && !pinAvailable) keypad.style.display = 'none';
+            else if (keypad) keypad.style.display = '';
+            if (fallbackButton) fallbackButton.style.display = enabled && !pinAvailable && pinEntryMode === 'unlock' ? 'inline-flex' : 'none';
+        }
+
+        function bytesFromBase64Url(value) {
+            const base64 = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
+            const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);
+            const binary = atob(padded);
+            return Uint8Array.from(binary, char => char.charCodeAt(0));
+        }
+
+        function bytesToBase64Url(value) {
+            const bytes = new Uint8Array(value);
+            let binary = '';
+            for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        }
+
+        function toPublicKeyOptions(options, isRegistration = false) {
+            const publicKey = { ...options, challenge: bytesFromBase64Url(options.challenge) };
+            if (isRegistration && publicKey.user?.id) publicKey.user = { ...publicKey.user, id: bytesFromBase64Url(publicKey.user.id) };
+            for (const field of ['allowCredentials', 'excludeCredentials']) {
+                if (Array.isArray(publicKey[field])) publicKey[field] = publicKey[field].map(item => ({ ...item, id: bytesFromBase64Url(item.id) }));
+            }
+            return publicKey;
+        }
+
+        function credentialResponseJson(credential) {
+            if (!credential) throw new Error('Your device did not return a passkey response.');
+            const response = credential.response;
+            const serialized = { id: credential.id, rawId: bytesToBase64Url(credential.rawId), type: credential.type, response: {} };
+            if (response.attestationObject) {
+                serialized.response.attestationObject = bytesToBase64Url(response.attestationObject);
+                serialized.response.clientDataJSON = bytesToBase64Url(response.clientDataJSON);
+                serialized.response.transports = response.getTransports?.() || [];
+            } else {
+                serialized.response.authenticatorData = bytesToBase64Url(response.authenticatorData);
+                serialized.response.clientDataJSON = bytesToBase64Url(response.clientDataJSON);
+                serialized.response.signature = bytesToBase64Url(response.signature);
+                serialized.response.userHandle = response.userHandle ? bytesToBase64Url(response.userHandle) : null;
+            }
+            return serialized;
+        }
+
+        async function biometricApi(action, details = {}) {
+            if (!auth.currentUser) throw new Error('Sign in first to use biometric unlock.');
+            const idToken = await auth.currentUser.getIdToken();
+            const response = await fetch('/api/biometric', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+                body: JSON.stringify({ action, ...details })
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.error || 'Biometric unlock is unavailable.');
+            return result;
+        }
+
+        let biometricRegistrationOptions = null;
+        let biometricRegistrationOptionsAt = 0;
+        let biometricRegistrationOptionsPromise = null;
+        function primeBiometricRegistrationOptions() {
+            if (!currentUser || localStorage.getItem(biometricStorageKey(currentUser.username)) === 'true') return;
+            if (biometricRegistrationOptions && Date.now() - biometricRegistrationOptionsAt < 4 * 60 * 1000) return;
+            if (biometricRegistrationOptionsPromise) return biometricRegistrationOptionsPromise;
+            biometricRegistrationOptionsPromise = biometricApi('register-options').then(options => {
+                biometricRegistrationOptions = options;
+                biometricRegistrationOptionsAt = Date.now();
+            }).catch(() => { }).finally(() => { biometricRegistrationOptionsPromise = null; });
+            return biometricRegistrationOptionsPromise;
+        }
+
+        window.toggleBiometricUnlock = async function () {
+            if (!currentUser) return showNotification('Sign in first to manage biometric unlock.', true);
+            const key = biometricStorageKey(currentUser.username);
+            const credentialKey = biometricCredentialStorageKey(currentUser.username);
+            if (localStorage.getItem(key) === 'true') {
+                const credentialId = localStorage.getItem(credentialKey);
+                try {
+                    if (credentialId) await biometricApi('disable', { credentialId });
+                    localStorage.removeItem(key);
+                    localStorage.removeItem(credentialKey);
+                    renderBiometricSettings();
+                    showNotification('Biometric unlock turned off on this device.');
+                } catch (error) { showNotification(error.message, true); }
+                return;
+            }
+            try {
+                if (!window.PublicKeyCredential || !navigator.credentials?.create) throw new Error('This browser does not support device passkeys.');
+                const platformAvailable = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+                if (!platformAvailable) throw new Error('No Face ID, Touch ID, or platform passkey is available on this device.');
+                let options = biometricRegistrationOptions;
+                if (!options && biometricRegistrationOptionsPromise) await biometricRegistrationOptionsPromise;
+                options = biometricRegistrationOptions;
+                if (!options || Date.now() - biometricRegistrationOptionsAt >= 4 * 60 * 1000) {
+                    options = await biometricApi('register-options');
+                }
+                biometricRegistrationOptions = null;
+                biometricRegistrationOptionsAt = 0;
+                const credential = await navigator.credentials.create({ publicKey: toPublicKeyOptions(options, true) });
+                const result = await biometricApi('register-verify', { credential: credentialResponseJson(credential) });
+                if (!result.ok) throw new Error('Device verification did not complete.');
+                localStorage.setItem(key, 'true');
+                localStorage.setItem(credentialKey, credential.id);
+                renderBiometricSettings();
+                showNotification('Biometric unlock enabled on this device.');
+            } catch (error) {
+                if (error?.name !== 'NotAllowedError') showNotification(error.message || 'Could not set up biometric unlock.', true);
+            }
+        };
+
+        window.unlockWithBiometrics = async function () {
+            if (!currentUser) return;
+            const credentialId = localStorage.getItem(biometricCredentialStorageKey(currentUser.username));
+            if (!credentialId) return showNotification('Set up biometric unlock again in Settings.', true);
+            const button = pinEl('pinBiometricButton');
+            if (button) { button.disabled = true; button.textContent = 'Waiting for device…'; }
+            try {
+                const options = await biometricApi('authentication-options', { credentialId });
+                const credential = await navigator.credentials.get({ publicKey: toPublicKeyOptions(options) });
+                const result = await biometricApi('authentication-verify', { credential: credentialResponseJson(credential) });
+                if (!result.ok) throw new Error('Biometric verification failed.');
+                closePinOverlay(true);
+            } catch (error) {
+                if (error?.name !== 'NotAllowedError') setPinMessage(error.message || 'Biometric unlock failed. Use your PIN.');
+            } finally {
+                if (button) { button.disabled = false; button.textContent = 'Use Face ID / Touch ID'; }
+            }
+        };
+
+        window.setPinFromBiometric = function () {
+            markPinPromptShown(currentUser?.username);
+            openPinOverlay('create', 'Create a PIN', 'Add a PIN fallback for this device');
+        };
 
         let pinBusy = false;
 
@@ -13251,6 +13452,7 @@ Rules:
             const overlay = pinEl('pinLockOverlay');
             overlay.classList.remove('closing');
             overlay.classList.add('active');
+            renderBiometricSettings();
             renderPinDots();
         }
 
@@ -13299,6 +13501,7 @@ Rules:
                     pinEntryBuffer = '';
                     pinFirstEntry = '';
                     if (after) after();
+                    if (success && currentUser) updateWeeklySpendingSummary();
                 }, 230);
             }, success ? 420 : 0);
         }
@@ -13491,12 +13694,16 @@ Rules:
                     markUserActive(currentUser.username);
                     checkDiscordReminders();
                     ensureShakeListener();
+                    updateWeeklySpendingSummary();
                 }
             });
             window.addEventListener('pageshow', () => {
                 if (currentUser) ensureShakeListener();
             });
             setInterval(checkDiscordReminders, 30 * 60 * 1000); // while the app stays open
+            setInterval(() => {
+                if (currentUser && !document.hidden) updateWeeklySpendingSummary();
+            }, 30 * 60 * 1000);
 
             // Listen for the shared monthly cycle boundary (applies to everyone,
             // controlled by Zezo) — attach regardless of login so it's ready
@@ -13701,7 +13908,8 @@ Rules:
                 // Don't reveal the app's default zero values before Firebase has
                 // delivered this account's first balance snapshot. The PIN overlay
                 // remains above the loader and can still be used normally.
-                document.body.classList.remove('auth-restoring');
+                initialBalanceSnapshotReady = true;
+                maybeFinishInitialAccountRestore();
             });
 
             // Initialize points system
@@ -20695,10 +20903,150 @@ JSON: {"score": 1, "reason": "short reason"}`;
             // Update budget cards
             updateBudgetCards('overview');
             updateRecentTransactions();
+            updateSpendingInsights();
+            updateWeeklySpendingSummary();
 
             // Keep the overview in sync with any transaction or balance changes.
             autoGenerateOverviewAI();
         };
+
+        function riyadhDateParts(date = new Date()) {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit'
+            }).formatToParts(date);
+            const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+            return { year: Number(values.year), month: Number(values.month), day: Number(values.day) };
+        }
+
+        function riyadhDayStartUtc(date = new Date()) {
+            const parts = riyadhDateParts(date);
+            return Date.UTC(parts.year, parts.month - 1, parts.day) - 3 * 60 * 60 * 1000;
+        }
+
+        function weeklySpendingData(now = new Date()) {
+            const todayStart = riyadhDayStartUtc(now);
+            const weekday = new Date(todayStart + 3 * 60 * 60 * 1000).getUTCDay();
+            const daysSinceFriday = (weekday - 5 + 7) % 7;
+            const latestFridayStart = todayStart - daysSinceFriday * 86400000;
+            const start = latestFridayStart - 7 * 86400000;
+            const end = daysSinceFriday === 0 ? now.getTime() : latestFridayStart + 86400000;
+            const purchases = (history || []).filter(item => {
+                const time = new Date(item.date || item.timestamp || 0).getTime();
+                return item?.type === 'Purchase' && Number.isFinite(time) && time >= start && time < end;
+            });
+            const categories = {};
+            let total = 0;
+            for (const item of purchases) {
+                const amount = Math.abs(Number(item.amount) || 0);
+                const category = String(item.tag || item.category || 'Other').trim() || 'Other';
+                total += amount;
+                categories[category] = (categories[category] || 0) + amount;
+            }
+            const sortedCategories = Object.entries(categories).sort((a, b) => b[1] - a[1]);
+            const baselineStart = start - 28 * 86400000;
+            const baselineTotal = (history || []).reduce((sum, item) => {
+                const time = new Date(item.date || item.timestamp || 0).getTime();
+                if (item?.type !== 'Purchase' || !Number.isFinite(time) || time < baselineStart || time >= start) return sum;
+                return sum + Math.abs(Number(item.amount) || 0);
+            }, 0);
+            const baselineWeeklyAverage = baselineTotal / 4;
+            const dateLabel = timestamp => new Intl.DateTimeFormat('en', {
+                timeZone: 'Asia/Riyadh', weekday: 'short', day: 'numeric', month: 'short'
+            }).format(new Date(timestamp));
+            return {
+                start, end, total: r2(total), count: purchases.length,
+                categories: sortedCategories.map(([name, amount]) => [name, r2(amount)]),
+                baselineWeeklyAverage: r2(baselineWeeklyAverage),
+                dateRange: `${dateLabel(start)} – ${dateLabel(daysSinceFriday === 0 ? end : latestFridayStart + 12 * 60 * 60 * 1000)}`,
+                isFriday: new Date(todayStart + 3 * 60 * 60 * 1000).getUTCDay() === 5
+            };
+        }
+
+        function spendingAdviceForWeek(report) {
+            if (!report.count) return 'No purchases were logged in this period. Keep a little room for planned spending next week.';
+            const top = report.categories[0];
+            const share = top ? top[1] / Math.max(report.total, 1) : 0;
+            if (report.baselineWeeklyAverage >= 20 && report.total > report.baselineWeeklyAverage * 1.5) {
+                const target = r2(report.total * 0.9);
+                return `Spending was above your recent pace. If it fits your plans, aim for about ${target} SAR next week and set a limit for ${top?.[0] || 'your top category'}.`;
+            }
+            if (top && share >= 0.5) return `${top[0]} was your biggest category. Decide what you want to spend there before next week starts; a ${r2(top[1])} SAR cap would match this week.`;
+            return `Your spending stayed near your recent pace. Plan around ${r2(report.total)} SAR next week, and leave some room for surprises.`;
+        }
+
+        function renderWeeklySpendingReport(target, report) {
+            if (!target) return;
+            const categoryRows = report.categories.length
+                ? report.categories.map(([name, amount]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08);"><span>${escapeHtml(name)}</span><strong>${r2(amount)} SAR</strong></div>`).join('')
+                : '<div style="padding:10px 0;color:var(--text-secondary,#aab4bf);">No purchases logged.</div>';
+            target.innerHTML = `<div style="color:var(--text-secondary,#aab4bf);margin-bottom:12px;">${escapeHtml(report.dateRange)}</div>
+                <div style="font-size:24px;font-weight:750;margin-bottom:4px;">${r2(report.total)} SAR spent</div>
+                <div style="font-size:13px;color:var(--text-secondary,#aab4bf);margin-bottom:14px;">${report.count} purchase${report.count === 1 ? '' : 's'}</div>
+                <div style="font-weight:700;margin-bottom:4px;">By category</div>${categoryRows}
+                <div style="margin-top:14px;padding:12px;border:1px solid var(--border-color,#26313b);border-radius:12px;line-height:1.5;"><strong>For next week</strong><div style="margin-top:5px;color:var(--text-secondary,#aab4bf);">${escapeHtml(spendingAdviceForWeek(report))}</div></div>`;
+        }
+
+        function updateWeeklySpendingSummary() {
+            const report = weeklySpendingData();
+            const summary = document.getElementById('weeklySpendingSummary');
+            if (summary) summary.innerHTML = `<div style="margin-bottom:8px;">${escapeHtml(report.dateRange)}</div><strong style="color:var(--text-primary,#f4f7fa);">${r2(report.total)} SAR</strong> spent · ${report.count} purchase${report.count === 1 ? '' : 's'}<div style="margin-top:8px;">${escapeHtml(spendingAdviceForWeek(report))}</div>`;
+            maybeShowFridaySpendingReport(report);
+        }
+
+        window.openWeeklySpendingReport = function () {
+            const report = weeklySpendingData();
+            renderWeeklySpendingReport(document.getElementById('weeklySpendingModalContent'), report);
+            document.getElementById('weeklySpendingModal')?.classList.add('active');
+            if (currentUser) {
+                const key = `money_weekly_report_seen_${currentUser.username.toLowerCase()}_${report.start}`;
+                try { localStorage.setItem(key, 'shown'); } catch (_) { }
+            }
+        };
+
+        function maybeShowFridaySpendingReport(report = weeklySpendingData()) {
+            if (!currentUser || !weekReady?.history || !report.isFriday || document.getElementById('pinLockOverlay')?.classList.contains('active')) return;
+            const key = `money_weekly_report_seen_${currentUser.username.toLowerCase()}_${report.start}`;
+            const pendingKey = `${key}_pending`;
+            try { if (localStorage.getItem(key) === 'shown') return; } catch (_) { }
+            try { if (localStorage.getItem(pendingKey) === 'shown') return; } catch (_) { }
+            if (document.querySelector('.modal.active')) return;
+            try { localStorage.setItem(pendingKey, 'shown'); } catch (_) { }
+            setTimeout(() => {
+                if (!currentUser || document.querySelector('.modal.active') || document.getElementById('pinLockOverlay')?.classList.contains('active')) {
+                    try { localStorage.removeItem(pendingKey); } catch (_) { }
+                    return;
+                }
+                renderWeeklySpendingReport(document.getElementById('weeklySpendingModalContent'), report);
+                document.getElementById('weeklySpendingModal')?.classList.add('active');
+                try { localStorage.setItem(key, 'shown'); localStorage.removeItem(pendingKey); } catch (_) { }
+            }, 900);
+        }
+
+        function updateSpendingInsights() {
+            const target = document.getElementById('spendingInsightsContent');
+            if (!target) return;
+            const now = new Date();
+            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+            const monthlyCategories = {};
+            for (const item of history || []) {
+                const time = new Date(item?.date || item?.timestamp || 0).getTime();
+                if (item?.type !== 'Purchase' || !Number.isFinite(time) || time < monthStart) continue;
+                const category = String(item.tag || item.category || 'Other').trim() || 'Other';
+                monthlyCategories[category] = (monthlyCategories[category] || 0) + Math.abs(Number(item.amount) || 0);
+            }
+            const top = Object.entries(monthlyCategories).sort((a, b) => b[1] - a[1])[0];
+            const report = weeklySpendingData(now);
+            const anomalous = report.baselineWeeklyAverage >= 20 && report.total > report.baselineWeeklyAverage * 1.5;
+            const biggest = top
+                ? `<div><strong>Biggest category this month:</strong> ${escapeHtml(top[0])} · ${r2(top[1])} SAR</div>`
+                : '<div>No purchases recorded this month yet.</div>';
+            const comparison = report.baselineWeeklyAverage > 0
+                ? (anomalous
+                    ? `<div><strong>Spending check:</strong> this week is above your recent pace (${r2(report.total)} SAR vs about ${r2(report.baselineWeeklyAverage)} SAR per week).</div>`
+                    : `<div><strong>Spending check:</strong> this week is within your recent pace (about ${r2(report.baselineWeeklyAverage)} SAR per week).</div>`)
+                : '<div><strong>Spending check:</strong> add a few more weeks of purchases to build a useful comparison.</div>';
+            target.innerHTML = biggest + comparison;
+        }
 
         window.updateSpendingPieChart = function (hangoutSpent, savingsSpent) {
             const canvas = document.getElementById('spendingPieChart');
@@ -23354,6 +23702,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             document.querySelectorAll('#settingsModal .settings-disclosure').forEach(el => { el.open = false; });
             renderUpdatesSettingsUI();
             renderPinSettingsStatus();
+            primeBiometricRegistrationOptions();
             const discordSection = document.getElementById('discordSettingsSection');
             if (discordSection) discordSection.remove();
             renderApiKeySettingsStatus();
@@ -26303,6 +26652,8 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 if (!['custom', 'password'].includes(token.claims.firebase?.sign_in_provider)) { await signOut(auth); resetEmailLinkForm(); document.body.classList.remove('auth-restoring'); return; }
                 const username = token.claims.username;
                 if (!username) { await signOut(auth); resetEmailLinkForm(); document.body.classList.remove('auth-restoring'); return; }
+                initialBalanceSnapshotReady = false;
+                initialLockDecisionReady = false;
                 currentUser = { username, uid: firebaseUser.uid, email: firebaseUser.email };
                 document.body.classList.remove('auth-visible');
                 const welcomeEl = document.getElementById('welcomeUsername');

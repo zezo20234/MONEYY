@@ -5563,6 +5563,7 @@
         body { background: #0B0F14 !important; color: #F4F7FA; }
         body.auth-visible::before { display:none; }
         body.auth-visible .app-container { min-height:100svh; min-height:100dvh; padding:0 !important; background:#0B0F14 !important; }
+        body.auth-restoring #authSection { display:none !important; }
         .auth-section.active, body.auth-visible .auth-section {
             display: flex;
             width: 100%;
@@ -5694,10 +5695,21 @@
         .recap-eyebrow, .rank-up-eyebrow, .update-slide-eyebrow, .update-welcome-kicker { display:none !important; }
         .auth-brand { margin-bottom:clamp(42px, 9vh, 76px); }
         .auth-welcome { margin-bottom:34px; }
+        .pin-glow { display:none !important; }
+        .pin-badge { width:112px; height:88px; margin-bottom:20px; border-radius:0; background:transparent !important; color:#F4F7FA; }
+        .pin-badge::after { display:none !important; }
+        .pin-brand-logo { display:block; width:104px; height:78px; object-fit:contain; }
+        .pin-dots { background:#111720 !important; border-color:#34414C !important; margin-bottom:14px; }
+        .pin-dot.filled { background-color:#F4F7FA !important; border-color:#F4F7FA !important; }
+        .pin-dot.error { background-color:#F16C72 !important; border-color:#F16C72 !important; }
+        .pin-dots.ok .pin-dot { background-color:#43B9A8 !important; border-color:#43B9A8 !important; }
+        .pin-key { background-color:#111720 !important; border-color:#303B46 !important; color:#F4F7FA !important; }
+        .pin-key.action { background-color:transparent !important; border-color:transparent !important; color:#C3CBD3 !important; }
+        .header-icon-btn:disabled { opacity:.42; cursor:not-allowed; }
     </style>
 </head>
 
-<body class="auth-visible">
+<body class="auth-visible auth-restoring">
     <div class="app-container">
         <!-- Auth Section -->
         <div class="auth-section" id="authSection">
@@ -5755,7 +5767,7 @@
                             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                         </svg>
                     </button>
-                    <button class="header-icon-btn" onclick="logout()" title="Logout">
+                    <button class="header-icon-btn" id="logoutButton" onclick="logout()" title="Logout">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
                             <polyline points="16 17 21 12 16 7"></polyline>
@@ -7646,15 +7658,10 @@
     </div>
 
     <!-- PIN lock / entry overlay (used for unlocking, creating, and changing the PIN) -->
-    <div class="pin-lock-overlay" id="pinLockOverlay" role="dialog" aria-modal="true" aria-labelledby="pinLockTitle">
+        <div class="pin-lock-overlay" id="pinLockOverlay" role="dialog" aria-modal="true" aria-labelledby="pinLockTitle">
         <div class="pin-glow" aria-hidden="true"></div>
         <div class="pin-shell">
-            <div class="pin-badge" id="pinBadge"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path class="pin-shackle" d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-                    <rect x="5" y="11" width="14" height="10" rx="3.2" fill="currentColor" />
-                    <circle cx="12" cy="15.2" r="1.35" fill="rgba(255,255,255,0.85)" />
-                    <rect x="11.25" y="15.6" width="1.5" height="2.6" rx="0.75" fill="rgba(255,255,255,0.85)" />
-                </svg></div>
+            <div class="pin-badge" id="pinBadge"><img class="pin-brand-logo" src="./money-mark.png" alt="" width="96" height="72"></div>
             <div class="pin-user" id="pinLockUser"></div>
             <div class="pin-lock-title" id="pinLockTitle">Enter your PIN</div>
             <div class="pin-lock-sub" id="pinLockSub">Enter your 4-digit PIN to unlock</div>
@@ -10189,6 +10196,11 @@
             if (hardRefreshBtn) {
                 hardRefreshBtn.disabled = !isOnline;
             }
+            const logoutButton = document.getElementById('logoutButton');
+            if (logoutButton) {
+                logoutButton.disabled = !navigator.onLine || !firebaseConnectionKnown || !isOnline;
+                logoutButton.title = logoutButton.disabled ? 'Reconnect before logging out' : 'Logout';
+            }
         }
 
         // ===== Coder Command Listener (Zezo only) =====
@@ -10553,34 +10565,39 @@
             // thing that happens after opening the app — is treated as "just
             // came back online" and triggers a flush of anything left over
             // from a previous offline session.
-            let wasOnline = false;
+            let wasOnline = null;
+            let offlineNoticeTimer = null;
 
             function handleChange(nowOnline, source) {
                 // Browser "online" only means the device has network access;
                 // wait for Firebase before showing Connected.
                 if (source === 'browser' && nowOnline) {
-                    isOnline = false;
-                    wasOnline = false;
-                    connectionStatusText = 'Trying again';
+                    clearTimeout(offlineNoticeTimer);
+                    connectionStatusText = isOnline ? 'Connected' : 'Trying again';
                     updateConnectivityUI();
                     return;
                 }
-                const cameBackOnline = nowOnline && !wasOnline;
+                const cameBackOnline = nowOnline && wasOnline === false;
                 isOnline = nowOnline;
                 wasOnline = nowOnline;
                 connectionStatusText = nowOnline ? 'Connected' : (navigator.onLine ? 'Trying again' : 'Offline');
                 updateConnectivityUI();
 
-                if (cameBackOnline) {
+                if (nowOnline) {
+                    clearTimeout(offlineNoticeTimer);
                     // "AI comes back" — re-establish the Groq connection, push
-                    // anything queued up locally into Firebase, and let the
-                    // user know.
+                    // anything queued up locally into Firebase.
                     workingGroqModel = null;
                     initializeGroqAI();
                     flushPendingWrites();
-                    showNotification('✅ Back online — syncing your data...');
-                } else if (!nowOnline) {
-                    showNotification('✕ You\'re offline. The app still works — everything is saved on your device and will sync once you\'re back online.', true);
+                    if (cameBackOnline) showNotification('✅ Back online — syncing your data...');
+                } else {
+                    clearTimeout(offlineNoticeTimer);
+                    offlineNoticeTimer = setTimeout(() => {
+                        if (!isOnline && currentUser) {
+                            showNotification('✕ You\'re offline. The app still works — everything is saved on your device and will sync once you\'re back online.', true);
+                        }
+                    }, 7000);
                 }
             }
 
@@ -10589,6 +10606,7 @@
             // report "connected" while the connection to Firebase is still down).
             const connectedRef = ref(database, '.info/connected');
             onValue(connectedRef, (snap) => {
+                firebaseConnectionKnown = true;
                 handleChange(snap.val() === true, 'firebase');
             });
 
@@ -12929,7 +12947,8 @@ Rules:
         // listens to both the browser's online/offline events and Firebase's own
         // ".info/connected" signal (the more reliable of the two, since wifi can
         // show "connected" while the actual database socket is still down).
-        let isOnline = navigator.onLine;
+        let isOnline = false;
+        let firebaseConnectionKnown = false;
         let connectionStatusText = 'Trying again';
 
         // Data structure
@@ -22864,6 +22883,10 @@ JSON: {"score": 1, "reason": "short reason"}`;
         };
         // Logout function
         window.logout = async function () {
+            if (!navigator.onLine || !firebaseConnectionKnown || !isOnline) {
+                showNotification('Reconnect to the internet before logging out so your account stays available.', true);
+                return;
+            }
             // Start Firebase sign-out immediately, but switch the visible app
             // back to login without waiting for listener teardown or network work.
             const signOutPromise = signOut(auth).catch((error) => {
@@ -26201,16 +26224,19 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
         // Initialize app
         // Restore an existing Firebase Auth session after reload; localStorage usernames never grant access.
+        const authRestoreTimer = setTimeout(() => document.body.classList.remove('auth-restoring'), 10000);
         onAuthStateChanged(auth, async (firebaseUser) => {
-            if (!firebaseUser) return;
-            if (currentUser) return;
+            clearTimeout(authRestoreTimer);
+            if (!firebaseUser) { document.body.classList.remove('auth-restoring'); return; }
+            if (currentUser) { document.body.classList.remove('auth-restoring'); return; }
             try {
-                const token = await firebaseUser.getIdTokenResult(true);
-                if (!['custom', 'password'].includes(token.claims.firebase?.sign_in_provider)) { await signOut(auth); resetEmailLinkForm(); return; }
+                const token = await firebaseUser.getIdTokenResult();
+                if (!['custom', 'password'].includes(token.claims.firebase?.sign_in_provider)) { await signOut(auth); resetEmailLinkForm(); document.body.classList.remove('auth-restoring'); return; }
                 const username = token.claims.username;
-                if (!username) { await signOut(auth); resetEmailLinkForm(); return; }
+                if (!username) { await signOut(auth); resetEmailLinkForm(); document.body.classList.remove('auth-restoring'); return; }
                 currentUser = { username, uid: firebaseUser.uid, email: firebaseUser.email };
                 document.body.classList.remove('auth-visible');
+                document.body.classList.remove('auth-restoring');
                 const welcomeEl = document.getElementById('welcomeUsername');
                 if (welcomeEl) welcomeEl.textContent = username;
                 document.getElementById('authSection').classList.remove('active');
@@ -26253,6 +26279,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 }, 2000);
             } catch (_) {
                 await signOut(auth).catch(() => {});
+                document.body.classList.remove('auth-restoring');
             }
         });
         init();

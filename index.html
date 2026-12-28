@@ -5564,6 +5564,18 @@
         body.auth-visible::before { display:none; }
         body.auth-visible .app-container { min-height:100svh; min-height:100dvh; padding:0 !important; background:#0B0F14 !important; }
         body.auth-restoring #authSection { display:none !important; }
+        .auth-restore-loader { display:none; }
+        body.auth-restoring .auth-restore-loader {
+            position:fixed; inset:0; z-index:10000; display:flex; min-height:100svh; min-height:100dvh;
+            flex-direction:column; align-items:center; justify-content:center; gap:18px;
+            padding:calc(var(--sat) + 24px) max(24px,var(--sar)) calc(var(--sab) + 24px) max(24px,var(--sal));
+            background:#0B0F14; color:#F4F7FA; text-align:center;
+        }
+        .auth-restore-mark { width:118px; height:84px; object-fit:contain; }
+        .auth-restore-title { margin-top:4px; font-size:20px; font-weight:650; letter-spacing:-.02em; }
+        .auth-restore-copy { color:#AAB4BF; font-size:14px; }
+        .auth-restore-spinner { width:24px; height:24px; margin-top:8px; border:2px solid #2C3943; border-top-color:#49B9AA; border-radius:50%; animation:authRestoreSpin .8s linear infinite; }
+        @keyframes authRestoreSpin { to { transform:rotate(360deg); } }
         .auth-section.active, body.auth-visible .auth-section {
             display: flex;
             width: 100%;
@@ -5734,6 +5746,12 @@
 
 <body class="auth-visible auth-restoring">
     <div class="app-container">
+        <div class="auth-restore-loader" id="authRestoreLoader" role="status" aria-live="polite">
+            <img class="auth-restore-mark" src="./money-mark.png" width="118" height="84" alt="">
+            <div class="auth-restore-title">Opening Money</div>
+            <div class="auth-restore-copy">Restoring your account…</div>
+            <div class="auth-restore-spinner" aria-hidden="true"></div>
+        </div>
         <!-- Auth Section -->
         <div class="auth-section" id="authSection">
             <div class="auth-form">
@@ -13462,7 +13480,11 @@ Rules:
                 if (!document.hidden && currentUser) {
                     markUserActive(currentUser.username);
                     checkDiscordReminders();
+                    ensureShakeListener();
                 }
+            });
+            window.addEventListener('pageshow', () => {
+                if (currentUser) ensureShakeListener();
             });
             setInterval(checkDiscordReminders, 30 * 60 * 1000); // while the app stays open
 
@@ -19751,36 +19773,71 @@ JSON: {"score": 1, "reason": "short reason"}`;
         const SHAKE_WINDOW = 1000; // Look at 1 second window
         const MIN_SHAKE_COUNT = 10; // Need at least 10 shakes in window
 
-        // Check if shake is enabled (using Firebase to persist across sessions)
+        function shakeStorageKey(username = currentUser?.username) {
+            return username ? `money_shake_enabled_${String(username).toLowerCase()}` : 'shakeEnabled';
+        }
+
+        function shakePendingStorageKey(username = currentUser?.username) {
+            return username ? `money_shake_pending_${String(username).toLowerCase()}` : 'money_shake_pending';
+        }
+
+        function ensureShakeListener() {
+            window.removeEventListener('devicemotion', handleShake);
+            window.addEventListener('devicemotion', handleShake, { passive: true });
+        }
+
+        function setLocalShakePreference(enabled) {
+            try {
+                localStorage.setItem(shakeStorageKey(), enabled ? 'true' : 'false');
+                localStorage.removeItem('shakeEnabled'); // retire the old shared-device key
+            } catch (_) { }
+        }
+
+        function persistShakePreference(enabled) {
+            setLocalShakePreference(enabled);
+            if (!currentUser) return;
+            try { localStorage.setItem(shakePendingStorageKey(), 'true'); } catch (_) { }
+            update(ref(database, `users/${currentUser.username}/preferences`), { shakeEnabled: enabled }).then(() => {
+                try { localStorage.removeItem(shakePendingStorageKey()); } catch (_) { }
+            }).catch(error => console.log('Shake preference is saved on this device and will sync when online:', error.message));
+        }
+
+        // Restore the saved preference first from this device, then reconcile it with Firebase.
         function loadShakePermission() {
-            if (currentUser) {
-                // Load from Firebase
-                const prefsRef = ref(database, `users/${currentUser.username}/preferences`);
-                get(prefsRef).then(snapshot => {
-                    const prefs = snapshot.val() || {};
-                    shakeEnabled = prefs.shakeEnabled === true;
-                    updateShakeButton();
-                    // Re-attach listener if enabled
-                    if (shakeEnabled) {
-                        window.removeEventListener('devicemotion', handleShake);
-                        window.addEventListener('devicemotion', handleShake);
-                    }
-                }).catch(() => {
-                    // Fallback to localStorage
-                    shakeEnabled = localStorage.getItem('shakeEnabled') === 'true';
-                    if (shakeEnabled) {
-                        window.removeEventListener('devicemotion', handleShake);
-                        window.addEventListener('devicemotion', handleShake);
-                    }
-                });
-            } else {
-                // No user, use localStorage
-                shakeEnabled = localStorage.getItem('shakeEnabled') === 'true';
-                if (shakeEnabled) {
-                    window.removeEventListener('devicemotion', handleShake);
-                    window.addEventListener('devicemotion', handleShake);
+            let localValue = null;
+            let legacyEnabled = false;
+            try {
+                localValue = localStorage.getItem(shakeStorageKey());
+                legacyEnabled = localStorage.getItem('shakeEnabled') === 'true';
+            } catch (_) { }
+            const localEnabled = localValue === 'true' || (localValue === null && legacyEnabled);
+            let hasPendingLocalChoice = false;
+            try { hasPendingLocalChoice = localStorage.getItem(shakePendingStorageKey()) === 'true'; } catch (_) { }
+            shakeEnabled = localEnabled;
+            updateShakeButton();
+            ensureShakeListener();
+
+            if (!currentUser) return;
+            const prefsRef = ref(database, `users/${currentUser.username}/preferences`);
+            get(prefsRef).then(async snapshot => {
+                const prefs = snapshot.val() || {};
+                if (hasPendingLocalChoice) {
+                    shakeEnabled = localEnabled;
+                    persistShakePreference(shakeEnabled);
+                } else if (typeof prefs.shakeEnabled === 'boolean') {
+                    shakeEnabled = prefs.shakeEnabled;
+                    setLocalShakePreference(shakeEnabled);
+                } else if (localEnabled) {
+                    shakeEnabled = true;
+                    persistShakePreference(true);
                 }
-            }
+                updateShakeButton();
+                ensureShakeListener();
+            }).catch(() => {
+                shakeEnabled = localEnabled;
+                updateShakeButton();
+                ensureShakeListener();
+            });
         }
 
         // Show permission modal for iOS
@@ -19801,14 +19858,7 @@ JSON: {"score": 1, "reason": "short reason"}`;
             if (shakeEnabled) {
                 // Toggle off
                 shakeEnabled = false;
-                localStorage.removeItem('shakeEnabled');
-                if (currentUser) {
-                    try {
-                        await update(ref(database, `users/${currentUser.username}/preferences`), { shakeEnabled: false });
-                    } catch (e) {
-                        console.log('Could not save shake preference to Firebase:', e.message);
-                    }
-                }
+                persistShakePreference(false);
                 showNotification('Shake gestures disabled');
                 updateShakeButton();
                 return;
@@ -19819,14 +19869,8 @@ JSON: {"score": 1, "reason": "short reason"}`;
                     const result = await DeviceMotionEvent.requestPermission();
                     if (result === 'granted') {
                         shakeEnabled = true;
-                        localStorage.setItem('shakeEnabled', 'true');
-                        if (currentUser) {
-                            try {
-                                await update(ref(database, `users/${currentUser.username}/preferences`), { shakeEnabled: true });
-                            } catch (e) {
-                                console.log('Could not save shake preference to Firebase:', e.message);
-                            }
-                        }
+                        persistShakePreference(true);
+                        ensureShakeListener();
                         closeShakePermissionModal();
                         showNotification('Shake gestures enabled!');
                         updateShakeButton();
@@ -19840,14 +19884,8 @@ JSON: {"score": 1, "reason": "short reason"}`;
             } else {
                 // Non-iOS devices or older iOS - just enable
                 shakeEnabled = true;
-                localStorage.setItem('shakeEnabled', 'true');
-                if (currentUser) {
-                    try {
-                        await update(ref(database, `users/${currentUser.username}/preferences`), { shakeEnabled: true });
-                    } catch (e) {
-                        console.log('Could not save shake preference to Firebase:', e.message);
-                    }
-                }
+                persistShakePreference(true);
+                ensureShakeListener();
                 closeShakePermissionModal();
                 showNotification('Shake gestures enabled!');
                 updateShakeButton();
@@ -20225,15 +20263,9 @@ JSON: {"score": 1, "reason": "short reason"}`;
 
         // Load shake permission on user load
         function initShakeSystem() {
-            // Load permission after user data loads
-            setTimeout(() => {
-                loadShakePermission();
-                // Remove existing listener if any to prevent duplicates
-                window.removeEventListener('devicemotion', handleShake);
-                // Always listen for shakes (to detect first shake for permission even when disabled)
-                window.addEventListener('devicemotion', handleShake);
-                updateShakeButton();
-            }, 1500); // Increased delay to ensure Firebase auth completes
+            loadShakePermission();
+            ensureShakeListener();
+            updateShakeButton();
         }
 
         // Update shake button text based on state
@@ -26293,13 +26325,8 @@ JSON: {"score": 1, "reason": "short reason"}`;
                 loadUserData();
                 checkPinAfterLogin();
 
-                // Initialize shake system after login completes
-                setTimeout(() => {
-                    loadShakePermission();
-                    window.removeEventListener('devicemotion', handleShake);
-                    window.addEventListener('devicemotion', handleShake);
-                    updateShakeButton();
-                }, 2000);
+                // Restore the saved shake preference as soon as the account loads.
+                initShakeSystem();
             } catch (_) {
                 await signOut(auth).catch(() => {});
                 document.body.classList.remove('auth-restoring');
